@@ -445,3 +445,140 @@ body.arrastando { overflow: hidden; }
 /* fora da fase de ação, a mão continua rolando de lado; arrastando, não */
 .mao-rolavel [data-longpress-card]:not([data-drag-ok="1"]) { touch-action: pan-x; }
 .baixada-botao { line-height: 0; }
+
+/* =====================================================================
+   versão 12: layout para tela maior (iPad mini e afins), detectado só
+   pelo tamanho da tela — sem seletor de aparelho e sem user-agent.
+   Celular (largura pequena ou altura baixa, ex. celular deitado) fica
+   exatamente como na v11: nada abaixo se aplica.
+   ===================================================================== */
+
+/* --- tablet em retrato (~744–834px de largura): mais jogo de uma vez --- */
+@media (min-width: 700px) and (min-height: 600px) {
+  body { font-size: 1.06rem; }
+  .cabecalho { padding-left: 1.4rem; padding-right: 1.4rem; }
+  .cabecalho-titulo { font-size: 1.35rem; }
+  .app {
+    max-width: 900px;
+    padding: 1.1rem 1.4rem calc(2.2rem + env(safe-area-inset-bottom));
+    gap: 1rem;
+  }
+  .cartao { padding: 1.25rem 1.4rem; border-radius: 20px; }
+  h1 { font-size: 1.8rem; }
+  h2 { font-size: 1.25rem; }
+
+  /* mesa: cartas maiores, com respiro entre baralho e pilhas */
+  .mesa-jogo { gap: 1.4rem; }
+  .mesa-jogo .pilha-carta, .mesa-jogo .carta.vazia,
+  .carta-verso { width: min(22vw, 176px); }
+  .pilha-nome { font-size: 1.05rem; }
+  .pilha-dica { font-size: 0.92rem; }
+  .verso-titulo { font-size: 1rem; }
+
+  /* compradas em evidência proporcionais à tela */
+  .compradas { padding: 1rem 1rem 1.1rem; }
+  .compradas .grande-carta { width: min(26vw, 200px); }
+  .compradas .carta-botao.esperando .grande-carta { width: min(22vw, 168px); }
+  .compradas-titulo { font-size: 1.12rem; }
+
+  /* mão fixa larga, cartas maiores, sem apertar a mesa */
+  .mao-fixa {
+    max-width: 900px;
+    padding: 0.7rem 1.4rem calc(0.8rem + env(safe-area-inset-bottom));
+    border-radius: 20px 20px 0 0;
+  }
+  .mao-rolavel { gap: 0.7rem; justify-content: safe center; }
+  .mao-rolavel .mao-carta { width: min(13vw, 108px); }
+  .mao-pontos { font-size: 1rem; }
+  .mini { width: 52px; }
+  .mao-acoes .botao.pequeno { padding: 0.65rem 1.1rem; font-size: 1.02rem; }
+  .sugestao-dupla { font-size: 1.02rem; padding: 0.6rem 0.8rem; }
+  .carta-fantasma { width: 112px; }
+
+  /* jogadores em grade de 2 colunas; placar legível */
+  .jogadores {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem;
+  }
+  .placar { font-size: 1.05rem; }
+  .placar th, .placar td { padding: 0.55rem 0.7rem; }
+  .recentes { font-size: 0.95rem; }
+  .instrucao { font-size: 1.08rem; }
+  .linha-info { font-size: 1.05rem; }
+
+  /* início/convite/sala: cartão centralizado com largura sensata,
+     QR e código em destaque, sem esticar de ponta a ponta */
+  .app > .cartao { width: 100%; }
+  .qr { width: min(52vw, 460px); }
+  .codigo-sala-destaque strong { font-size: 3.4rem; }
+  .modal-caixa { max-width: 640px; padding: 1.4rem; }
+  .ampliada-carta { width: min(64vw, 520px); }
+  .carta-ampliada-nome { font-size: 1.6rem; }
+  .carta-ampliada-acao { font-size: 1.18rem; }
+  .pilha-fileira .mini-carta { width: 68px; }
+  .chips { gap: 0.55rem; }
+  .chip { padding: 0.55rem 1.05rem; font-size: 1.05rem; }
+}
+
+/* --- tablet em paisagem (~1024–1180px): colunas de verdade.
+   Mesa no centro, jogadores/placar na coluna lateral, mão embaixo;
+   tamanhos também limitados pela altura para jogar sem rolar. --- */
+@media (min-width: 1000px) and (min-height: 600px) and (orientation: landscape) {
+  /* início/convite/sala: coluna centrada com respiro, sem grade */
+  .app { max-width: 780px; }
+  /* jogo: grade mesa + coluna lateral */
+  .app-jogo {
+    max-width: 1280px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-areas:
+      "topo topo"
+      "resultado resultado"
+      "mesa jogadores"
+      "mesa pontos"
+      "mesa placar"
+      "tubarao placar"
+      "espaco espaco"
+      "regras regras"
+      "versao versao";
+    align-items: start;
+    column-gap: 1.1rem; row-gap: 0.9rem;
+    padding-top: 0.9rem;
+  }
+  .app-jogo > * { min-width: 0; }
+  .app-jogo > .topo { grid-area: topo; padding: 0.8rem 1.4rem; }
+  .app-jogo > .resultado-cartao { grid-area: resultado; }
+  .app-jogo > .mesa-jogo-cartao { grid-area: mesa; }
+  .app-jogo > .tubarao-cartao { grid-area: tubarao; }
+  .app-jogo > .jogadores-cartao { grid-area: jogadores; }
+  .app-jogo > .pontos-cartao { grid-area: pontos; }
+  .app-jogo > .placar-cartao { grid-area: placar; }
+  .app-jogo > .mao-espaco { grid-area: espaco; }
+  .app-jogo > .botao.fantasma { grid-area: regras; }
+  .app-jogo > .versao { grid-area: versao; }
+
+  /* mesa central dimensionada também pela altura da tela */
+  .mesa-jogo { gap: 1.6rem; }
+  .mesa-jogo .pilha-carta, .mesa-jogo .carta.vazia,
+  .carta-verso { width: min(17vw, 27vh, 196px); }
+  .compradas { margin-top: 0.7rem; padding: 0.7rem 1rem 0.8rem; }
+  .compradas .grande-carta { width: min(19vw, 30vh, 216px); }
+  .compradas .carta-botao.esperando .grande-carta {
+    width: min(16vw, 25vh, 180px);
+  }
+
+  /* lateral: jogadores empilhados na coluna, placar compacto legível */
+  .jogadores-cartao .jogadores {
+    display: flex; flex-direction: column; gap: 0.6rem;
+  }
+  .jogadores-cartao .jogadores li { padding: 0.55rem 0.8rem; }
+  .placar { font-size: 1rem; }
+
+  /* mão larga embaixo, altura contida para a mesa caber sem rolar */
+  .mao-fixa { max-width: 1280px; }
+  .mao-rolavel .mao-carta { width: min(10vw, 16.5vh, 116px); }
+  .mao-acoes .botao.pequeno { padding: 0.6rem 1.15rem; }
+
+  .qr { width: min(38vw, 440px); }
+  .ampliada-carta { width: min(46vw, 62vh, 520px); }
+  .modal { padding-top: 1.4rem; }
+}

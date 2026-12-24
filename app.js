@@ -814,9 +814,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=11 força o celular do convidado a buscar a página nova em vez de
+    /* ?v=12 força o celular do convidado a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=11#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=12#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1851,7 +1851,7 @@
   function codeEntryHtml() {
     return '<div class="codigo-entrada">' +
       '<input class="entrada codigo-sala-input" maxlength="9" ' +
-      'placeholder="Código da sala" aria-label="Código da sala" ' +
+      'placeholder="Ex.: K7QX2" aria-label="Código da sala" ' +
       'autocomplete="off" autocapitalize="characters" spellcheck="false" ' +
       'enterkeyhint="go">' +
       '<button class="botao codigo-entrar" data-action="entrar-com-codigo">' +
@@ -1899,6 +1899,7 @@
   /* Quem abre o link/QR de convite cai direto aqui: só colocar o nome e
      entrar. Nada de "Entrar numa sala" nem ler QR Code de novo. */
   function renderInviteLanding() {
+    $app.className = 'app';
     var name = esc(localStorage.getItem('ssp-nome') || '');
     var chips = PRESET_NAMES.map(function (n) {
       return '<button class="chip" data-action="nome-preset-entrar" data-nome="' +
@@ -1919,7 +1920,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 11</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 12</p>';
     var input = document.getElementById('nome');
     if (input) {
       input.addEventListener('keydown', function (ev) {
@@ -1932,6 +1933,7 @@
 
   function renderHome() {
     if (ui.pendingInvite) return renderInviteLanding();
+    $app.className = 'app';
     var saved = savedHostGame();
     var name = esc(localStorage.getItem('ssp-nome') || '');
     var chips = PRESET_NAMES.map(function (n) {
@@ -1969,7 +1971,7 @@
       '<button class="botao grande secundario" data-action="entrar-sala">Entrar numa sala</button>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
       '</section>' + continueHtml +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 11</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 12</p>';
     bindCodeEntryEnter();
   }
 
@@ -2011,6 +2013,7 @@
   }
 
   function renderLobby() {
+    $app.className = 'app';
     var view = ui.view;
     var controls = '';
     if (view.isHost) {
@@ -2047,7 +2050,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 11</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 12</p>';
     if (view.isHost) showQr(inviteLink());
   }
 
@@ -2190,6 +2193,7 @@
   }
 
   function renderGame() {
+    $app.className = 'app app-jogo';
     var view = ui.view;
     var myTurn = view.currentId === view.youId && view.phase === 'playing';
 
@@ -2314,7 +2318,7 @@
 
     /* efeito tubarão: escolha discreta na mesa */
     if (myTurn && view.pendingEffect && view.pendingEffect.kind === 'shark') {
-      html += '<section class="cartao destaque"><h2>Roubar uma carta de…</h2>' +
+      html += '<section class="cartao destaque tubarao-cartao"><h2>Roubar uma carta de…</h2>' +
         '<div class="acoes">' + view.pendingEffect.targets.map(function (id) {
           return '<button class="botao" data-action="roubar" data-id="' + id + '">' +
             esc(playerName(view, id)) + '</button>';
@@ -2380,7 +2384,7 @@
     html += '</section><div class="mao-espaco" aria-hidden="true"></div>';
 
     if (view.yourBreakdown.length) {
-      html += '<section class="cartao"><details class="detalhes">' +
+      html += '<section class="cartao pontos-cartao"><details class="detalhes">' +
         '<summary>De onde vêm seus pontos (' + view.yourPoints + ')</summary><ul>' +
         view.yourBreakdown.map(function (item) {
           return '<li>' + esc(item.label) + ': <strong>+' + item.points + '</strong></li>';
@@ -2388,11 +2392,11 @@
     }
 
     /* jogadores, placar, registro */
-    html += '<section class="cartao"><h2>Jogadores</h2>' +
+    html += '<section class="cartao jogadores-cartao"><h2>Jogadores</h2>' +
       playersListHtml(view, {}) + '</section>';
 
     if (view.history.length) {
-      html += '<section class="cartao"><h2>Placar por rodada</h2><div class="tabela-wrap">' +
+      html += '<section class="cartao placar-cartao"><h2>Placar por rodada</h2><div class="tabela-wrap">' +
         '<table class="placar"><thead><tr><th>Rodada</th>' +
         view.players.map(function (p) { return '<th>' + esc(p.name) + '</th>'; }).join('') +
         '</tr></thead><tbody>' +
@@ -2406,7 +2410,7 @@
     }
 
     html += '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 11</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 12</p>';
 
     $app.innerHTML = html;
 
@@ -2454,7 +2458,7 @@
         (view.phase === 'roundEnd' ? 'começar a próxima rodada.' : 'começar uma nova partida.') +
         '</p>';
     }
-    return '<section class="cartao destaque"><h2>' + title + '</h2>' +
+    return '<section class="cartao destaque resultado-cartao"><h2>' + title + '</h2>' +
       '<p class="legenda">' + reason + '</p>' + entries + controls + '</section>';
   }
 

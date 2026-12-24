@@ -31,7 +31,7 @@ Precisa de **internet nos celulares**.
    Na primeira rodada quem começa é o anfitrião; nas seguintes, começa quem
    está à esquerda de quem encerrou a rodada anterior.
 
-## Na mesa (versão 11)
+## Na mesa (versão 12)
 
 - A **mão fica sempre visível** embaixo da tela, com os pontos atuais.
 - Quando a **borda da tela brilha duas vezes**, é a sua vez.
@@ -69,6 +69,14 @@ Precisa de **internet nos celulares**.
   inicial (a vaga fica como desconectado e ele pode reconectar); o
   anfitrião encerra a sala para todos, apaga a partida salva e já pode
   criar um jogo novo, sem fechar a página.
+
+- **Tela maior (iPad e afins):** a página percebe sozinha o tamanho da
+  tela — sem selecionar aparelho e com o mesmo link. Em retrato, a mesa
+  fica mais larga, com cartas maiores e jogadores em duas colunas; em
+  paisagem, a mesa fica no centro com jogadores e placar numa coluna
+  lateral e a mão larga embaixo, para jogar sem rolar a tela. Virar o
+  aparelho rearranja na hora, sem perder a partida. No celular, o layout
+  continua o mesmo.
 
 ## Regras (resumo)
 
