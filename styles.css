@@ -224,15 +224,7 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-/* --- versão 2: modos de conexão e status do servidor --- */
-.modos { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.4rem 0 0.2rem; }
-.modo {
-  display: block; border: 1.5px solid var(--borda); border-radius: 12px;
-  padding: 0.7rem 0.8rem; cursor: pointer; line-height: 1.4;
-}
-.modo input { margin-right: 0.45rem; accent-color: var(--azul); transform: scale(1.25); }
-.modo .modo-desc { display: block; color: var(--texto-suave); font-size: 0.92rem; margin-top: 0.15rem; }
-.modo:has(input:checked) { border-color: var(--azul); background: var(--azul-claro); }
+/* --- status da conexão --- */
 .status-conexao {
   display: flex; align-items: center; gap: 0.45rem; font-weight: 600;
   color: var(--azul-escuro); margin: 0.2rem 0 0.6rem; line-height: 1.35;
@@ -274,12 +266,37 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   text-shadow: 0 1px 3px rgba(0,0,0,0.45); padding: 0 0.3rem;
 }
 .baralho-botao:disabled .carta-verso { filter: saturate(0.55) brightness(1.08); }
-.compradas { text-align: center; margin-top: 0.8rem; }
-.compradas-titulo { font-weight: 700; color: var(--azul-escuro); margin-bottom: 0.45rem; }
-.compradas-cartas { display: flex; justify-content: center; gap: 0.8rem; }
-.compradas .grande-carta { width: min(32vw, 138px); }
-.compradas-dica { margin: 0.55rem 0 0.2rem; }
+/* compradas em evidência na frente da mesa (fundo escurecido atrás) */
+.compradas {
+  text-align: center; margin-top: 0.8rem;
+  background: rgba(8, 40, 74, 0.14);
+  border: 1.5px solid var(--borda); border-radius: 16px;
+  padding: 0.75rem 0.5rem 0.85rem;
+  box-shadow: inset 0 0 0 999px rgba(8, 40, 74, 0.04), var(--sombra);
+}
+:root[data-tema="escuro"] .compradas { background: rgba(0, 0, 0, 0.35); }
+.compradas-titulo { font-weight: 700; color: var(--azul-escuro); margin-bottom: 0.55rem; }
+.compradas-cartas { display: flex; justify-content: center; align-items: flex-start; gap: 0.9rem; }
+.compradas .grande-carta { width: min(34vw, 148px); }
+.compradas-dica { margin: 0.6rem 0 0.1rem; }
 .compradas .acoes { justify-content: center; }
+/* a que não fica flutua um pouco acima, esperando a pilha */
+.compradas .carta-botao.esperando { transform: translateY(-12px); }
+.compradas .carta-botao.esperando .grande-carta {
+  width: min(29vw, 124px);
+  outline: 3px dashed #e0a100; outline-offset: 2px;
+  box-shadow: 0 14px 30px rgba(8, 40, 74, 0.45);
+}
+.esperando-selo {
+  display: inline-block; margin-top: 0.4rem;
+  background: #e0a100; color: #3a2a00; font-weight: 700; font-size: 0.78rem;
+  border-radius: 999px; padding: 0.14rem 0.6rem;
+}
+.pilha-zona.esperando-alvo { outline: 2.5px dashed #e0a100; outline-offset: -2px; }
+/* carta da compra do monte que pode ser tocada para trocar a escolha */
+.carta-botao.trocar-escolha .carta {
+  outline: 3px solid #e0a100; outline-offset: 1px;
+}
 
 .mao-fixa {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;

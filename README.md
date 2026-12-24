@@ -6,24 +6,17 @@ Jogo de cartas **Sea Salt & Paper** para 2 a 4 pessoas, cada uma no seu celular
 A página é entregue pelo **GitHub Pages** (link/QR Code abre em qualquer celular,
 sem precisar de conta). A partida em si roda no celular de quem convida — o
 **anfitrião** — que guarda o baralho, as mãos e o placar e confere todas as
-jogadas. Há dois modos de conexão, escolhidos ao criar a sala:
+jogadas. Os celulares trocam mensagens **criptografadas nos aparelhos**
+(AES-GCM, chave que só existe no convite) por um servidor MQTT público, que
+só repassa texto cifrado e não consegue ler mãos, jogadas nem placar.
+Precisa de **internet nos celulares**.
 
-- **Servidor público (criptografado) — padrão, recomendado.** Os celulares
-  trocam mensagens por um servidor MQTT público, mas tudo vai **criptografado
-  nos celulares** (AES-GCM, chave que só existe no convite): o servidor só
-  repassa texto cifrado e não consegue ler mãos, jogadas nem placar. Precisa
-  de **internet nos celulares**, mas **não** da mesma rede Wi-Fi.
-- **Direto por QR Code (mesma rede Wi-Fi).** Os celulares se conectam direto
-  um ao outro (WebRTC), sem servidor, com pareamento manual por QR Code de
-  ida e volta, um jogador por vez. Alguns roteadores não deixam os celulares
-  se falarem direto na rede de casa — foi o que motivou o modo servidor. Se a
-  conexão direta demorar, o jogo oferece converter a sala para o servidor
-  público.
+> O modo direto por QR Code (mesma rede Wi-Fi), que existia até a versão 8,
+> foi **removido na versão 9**: o convite é o único jeito de entrar.
 
-## Como jogar (servidor público)
+## Como jogar
 
-1. O anfitrião abre o link, escreve o nome, deixa marcado
-   **“Servidor público (criptografado)”** e toca em **“Criar sala”**.
+1. O anfitrião abre o link, escreve o nome e toca em **“Criar sala”**.
 2. Na sala aparece um **convite único**: um QR Code e um link. O mesmo convite
    vale para todos os jogadores (até 4 no total).
 3. Cada jogador lê o QR Code com a câmera do celular **ou** recebe o link:
@@ -35,14 +28,17 @@ jogadas. Há dois modos de conexão, escolhidos ao criar a sala:
    Na primeira rodada quem começa é o anfitrião; nas seguintes, começa quem
    está à esquerda de quem encerrou a rodada anterior.
 
-## Na mesa (versão 8)
+## Na mesa (versão 9)
 
 - A **mão fica sempre visível** embaixo da tela, com os pontos atuais.
 - Quando a **borda da tela brilha duas vezes**, é a sua vez.
 - **Arraste** a carta de cima de um descarte para a sua mão, ou **toque no
-  baralho** para comprar 2: as cartas compradas aparecem no centro da mesa —
-  arraste para a mão a que fica com você e a outra para uma pilha. Tocar nas
-  cartas e nos botões também funciona.
+  baralho** para comprar 2: as duas cartas ficam em evidência na frente da
+  mesa — toque na que fica com você e a outra fica esperando um pouco acima
+  das pilhas; arraste-a até uma pilha ou toque na pilha para colocá-la.
+  Depois de colocada, antes de baixar dupla ainda dá para **trocar a
+  escolha**: toque na carta comprada ou na que foi para a pilha e as duas
+  voltam para a frente para decidir de novo.
 - Para baixar uma dupla, **arraste uma carta sobre a outra** na mão (ou toque
   nas duas). Se você tiver uma dupla, uma faixa discreta acima da mão sugere
   usar o recurso — “Agora não” dispensa o aviso nesta vez.
@@ -52,19 +48,6 @@ jogadas. Há dois modos de conexão, escolhidos ao criar a sala:
   jogador.
 - **Modo escuro:** botão no topo da tela; começa seguindo o sistema do
   celular e a escolha fica guardada naquele aparelho.
-
-## Como jogar (direto por QR Code)
-
-1. **Todos na mesma rede Wi-Fi** (a de casa, por exemplo).
-2. O anfitrião marca **“Direto por QR Code”**, cria a sala e, para cada
-   jogador, toca em **“Adicionar jogador (QR Code)”**:
-   - o jogador abre o mesmo link, escreve o nome, toca em
-     **“Entrar numa sala”** e lê o QR Code do anfitrião;
-   - o celular do jogador mostra um QR Code de resposta, que o anfitrião lê.
-   - Se a câmera falhar, dá para copiar e colar os códigos (botões na tela).
-3. Se em ~20 segundos a conexão direta não fechar, o jogo avisa e oferece
-   **“Usar servidor público”** — a sala é convertida e passa a valer o
-   convite único por QR Code/link.
 
 ## Regras (resumo)
 
@@ -100,10 +83,11 @@ jogadas. Há dois modos de conexão, escolhidos ao criar a sala:
   toda a partida (o jogo tenta segurar a tela acesa, mas nem todo navegador
   permite). Se o celular do anfitrião fechar a página, a partida pausa para
   todos — embora ela fique salva nele: ao reabrir, use “Continuar partida
-  salva” e os jogadores entram de novo pelo mesmo convite (modo servidor) ou
-  pelo QR Code (modo direto), recuperando mão, pontos e vez.
-- No modo servidor, todos precisam de **internet** durante a partida (não
-  precisa ser o mesmo Wi-Fi). Se a conexão de alguém cair, o jogo reconecta
+  salva” e os jogadores entram de novo pelo mesmo convite, recuperando mão,
+  pontos e vez. (Partida salva antiga, de quando existia o modo direto,
+  continua normalmente e ganha um convite novo.)
+- Todos precisam de **internet** durante a partida. Se a conexão de alguém
+  cair, o jogo reconecta
   sozinho; quem ficar ~15 segundos sem sinal aparece como desconectado e a
   partida espera a vez dele.
 - O anfitrião escolhe o primeiro servidor público que responder (EMQX,
@@ -113,11 +97,8 @@ jogadas. Há dois modos de conexão, escolhidos ao criar a sala:
   criar uma sala nova, que tentará outro servidor.
 - Quem tiver o link de convite pode tentar entrar na sala (até encher os 4
   lugares ou a partida começar). Trate o convite como a chave da sala.
-- No modo direto, o pareamento é **um jogador por vez**, com QR Code de ida e
-  volta, e redes de convidado que isolam os aparelhos, VPN ligada ou Wi-Fi
-  com “isolamento de cliente” podem impedir a conexão.
-- A câmera (modo direto) só funciona em endereço seguro (HTTPS), como o do
-  GitHub Pages. Sem câmera, use copiar e colar os códigos.
+- A câmera (ler o QR Code do convite dentro do jogo) só funciona em endereço
+  seguro (HTTPS), como o do GitHub Pages. Sem câmera, cole o link do convite.
 
 ## Arquivos
 
@@ -129,5 +110,5 @@ jogadas. Há dois modos de conexão, escolhidos ao criar a sala:
 - `vendor/jsqr.js` — jsQR (Apache-2.0), lê os QR Codes pela câmera.
 - `vendor/mqtt.js` — MQTT.js 5.18.1 (MIT), cliente do servidor público.
 
-Sem CDNs: a página só fala com o servidor MQTT público no modo servidor
-(mensagens criptografadas) e com mais nada.
+Sem CDNs: a página só fala com o servidor MQTT público (mensagens
+criptografadas) e com mais nada.

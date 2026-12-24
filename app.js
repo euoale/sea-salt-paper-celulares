@@ -3,18 +3,13 @@
  *
  * A página é entregue pelo GitHub Pages; a partida roda no celular de quem
  * convida (anfitrião), que guarda baralho, mãos e placar e valida todas as
- * jogadas. Dois modos de conexão:
- *  - Servidor público (padrão): os celulares trocam mensagens criptografadas
- *    (AES-GCM) por um servidor MQTT público, que só repassa texto cifrado e
- *    não consegue ler mãos nem jogadas. Precisa de internet nos celulares,
- *    mas NÃO da mesma rede Wi-Fi. Convite único por QR Code/link.
- *  - Direto por QR Code: WebRTC entre os celulares, sem servidor, com
- *    pareamento manual por QR Code de ida e volta (mesma rede Wi-Fi).
+ * jogadas. Os celulares trocam mensagens criptografadas (AES-GCM) por um
+ * servidor MQTT público, que só repassa texto cifrado e não consegue ler
+ * mãos nem jogadas. Convite único por QR Code/link.
  *
- * Este arquivo contém: (1) motor do jogo puro, (2) sinalização compacta
- * para QR, (3) convite/tópicos/criptografia do relay, (4) interface do
- * navegador. As partes 1–3 também rodam em Node para os testes
- * (module.exports no fim).
+ * Este arquivo contém: (1) motor do jogo puro, (2) convite/tópicos/
+ * criptografia do relay, (3) interface do navegador. As partes 1–2 também
+ * rodam em Node para os testes (module.exports no fim).
  */
 (function (global) {
   'use strict';
@@ -459,9 +454,36 @@
         }
         state.pendingDraw = [];
         player.hand.push(cardId);
-        state.lastDraw = null;
+        /* compra do monte pode ser reconsiderada (trocar a escolha)
+           até qualquer outra jogada; com 1 carta só, não há troca */
+        state.lastDraw = other != null
+          ? { playerId: playerId, kind: 'deck', keptId: cardId,
+              discardedId: other, pile: pile }
+          : null;
         state.turnPhase = 'action';
         checkMermaids(state, player);
+        return OK;
+      }
+      case 'redoKeep': {
+        /* trocar a escolha da compra do monte: as duas cartas voltam
+           para a frente e ele decide de novo (sem desistir da compra) */
+        var rd = state.lastDraw;
+        if (state.turnPhase !== 'action' || state.pendingEffect || !rd ||
+            rd.playerId !== playerId || rd.kind !== 'deck' ||
+            (rd.pile !== 0 && rd.pile !== 1)) {
+          return err('Não dá para trocar a escolha agora.');
+        }
+        i = player.hand.indexOf(rd.keptId);
+        if (i === -1) return err('A carta que ficou não está mais na sua mão.');
+        var pilhaRd = state.discards[rd.pile];
+        if (!pilhaRd.length || pilhaRd[pilhaRd.length - 1] !== rd.discardedId) {
+          return err('A outra carta não está mais no topo da pilha.');
+        }
+        player.hand.splice(i, 1);
+        pilhaRd.pop();
+        state.pendingDraw = [rd.keptId, rd.discardedId];
+        state.lastDraw = null;
+        state.turnPhase = 'keep';
         return OK;
       }
       case 'undoDraw': {
@@ -649,6 +671,19 @@
           state.lastDraw.kind === 'discard' && me &&
           me.hand.indexOf(state.lastDraw.cardId) !== -1)
         ? { cardId: state.lastDraw.cardId, pile: state.lastDraw.pile } : null,
+      canRedoKeep: (state.phase === 'playing' && current &&
+          current.id === playerId && state.turnPhase === 'action' &&
+          !state.pendingEffect && state.lastDraw &&
+          state.lastDraw.playerId === playerId &&
+          state.lastDraw.kind === 'deck' && me &&
+          me.hand.indexOf(state.lastDraw.keptId) !== -1 &&
+          state.discards[state.lastDraw.pile].length > 0 &&
+          state.discards[state.lastDraw.pile][
+            state.discards[state.lastDraw.pile].length - 1] ===
+            state.lastDraw.discardedId)
+        ? { keptId: state.lastDraw.keptId,
+            discardedId: state.lastDraw.discardedId,
+            pile: state.lastDraw.pile } : null,
       pendingEffect: state.pendingEffect ? {
         kind: state.pendingEffect.kind,
         playerId: state.pendingEffect.playerId,
@@ -667,114 +702,6 @@
       winnerId: state.winnerId,
       tie: state.tie
     };
-  }
-
-  /* ---------------- Sinalização compacta para QR Code ----------------
-   * Sem servidor de sinalização, oferta/resposta WebRTC vão por QR/código.
-   * O SDP completo é grande demais para QR legível; guardamos só o essencial
-   * (ufrag, senha ICE, fingerprint DTLS, setup e candidatos host da rede
-   * local) e reconstruímos um SDP válido do outro lado.
-   * Formato: SSP1|O|ufrag|pwd|fingerprintHex|setup|cand;cand;...
-   * candidato: protocolo(u/t) ip porta tcptype — fundação, componente,
-   * prioridade e tipo (host) são reconstruídos com valores padrão válidos,
-   * para o QR ficar menos denso e mais fácil de ler na câmera.
-   */
-  function encodeSignal(sdp, kind) {
-    var ufrag = null, pwd = null, fingerprint = null, setup = null, candidates = [];
-    String(sdp).split(/\r?\n/).forEach(function (line) {
-      var m;
-      if ((m = line.match(/^a=ice-ufrag:(\S+)/))) ufrag = m[1];
-      else if ((m = line.match(/^a=ice-pwd:(\S+)/))) pwd = m[1];
-      else if ((m = line.match(/^a=fingerprint:sha-256\s+([0-9A-Fa-f:]+)/))) {
-        fingerprint = m[1].replace(/:/g, '').toUpperCase();
-      } else if ((m = line.match(/^a=setup:(\S+)/))) setup = m[1];
-      else if ((m = line.match(
-        /^a=candidate:(\S+) (\d+) (\S+) (\d+) (\S+) (\d+) typ (\S+)(?:\s+.*?\btcptype (\S+))?/))) {
-        candidates.push({
-          foundation: m[1], component: m[2], protocol: m[3].toLowerCase(),
-          priority: m[4], ip: m[5], port: m[6], type: m[7], tcptype: m[8] || '-'
-        });
-      }
-    });
-    if (!ufrag || !pwd || !fingerprint) {
-      throw new Error('Não consegui preparar o código de conexão.');
-    }
-    var host = candidates.filter(function (c) { return c.type === 'host'; });
-    var chosen = host.length ? host : candidates;
-    function ipRank(c) {
-      if (/^\d+\.\d+\.\d+\.\d+$/.test(c.ip)) return 0;      // IPv4 primeiro
-      if (/\.local$/.test(c.ip)) return 1;                  // mDNS
-      return 2;                                             // IPv6
-    }
-    chosen.sort(function (a, b) {
-      return ipRank(a) - ipRank(b) ||
-        (a.protocol === b.protocol ? 0 : a.protocol === 'udp' ? -1 : 1);
-    });
-    var seen = {}, list = [];
-    chosen.forEach(function (c) {
-      var key = c.protocol + '|' + c.ip + '|' + c.port;
-      if (seen[key] || list.length >= 4) return;
-      seen[key] = true;
-      list.push([(c.protocol === 'udp' ? 'u' : c.protocol === 'tcp' ? 't' : c.protocol),
-        c.ip, c.port, c.tcptype].join(' '));
-    });
-    if (!list.length) throw new Error('Nenhum endereço de rede local encontrado.');
-    return ['SSP1', kind, ufrag, pwd, fingerprint,
-      setup || (kind === 'O' ? 'actpass' : 'active'), list.join(';')].join('|');
-  }
-
-  function decodeSignal(text) {
-    var parts = String(text || '').trim().split('|');
-    if (parts.length !== 7 || parts[0] !== 'SSP1' ||
-        (parts[1] !== 'O' && parts[1] !== 'A')) {
-      throw new Error('Esse código não é um código de conexão do jogo.');
-    }
-    var kind = parts[1], ufrag = parts[2], pwd = parts[3];
-    var fingerprint = parts[4].toUpperCase(), setup = parts[5];
-    if (!/^[A-Za-z0-9+/]+$/.test(ufrag) || !/^[A-Za-z0-9+/]+$/.test(pwd) ||
-        !/^[0-9A-F]{64}$/.test(fingerprint)) {
-      throw new Error('Código de conexão incompleto ou danificado.');
-    }
-    if (['actpass', 'active', 'passive'].indexOf(setup) === -1) {
-      setup = kind === 'O' ? 'actpass' : 'active';
-    }
-    var fp = fingerprint.match(/.{2}/g).join(':');
-    var lines = [
-      'v=0',
-      'o=- 4611733050430602919 2 IN IP4 127.0.0.1',
-      's=-',
-      't=0 0',
-      'a=group:BUNDLE 0',
-      'a=msid-semantic: WMS',
-      'm=application 9 UDP/DTLS/SCTP webrtc-datachannel',
-      'c=IN IP4 0.0.0.0',
-      'a=ice-ufrag:' + ufrag,
-      'a=ice-pwd:' + pwd,
-      'a=ice-options:trickle',
-      'a=fingerprint:sha-256 ' + fp,
-      'a=setup:' + setup,
-      'a=mid:0',
-      'a=sctp-port:5000',
-      'a=max-message-size:262144'
-    ];
-    var candCount = 0;
-    parts[6].split(';').forEach(function (entry) {
-      var f = entry.trim().split(/\s+/);
-      if (f.length !== 4) return;
-      var protocol = f[0] === 'u' ? 'udp' : f[0] === 't' ? 'tcp' : f[0];
-      if (protocol !== 'udp' && protocol !== 'tcp') return;
-      if (!/^\d+$/.test(f[2])) return;
-      var priority = protocol === 'udp' ? 2122260223 : 1518280447;
-      var line = 'a=candidate:' + (candCount + 1) + ' 1 ' + protocol + ' ' + priority +
-        ' ' + f[1] + ' ' + f[2] + ' typ host';
-      if (f[3] !== '-') line += ' tcptype ' + f[3];
-      line += ' generation 0';
-      lines.push(line);
-      candCount++;
-    });
-    if (!candCount) throw new Error('Código de conexão sem endereços de rede.');
-    lines.push('a=end-of-candidates');
-    return { kind: kind, sdp: lines.join('\r\n') + '\r\n' };
   }
 
   /* ---------------- Relay público criptografado (MQTT) ----------------
@@ -850,9 +777,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=8 força o celular do convidado a buscar a página nova em vez de
+    /* ?v=9 força o celular do convidado a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=8#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=9#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -933,7 +860,6 @@
     createGame: createGame, applyAction: applyAction, viewFor: viewFor,
     markConnected: markConnected, allCardCount: allCardCount,
     playerPoints: playerPoints, sharkTargets: sharkTargets,
-    encodeSignal: encodeSignal, decodeSignal: decodeSignal,
     BROKERS: BROKERS, bytesToB64url: bytesToB64url, b64urlToBytes: b64urlToBytes,
     encodeInvite: encodeInvite, decodeInvite: decodeInvite, inviteUrl: inviteUrl,
     deriveTopics: deriveTopics, importRoomKey: importRoomKey,
@@ -985,14 +911,10 @@
 
   var ui = {
     role: null,          // 'host' | 'guest'
-    mode: 'server',      // 'server' (relay público) | 'direct' (WebRTC QR)
     myId: null,
     view: null,
     hostState: null,
-    peers: {},           // host (direto): playerId -> {pc, dc}
-    pairing: null,       // pareamento direto em andamento (modal)
-    guestPc: null, guestDc: null,
-    relay: null,         // transporte via servidor público (MQTT)
+    relay: null,         // transporte das mensagens (MQTT criptografado)
     relayStatus: null,   // conectando | conectado | reconectando | falhou
     pendingInvite: null, // convite vindo do link (#entrar=...)
     selected: [],        // cartas da mão selecionadas p/ dupla
@@ -1091,19 +1013,6 @@
       }
     }
   }
-  function qrBlockHtml(code, legenda) {
-    return '<p class="legenda">' + esc(legenda) + '</p>' +
-      '<canvas id="qr-canvas" class="qr"></canvas>' +
-      '<label class="rotulo">Ou copie o código:</label>' +
-      '<textarea id="codigo-mostrar" class="codigo" readonly rows="3">' +
-      esc(code) + '</textarea>' +
-      '<button class="botao secundario" data-action="copiar-codigo">Copiar código</button>';
-  }
-  function pasteBlockHtml(rotulo) {
-    return '<label class="rotulo">' + esc(rotulo) + '</label>' +
-      '<textarea id="codigo-colar" class="codigo" rows="3" ' +
-      'placeholder="Cole o código aqui"></textarea>';
-  }
   function showQr(code) {
     var canvas = document.querySelector('#modal #qr-canvas') ||
       document.getElementById('qr-canvas');
@@ -1129,7 +1038,7 @@
     cancelBtn.addEventListener('click', function () { stopScanner(); onCancel(); });
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       openModal('<h2>Câmera indisponível</h2><p class="legenda">Este navegador não ' +
-        'liberou a câmera. Use a opção de copiar e colar o código.</p>' +
+        'liberou a câmera. Cole o link do convite.</p>' +
         '<button class="botao" id="scanner-voltar">Voltar</button>');
       document.getElementById('scanner-voltar').addEventListener('click', onCancel);
       return;
@@ -1150,8 +1059,8 @@
         var img = ctx.getImageData(0, 0, canvas.width, canvas.height);
         var found = global.jsQR(img.data, img.width, img.height);
         var texto = found && found.data ? found.data.trim() : '';
-        /* aceita o código direto (SSP1|) e o QR/link de convite do servidor */
-        if (texto.indexOf('SSP1|') === 0 || /entrar=[0-9]+\./.test(texto)) {
+        /* aceita o QR/link de convite */
+        if (/entrar=[0-9]+\./.test(texto)) {
           stopScanner();
           onResult(texto);
         }
@@ -1159,35 +1068,19 @@
       ui.scanner = { stream: stream, timer: timer };
     }).catch(function () {
       openModal('<h2>Câmera não liberada</h2><p class="legenda">Não consegui usar a ' +
-        'câmera (permissão negada ou indisponível). Sem problema: use a opção de ' +
-        'copiar e colar o código.</p>' +
+        'câmera (permissão negada ou indisponível). Sem problema: cole o ' +
+        'link do convite.</p>' +
         '<button class="botao" id="scanner-voltar">Voltar</button>');
       document.getElementById('scanner-voltar').addEventListener('click', onCancel);
     });
-  }
-
-  function waitIce(pc, timeoutMs) {
-    return new Promise(function (resolve) {
-      if (pc.iceGatheringState === 'complete') return resolve();
-      var done = false;
-      function finish() { if (!done) { done = true; resolve(); } }
-      pc.addEventListener('icegatheringstatechange', function () {
-        if (pc.iceGatheringState === 'complete') finish();
-      });
-      pc.addEventListener('icecandidate', function (ev) { if (!ev.candidate) finish(); });
-      setTimeout(finish, timeoutMs || 4000);
-    });
-  }
-  function newPeer() {
-    return new RTCPeerConnection({ iceServers: [] }); // só rede local, sem servidor
   }
 
   /* ---------- anfitrião: estado, transmissão, persistência ---------- */
   function persistHost() {
     try {
       localStorage.setItem('ssp-partida-anfitriao', JSON.stringify(ui.hostState));
-      var meta = { mode: ui.mode };
-      if (ui.mode === 'server' && ui.relay && ui.relay.secret) {
+      var meta = {};
+      if (ui.relay && ui.relay.secret) {
         meta.secret = bytesToB64url(ui.relay.secret);
         meta.brokerIndex = ui.relay.brokerIndex;
       }
@@ -1206,16 +1099,10 @@
     try {
       var raw = localStorage.getItem('ssp-sala-anfitriao');
       var meta = raw ? JSON.parse(raw) : null;
-      return meta && meta.mode ? meta : null;
+      return meta && (meta.secret || meta.mode) ? meta : null;
     } catch (e) { return null; }
   }
   function broadcast() {
-    Object.keys(ui.peers).forEach(function (pid) {
-      var peer = ui.peers[pid];
-      if (peer.dc && peer.dc.readyState === 'open') {
-        peer.dc.send(JSON.stringify({ type: 'view', view: viewFor(ui.hostState, pid) }));
-      }
-    });
     if (ui.relay && ui.relay.role === 'host') {
       ui.hostState.players.forEach(function (p) {
         if (!p.isHost && p.guestToken) {
@@ -1235,14 +1122,9 @@
     if (!result.ok) {
       if (playerId === ui.myId) toast(result.error);
       else {
-        var peer = ui.peers[playerId];
-        if (peer && peer.dc && peer.dc.readyState === 'open') {
-          peer.dc.send(JSON.stringify({ type: 'error', message: result.error }));
-        } else {
-          var p = findPlayer(ui.hostState, playerId);
-          if (p && p.guestToken && ui.relay && ui.relay.role === 'host') {
-            relaySend(p.guestToken, { type: 'error', message: result.error });
-          }
+        var p = findPlayer(ui.hostState, playerId);
+        if (p && p.guestToken && ui.relay && ui.relay.role === 'host') {
+          relaySend(p.guestToken, { type: 'error', message: result.error });
         }
       }
       return result;
@@ -1263,37 +1145,33 @@
         msgId: ui.relay.session + '-' + (++ui.relay.actionCounter),
         action: action
       });
-    } else if (ui.guestDc && ui.guestDc.readyState === 'open') {
-      ui.selected = [];
-      ui.keepChoice = null;
-      ui.guestDc.send(JSON.stringify({ type: 'action', action: action }));
     } else {
       toast('Você está desconectado do anfitrião.');
     }
   }
 
-  /* ---------- servidor público: transporte MQTT criptografado ---------- */
+  /* ---------- transporte das mensagens (MQTT criptografado) ---------- */
   function relayStatusHtml() {
-    if (ui.mode !== 'server' || !ui.role) return '';
+    if (!ui.role) return '';
     var texto, cls = '';
     if (ui.relayStatus === 'conectado') {
-      texto = 'Conectado ao servidor público (mensagens criptografadas).';
+      texto = 'Conectado.';
       cls = ' ok';
       if (ui.role === 'guest' && ui.relay && ui.relay.hostSilent) {
         texto = 'Sem resposta do anfitrião… tentando reconectar.';
         cls = ' ruim';
       }
     } else if (ui.relayStatus === 'reconectando') {
-      texto = 'Reconectando ao servidor público…';
+      texto = 'Reconectando…';
     } else if (ui.relayStatus === 'falhou') {
       texto = ui.role === 'host'
-        ? 'Não consegui conectar a nenhum servidor público. Confira a internet ' +
-          'deste celular e crie a sala de novo.'
-        : 'O servidor do convite está inacessível neste celular. Confira a ' +
-          'internet; continuo tentando de novo sozinho.';
+        ? 'Não consegui conectar. Confira a internet deste celular e ' +
+          'crie a sala de novo.'
+        : 'Não consegui conectar neste celular. Confira a internet; ' +
+          'continuo tentando de novo sozinho.';
       cls = ' ruim';
     } else {
-      texto = 'Conectando ao servidor público…';
+      texto = 'Conectando…';
     }
     return '<p class="status-conexao' + cls + '"><span class="ponto"></span>' +
       esc(texto) + '</p>';
@@ -1303,10 +1181,10 @@
     ui.relayStatus = status;
     if (status === 'falhou' && ui.relay && ui.relay.role === 'guest' &&
         !ui.relay.welcomed) {
-      openModal('<h2>Servidor inacessível</h2>' +
-        '<p class="legenda">Não consegui falar com o servidor do convite neste ' +
-        'celular. Confira a internet — continuo tentando de novo sozinho. ' +
-        'Se não entrar, peça ao anfitrião para criar uma sala nova.</p>' +
+      openModal('<h2>Não consegui conectar</h2>' +
+        '<p class="legenda">Confira a internet deste celular — continuo ' +
+        'tentando de novo sozinho. Se não entrar, peça ao anfitrião para ' +
+        'criar uma sala nova.</p>' +
         '<button class="botao fantasma" data-action="cancelar-entrada-servidor">' +
         'Cancelar</button>');
     }
@@ -1437,7 +1315,9 @@
     };
   }
   function prepareRelay(relay) {
-    return Promise.all([deriveTopics(relay.secret), importRoomKey(relay.secret)])
+    return Promise.resolve().then(function () {
+      return Promise.all([deriveTopics(relay.secret), importRoomKey(relay.secret)]);
+    })
       .then(function (parts) {
         relay.topics = parts[0];
         relay.key = parts[1];
@@ -1534,7 +1414,7 @@
       return !p.isHost && p.name.toLowerCase() === name.toLowerCase();
     })[0];
     if (sameName && !sameName.connected && !sameName.guestToken) {
-      /* jogador do modo direto que caiu: o convite devolve o lugar dele */
+      /* jogador de partida antiga, sem token: o convite devolve o lugar */
       sameName.guestToken = token;
       markConnected(ui.hostState, sameName.id, true);
       ui.relay.lastSeen[sameName.id] = Date.now();
@@ -1570,8 +1450,7 @@
     var link = inviteLink();
     return '<p class="legenda">Quem for jogar lê este QR Code com a câmera do ' +
       'celular (abre o jogo já com o convite) ou recebe o link. O mesmo convite ' +
-      'vale para todos os jogadores. As mensagens são criptografadas nos ' +
-      'celulares: o servidor público só repassa texto cifrado e não lê a partida.</p>' +
+      'vale para todos os jogadores.</p>' +
       '<canvas id="qr-canvas" class="qr"></canvas>' +
       '<label class="rotulo">Link do convite:</label>' +
       '<textarea id="codigo-mostrar" class="codigo" readonly rows="3">' +
@@ -1582,8 +1461,8 @@
   function openInviteModal() {
     if (ui.relayStatus !== 'conectado') {
       openModal('<h2>Convite</h2>' + relayStatusHtml() +
-        '<p class="legenda">Assim que conectar ao servidor público, o convite ' +
-        'aparece aqui e na sala.</p>' +
+        '<p class="legenda">Assim que conectar, o convite aparece aqui e ' +
+        'na sala.</p>' +
         '<button class="botao" data-action="fechar-modal">Fechar</button>');
       return;
     }
@@ -1591,39 +1470,19 @@
       '<button class="botao fantasma" data-action="fechar-modal">Fechar</button>');
     showQr(inviteLink());
   }
-  /* Converte a sala direta (que não conectou) para o servidor público. */
-  function convertToServer() {
-    if (ui.pairing) {
-      clearTimeout(ui.pairing.timeout);
-      if (ui.pairing.pc) { try { ui.pairing.pc.close(); } catch (e) { /* ok */ } }
-      ui.pairing = null;
-    }
-    ui.mode = 'server';
-    startHostRelay(randomBytes(16), 0);
-    if (ui.relay) ui.relay.showInviteWhenConnected = true;
-    persistHost();
-    closeModal();
-    render();
-    toast('Sala convertida: mostre o novo convite (QR Code/link) aos jogadores.');
-  }
-
   function startGuestRelay(invite) {
     /* toque duplo no nome/botão não reinicia a entrada */
-    if (ui.relay && ui.relay.role === 'guest' && ui.mode === 'server' &&
+    if (ui.relay && ui.relay.role === 'guest' &&
         ui.relay.secret && invite.secret &&
         bytesToB64url(ui.relay.secret) === bytesToB64url(invite.secret)) return;
     var name = saveName();
     if (!name) { toast('Escreva seu nome primeiro.'); return; }
     stopRelay();
-    if (ui.guestPc) { try { ui.guestPc.close(); } catch (e) { /* ok */ } }
-    ui.guestPc = null; ui.guestDc = null; ui.pairing = null;
-    ui.mode = 'server';
     var relay = newRelay('guest', invite.secret, invite.brokerIndex);
     ui.relay = relay;
     setRelayStatus('conectando');
     openModal('<h2>Entrando na sala…</h2>' +
-      '<p class="legenda">Conectando ao servidor público e chamando o anfitrião. ' +
-      'Mantenha esta página aberta.</p>' +
+      '<p class="legenda">Chamando o anfitrião. Mantenha esta página aberta.</p>' +
       '<button class="botao fantasma" data-action="cancelar-entrada-servidor">Cancelar</button>');
     prepareRelay(relay).then(function () {
       if (ui.relay !== relay) return;
@@ -1658,7 +1517,7 @@
       }, 5000);
     }).catch(function () {
       openModal('<h2>Não deu para entrar</h2><p class="legenda">Não consegui ' +
-        'preparar a conexão criptografada neste navegador.</p>' +
+        'preparar a conexão neste navegador.</p>' +
         '<button class="botao" data-action="voltar-inicio">Voltar ao início</button>');
     });
   }
@@ -1717,291 +1576,25 @@
     startGuestRelay(invite);
   }
 
-  /* ---------- anfitrião: parear um convidado (modo direto) ---------- */
-  function hostStartPairing(slotPlayerId) {
-    var pc = newPeer();
-    var dc = pc.createDataChannel('ssp');
-    ui.pairing = { pc: pc, dc: dc, slotPlayerId: slotPlayerId, greeted: false };
-    openModal('<h2>Conectar jogador</h2><p class="legenda">Preparando o código…</p>');
-    pc.createOffer().then(function (offer) {
-      return pc.setLocalDescription(offer);
-    }).then(function () {
-      return waitIce(pc, 4000);
-    }).then(function () {
-      if (!ui.pairing || ui.pairing.pc !== pc) return;
-      var code;
-      try {
-        code = encodeSignal(pc.localDescription.sdp, 'O');
-      } catch (e) {
-        openModal('<h2>Não deu</h2><p class="legenda">' + esc(e.message) +
-          ' Confira se o Wi-Fi está ligado.</p>' +
-          '<button class="botao" data-action="fechar-modal">Fechar</button>');
-        return;
-      }
-      ui.pairing.offerCode = code;
-      renderHostPairingStep();
-    }).catch(function (e) {
-      toast('Falha ao preparar a conexão: ' + e.message);
-      closeModal();
-    });
-
-    dc.onmessage = function (ev) {
-      var msg;
-      try { msg = JSON.parse(ev.data); } catch (e) { return; }
-      if (!ui.pairing || ui.pairing.pc !== pc) {
-        // conexão já estabelecida: mensagens são jogadas
-        var pid = peerPlayerId(pc);
-        if (pid && msg.type === 'action') hostApply(pid, msg.action);
-        return;
-      }
-      if (msg.type !== 'hello') return;
-      var playerId = ui.pairing.slotPlayerId;
-      if (playerId && findPlayer(ui.hostState, playerId)) {
-        markConnected(ui.hostState, playerId, true);
-        log(ui.hostState, findPlayer(ui.hostState, playerId).name + ' reconectou.');
-      } else {
-        var res = applyAction(ui.hostState, ui.myId,
-          { type: 'addPlayer', name: String(msg.name || 'Jogador') });
-        if (!res.ok) {
-          dc.send(JSON.stringify({ type: 'error', message: res.error }));
-          pc.close();
-          toast(res.error);
-          closeModal();
-          ui.pairing = null;
-          return;
-        }
-        playerId = res.playerId;
-      }
-      ui.peers[playerId] = { pc: pc, dc: dc };
-      clearTimeout(ui.pairing.timeout);
-      ui.pairing = null;
-      dc.send(JSON.stringify({ type: 'welcome', playerId: playerId }));
-      closeModal();
-      toast(findPlayer(ui.hostState, playerId).name + ' conectado!');
-      afterHostChange();
-    };
-    pc.onconnectionstatechange = function () {
-      var pid = peerPlayerId(pc);
-      if (!pid) {
-        if (pc.connectionState === 'failed' && ui.pairing && ui.pairing.pc === pc) {
-          clearTimeout(ui.pairing.timeout);
-          ui.pairing.timeout = setTimeout(function () {
-            if (ui.pairing) renderHostConnectingTimeout();
-          }, 0);
-        }
-        return;
-      }
-      if (pc.connectionState === 'connected') {
-        markConnected(ui.hostState, pid, true);
-        afterHostChange();
-      } else if (['disconnected', 'failed', 'closed'].indexOf(pc.connectionState) !== -1) {
-        markConnected(ui.hostState, pid, false);
-        afterHostChange();
-      }
-    };
-    dc.onclose = function () {
-      var pid = peerPlayerId(pc);
-      if (pid) {
-        delete ui.peers[pid];
-        markConnected(ui.hostState, pid, false);
-        afterHostChange();
-      }
-    };
-  }
-  function peerPlayerId(pc) {
-    var ids = Object.keys(ui.peers);
-    for (var i = 0; i < ids.length; i++) {
-      if (ui.peers[ids[i]].pc === pc) return ids[i];
-    }
-    return null;
-  }
-  function renderHostPairingStep() {
-    var slot = ui.pairing.slotPlayerId;
-    var quem = slot ? findPlayer(ui.hostState, slot) : null;
-    openModal(
-      '<h2>' + (quem ? 'Reconectar ' + esc(quem.name) : 'Conectar jogador') + '</h2>' +
-      '<p class="legenda"><strong>Passo 1:</strong> no outro celular, a pessoa toca em ' +
-      '“Entrar numa sala” e lê este QR Code (ou cola o código).</p>' +
-      qrBlockHtml(ui.pairing.offerCode, 'Mostre este QR Code para o jogador:') +
-      '<hr><p class="legenda"><strong>Passo 2:</strong> o outro celular vai mostrar um ' +
-      'QR Code de resposta. Leia aqui:</p>' +
-      '<button class="botao" data-action="host-ler-resposta">Ler QR Code de resposta</button>' +
-      pasteBlockHtml('Ou cole o código de resposta:') +
-      '<button class="botao secundario" data-action="host-confirmar-resposta">' +
-      'Confirmar código colado</button>' +
-      '<button class="botao fantasma" data-action="cancelar-pareamento">Cancelar</button>');
-    showQr(ui.pairing.offerCode);
-  }
-  function hostAcceptAnswer(code) {
-    if (!ui.pairing) return;
-    var decoded;
-    try {
-      decoded = decodeSignal(code);
-      if (decoded.kind !== 'A') throw new Error('Esse é um código de convite, não de resposta.');
-    } catch (e) { toast(e.message); return; }
-    renderHostConnecting();
-    ui.pairing.pc.setRemoteDescription({ type: 'answer', sdp: decoded.sdp })
-      .catch(function (e) {
-        toast('Não consegui conectar: ' + e.message);
-        renderHostPairingStep();
-      });
-  }
-
-  function renderHostConnecting() {
-    openModal('<h2>Conectando…</h2><p class="legenda">Aguardando o outro celular. ' +
-      'Mantenha os dois na mesma rede Wi-Fi e esta página aberta.</p>' +
-      '<button class="botao fantasma" data-action="cancelar-pareamento">Cancelar</button>');
-    clearTimeout(ui.pairing.timeout);
-    ui.pairing.timeout = setTimeout(renderHostConnectingTimeout, 20000);
-  }
-  function renderHostConnectingTimeout() {
-      if (!ui.pairing) return;
-      openModal('<h2>Conexão direta demorando</h2>' +
-        '<p class="legenda">Os dois QR Codes foram lidos, mas a conexão direta ' +
-        'não fechou — alguns roteadores/Wi-Fi não deixam os celulares se ' +
-        'falarem direto. A alternativa é conectar pelo <strong>servidor ' +
-        'público</strong>: as mensagens vão criptografadas, o servidor só ' +
-        'repassa texto cifrado, e nem precisa ser o mesmo Wi-Fi.</p>' +
-        '<button class="botao grande" data-action="usar-servidor">' +
-        'Usar servidor público (criptografado)</button>' +
-        '<button class="botao secundario" data-action="continuar-aguardando-direto">' +
-        'Continuar aguardando a conexão direta</button>' +
-        '<button class="botao fantasma" data-action="cancelar-pareamento">Cancelar</button>');
-  }
-
   /* ---------- convidado: entrar numa sala ---------- */
   function guestStartJoin() {
     var name = saveName();
     if (!name) { toast('Escreva seu nome primeiro.'); return; }
-    ui.pairing = { guest: true };
     renderGuestJoinStep();
   }
   function renderGuestJoinStep() {
     openModal(
       '<h2>Entrar numa sala</h2>' +
-      '<p class="legenda">Se o anfitrião mandou um <strong>link de convite</strong>, ' +
-      'cole aqui — ou leia o QR Code dele com a câmera do celular, que abre o ' +
-      'jogo já com o convite. Não precisa ser o mesmo Wi-Fi.</p>' +
-      '<label class="rotulo">Link ou código do convite:</label>' +
+      '<p class="legenda">Cole o <strong>link de convite</strong> que o ' +
+      'anfitrião mandou — ou leia o QR Code dele aqui mesmo.</p>' +
+      '<label class="rotulo">Link do convite:</label>' +
       '<textarea id="convite-colar" class="codigo" rows="3" ' +
       'placeholder="Cole o link do convite aqui"></textarea>' +
       '<button class="botao grande" data-action="guest-confirmar-convite-servidor">' +
       'Entrar pelo convite</button>' +
-      '<hr><p class="legenda">Ou leia aqui mesmo o QR Code que o anfitrião ' +
-      'está mostrando — serve tanto o convite do servidor público quanto o ' +
-      'código direto (mesma rede Wi-Fi).</p>' +
       '<button class="botao secundario" data-action="guest-ler-convite">' +
       'Ler QR Code do anfitrião</button>' +
-      pasteBlockHtml('Ou cole o código direto do anfitrião:') +
-      '<button class="botao secundario" data-action="guest-confirmar-convite">' +
-      'Confirmar código colado</button>' +
-      '<button class="botao fantasma" data-action="cancelar-pareamento">Cancelar</button>');
-  }
-  function guestAcceptOffer(code) {
-    /* QR/link de convite do servidor público lido aqui dentro da página */
-    if (/entrar=[0-9]+\./.test(String(code || ''))) {
-      guestAcceptInvite(code);
-      return;
-    }
-    var decoded;
-    try {
-      decoded = decodeSignal(code);
-      if (decoded.kind !== 'O') throw new Error('Esse é um código de resposta, não de convite.');
-    } catch (e) { toast(e.message); return; }
-    var pc = newPeer();
-    ui.guestPc = pc;
-    ui.pairing = { guest: true, pc: pc };
-    openModal('<h2>Preparando resposta…</h2><p class="legenda">Um instante.</p>');
-    pc.ondatachannel = function (ev) {
-      ui.guestDc = ev.channel;
-      setupGuestChannel(ev.channel);
-    };
-    pc.onconnectionstatechange = function () {
-      if (['failed', 'closed'].indexOf(pc.connectionState) !== -1 && ui.role === 'guest') {
-        guestDisconnected();
-      }
-    };
-    pc.setRemoteDescription({ type: 'offer', sdp: decoded.sdp })
-      .then(function () { return pc.createAnswer(); })
-      .then(function (answer) { return pc.setLocalDescription(answer); })
-      .then(function () { return waitIce(pc, 4000); })
-      .then(function () {
-        ui.pairing.answerCode = encodeSignal(pc.localDescription.sdp, 'A');
-        renderGuestAnswerStep();
-      })
-      .catch(function (e) {
-        toast('Não consegui preparar a resposta: ' + e.message);
-        renderGuestJoinStep();
-      });
-  }
-  function renderGuestAnswerStep() {
-    openModal(
-      '<h2>Mostre ao anfitrião</h2>' +
-      '<p class="legenda">O anfitrião lê este QR Code (ou cola o código) no ' +
-      'celular dele. Depois é só aguardar aqui, com a página aberta.</p>' +
-      qrBlockHtml(ui.pairing.answerCode, 'Seu QR Code de resposta:') +
-      '<button class="botao fantasma" data-action="cancelar-pareamento">Cancelar</button>');
-    showQr(ui.pairing.answerCode);
-    clearTimeout(ui.pairing.timeout);
-    ui.pairing.timeout = setTimeout(function () {
-      if (!ui.pairing || ui.role === 'guest') return;
-      openModal('<h2>Conexão direta demorando</h2>' +
-        '<p class="legenda">A conexão direta não fechou — alguns roteadores/Wi-Fi ' +
-        'não deixam os celulares se falarem direto. Peça ao anfitrião o ' +
-        '<strong>link de convite do servidor público</strong> (mensagens ' +
-        'criptografadas, nem precisa ser o mesmo Wi-Fi) e cole aqui:</p>' +
-        '<textarea id="convite-colar" class="codigo" rows="3" ' +
-        'placeholder="Cole o link do convite aqui"></textarea>' +
-        '<button class="botao grande" data-action="guest-confirmar-convite-servidor">' +
-        'Entrar pelo convite</button>' +
-        '<button class="botao secundario" data-action="continuar-aguardando-resposta">' +
-        'Continuar aguardando a conexão direta</button>' +
-        '<button class="botao fantasma" data-action="cancelar-pareamento">Cancelar</button>');
-    }, 20000);
-  }
-  function setupGuestChannel(dc) {
-    dc.onopen = function () {
-      dc.send(JSON.stringify({ type: 'hello', name: saveName() || 'Jogador' }));
-    };
-    dc.onmessage = function (ev) {
-      var msg;
-      try { msg = JSON.parse(ev.data); } catch (e) { return; }
-      if (msg.type === 'welcome') {
-        ui.role = 'guest';
-        ui.myId = msg.playerId;
-        if (ui.pairing) clearTimeout(ui.pairing.timeout);
-        ui.pairing = null;
-        ui.disconnected = false;
-        closeModal();
-        requestWakeLock();
-        toast('Você entrou na sala!');
-      } else if (msg.type === 'view') {
-        ui.view = msg.view;
-        render();
-      } else if (msg.type === 'error') {
-        toast(msg.message);
-        if (!ui.role) { closeModal(); ui.pairing = null; }
-      }
-    };
-    dc.onclose = function () {
-      if (ui.role === 'guest') guestDisconnected();
-    };
-  }
-  function guestDisconnected() {
-    if (ui.disconnected) return;
-    ui.disconnected = true;
-    openModal('<h2>Conexão caiu</h2><p class="legenda">A ligação com o anfitrião caiu. ' +
-      'Entre de novo pelo mesmo link de convite, ou peça para ele tocar em ' +
-      '“Reconectar” no seu nome — sua mão e seus pontos continuam guardados lá.</p>' +
-      '<button class="botao" data-action="voltar-inicio">Voltar ao início</button>');
-  }
-  function cancelPairing() {
-    if (ui.pairing) clearTimeout(ui.pairing.timeout);
-    if (ui.pairing && ui.pairing.pc) {
-      try { ui.pairing.pc.close(); } catch (e) { /* já fechado */ }
-    }
-    ui.pairing = null;
-    closeModal();
+      '<button class="botao fantasma" data-action="cancelar-entrada">Cancelar</button>');
   }
 
   /* ---------- telas ---------- */
@@ -2034,7 +1627,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 8</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 9</p>';
     var input = document.getElementById('nome');
     if (input) {
       input.addEventListener('keydown', function (ev) {
@@ -2063,40 +1656,26 @@
         '<div class="cartao destaque"><h2>Partida salva neste celular</h2>' +
         '<p class="legenda">' + saved.players.length + ' jogadores · ' + fase +
         '. Os outros jogadores começam desconectados: ' +
-        (meta && meta.mode === 'server'
+        (meta && meta.secret
           ? 'eles entram de novo pelo mesmo link de convite.'
-          : 'reconecte cada um pelo QR Code.') + '</p>' +
+          : 'mostre o novo convite para eles entrarem de novo.') + '</p>' +
         '<button class="botao" data-action="continuar-salva">Continuar partida salva</button>' +
         '<button class="botao fantasma" data-action="apagar-salva">Apagar partida salva</button></div>';
     }
     $app.innerHTML =
       '<section class="cartao">' +
       '<h1>Sea Salt &amp; Paper</h1>' +
-      '<p class="legenda">Jogo entre celulares: quem convida comanda a partida no ' +
-      'próprio celular e os outros entram por um <strong>link de convite</strong> ' +
-      '(QR Code ou link), com as mensagens <strong>criptografadas</strong> passando ' +
-      'por um servidor público que só repassa texto cifrado. Não precisa ser o ' +
-      'mesmo Wi-Fi — só internet nos celulares.</p>' +
+      '<p class="legenda">Jogo entre celulares: quem convida mostra o QR Code ' +
+      'ou manda o link, e os outros entram pelo nome.</p>' +
       '<label class="rotulo" for="nome">Seu nome</label>' +
       '<input id="nome" class="entrada" maxlength="30" placeholder="Escreva seu nome" ' +
       'value="' + name + '" autocomplete="name">' +
       '<div class="chips">' + chips + '</div>' +
-      '<label class="rotulo">Como os celulares se conectam</label>' +
-      '<div class="modos">' +
-      '<label class="modo"><input type="radio" name="modo" value="server" checked>' +
-      '<strong>Servidor público (criptografado)</strong> — recomendado' +
-      '<span class="modo-desc">Convite único por QR Code/link para todos. ' +
-      'Funciona em qualquer rede, com internet nos celulares.</span></label>' +
-      '<label class="modo"><input type="radio" name="modo" value="direct">' +
-      'Direto por QR Code (mesma rede Wi-Fi)' +
-      '<span class="modo-desc">Sem servidor, pareamento de ida e volta um por ' +
-      'vez. Alguns roteadores não deixam os celulares se falarem direto.</span></label>' +
-      '</div>' +
       '<button class="botao grande" data-action="criar-sala">Criar sala (sou o anfitrião)</button>' +
       '<button class="botao grande secundario" data-action="entrar-sala">Entrar numa sala</button>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
       '</section>' + continueHtml +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 8</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 9</p>';
   }
 
   function playersListHtml(view, opts) {
@@ -2141,25 +1720,19 @@
     var controls = '';
     if (view.isHost) {
       var disconnected = view.players.some(function (p) { return !p.connected; });
-      var inviteCard = '';
-      if (ui.mode === 'server') {
-        inviteCard = ui.relayStatus === 'conectado'
-          ? '<div class="cartao destaque"><h2>Convite para a sala</h2>' +
-            inviteBlockHtml() + '</div>'
-          : '<div class="cartao destaque"><h2>Convite para a sala</h2>' +
-            '<p class="legenda">O QR Code e o link do convite aparecem aqui ' +
-            'assim que conectar ao servidor público.</p></div>';
-      }
+      var inviteCard = ui.relayStatus === 'conectado'
+        ? '<div class="cartao destaque"><h2>Convite para a sala</h2>' +
+          inviteBlockHtml() + '</div>'
+        : '<div class="cartao destaque"><h2>Convite para a sala</h2>' +
+          '<p class="legenda">O QR Code e o link do convite aparecem aqui ' +
+          'assim que conectar.</p></div>';
       controls = inviteCard +
         (view.players.length < 4
-          ? (ui.mode === 'server'
-              ? '<button class="botao secundario" data-action="mostrar-convite">' +
-                'Mostrar convite (QR Code/link)</button>'
-              : '<button class="botao" data-action="adicionar-jogador">' +
-                'Adicionar jogador (QR Code)</button>') +
-        (ui.mode === 'server' && ui.relayStatus === 'falhou'
+          ? '<button class="botao secundario" data-action="mostrar-convite">' +
+            'Mostrar convite (QR Code/link)</button>' +
+        (ui.relayStatus === 'falhou'
           ? '<button class="botao" data-action="tentar-servidor-de-novo">' +
-            'Tentar conectar ao servidor de novo</button>' : '')
+            'Tentar conectar de novo</button>' : '')
           : '<p class="legenda">Sala cheia: 4 jogadores.</p>') +
         '<button class="botao grande" data-action="comecar-partida"' +
         (view.players.length < 2 || disconnected ? ' disabled' : '') +
@@ -2178,8 +1751,8 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 8</p>';
-    if (view.isHost && ui.mode === 'server' && ui.relayStatus === 'conectado') {
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 9</p>';
+    if (view.isHost && ui.relayStatus === 'conectado') {
       showQr(inviteLink());
     }
   }
@@ -2207,12 +1780,15 @@
     }
     if (view.turnPhase === 'keep') {
       return ui.keepChoice != null && view.pendingDraw.length > 1
-        ? 'Arraste a outra carta para uma pilha de descarte.'
-        : 'Arraste para sua mão a carta que fica com você.';
+        ? 'Coloque a outra carta numa pilha: arraste até ela ou toque na pilha.'
+        : 'Toque na carta que fica com você.';
     }
     return 'Arraste uma carta sobre a outra para baixar a dupla, se quiser. ' +
       (view.canUndoDraw
         ? 'Pegou sem querer? Arraste a carta de volta para a pilha. ' : '') +
+      (view.canRedoKeep
+        ? 'Quer trocar a escolha? Toque na carta comprada ou na que foi ' +
+          'para a pilha e decida de novo. ' : '') +
       'Depois finalize a jogada — ou encerre com 7+ pontos.' + uc;
   }
 
@@ -2330,42 +1906,60 @@
       var top = cards.length ? cards[cards.length - 1] : null;
       var podePegar = podeComprar && top != null;
       var proibida = keepPhase && empty0 !== empty1 && cards.length !== 0;
+      /* esperando colocação: tocar na pilha permitida coloca a carta */
+      var esperando = keepPhase && ui.keepChoice != null && !proibida;
+      /* carta descartada da compra do monte: tocar nela reabre a escolha */
+      var topoTroca = !!(view.canRedoKeep && view.canRedoKeep.pile === pile &&
+        top === view.canRedoKeep.discardedId);
       html += '<div class="pilha pilha-zona' + (proibida ? ' proibida' : '') +
+        (esperando ? ' esperando-alvo' : '') +
         '" data-drop="pilha" data-pile="' + pile + '">' +
         '<div class="pilha-nome">Pilha ' + (pile + 1) + ' · ' + cards.length + '</div>' +
         (top != null
-          ? '<button class="carta-botao" data-action="pegar-descarte" data-pile="' +
-            pile + '"' + (podePegar ? ' data-drag="descarte" data-drag-ok="1"' : ' disabled') +
+          ? '<button class="carta-botao' + (topoTroca ? ' trocar-escolha' : '') +
+            '" data-action="' +
+            (esperando ? 'confirmar-fica' : topoTroca ? 'trocar-escolha' : 'pegar-descarte') +
+            '" data-pile="' + pile + '"' +
+            (podePegar ? ' data-drag="descarte" data-drag-ok="1"'
+              : (esperando || topoTroca) ? '' : ' disabled') +
             '>' + cardImg(top, 'pilha-carta') + '</button>'
-          : '<div class="carta vazia">vazia</div>') +
+          : esperando
+            ? '<button class="carta-botao" data-action="confirmar-fica" ' +
+              'data-pile="' + pile + '"><span class="carta vazia">vazia</span></button>'
+            : '<div class="carta vazia">vazia</div>') +
         '<div class="pilha-acoes">' +
         '<button class="botao pequeno secundario" data-action="ver-pilha" data-pile="' +
         pile + '">Ver</button></div></div>';
     });
     html += '</div>';
 
-    /* cartas compradas em destaque no centro da mesa */
+    /* cartas compradas em evidência, na frente da mesa */
     if (myTurn && view.turnPhase === 'keep' && view.pendingDraw.length) {
-      html += '<div class="compradas"><div class="compradas-titulo">Cartas compradas</div>' +
+      var esperandoId = (view.pendingDraw.length > 1 && ui.keepChoice != null)
+        ? view.pendingDraw.filter(function (id) { return id !== ui.keepChoice; })[0]
+        : null;
+      html += '<div class="compradas"><div class="compradas-titulo">' +
+        (esperandoId != null ? 'Coloque esta carta numa pilha'
+          : 'Cartas compradas — toque na que fica com você') + '</div>' +
         '<div class="compradas-cartas">' + view.pendingDraw.map(function (id) {
           return '<button class="carta-botao' +
-            (ui.keepChoice === id ? ' selecionada' : '') +
+            (ui.keepChoice === id ? ' selecionada fica' : '') +
+            (id === esperandoId ? ' esperando' : '') +
             '" data-action="escolher-fica" data-id="' + id +
             '" data-drag="comprada" data-drag-ok="1">' +
-            cardImg(id, 'grande-carta') + '</button>';
+            cardImg(id, 'grande-carta') +
+            (id === esperandoId
+              ? '<span class="esperando-selo">esperando a pilha</span>' : '') +
+            '</button>';
         }).join('') + '</div>';
       if (view.pendingDraw.length === 1) {
         html += '<button class="botao pequeno" data-action="confirmar-fica">' +
           'Ficar com esta carta</button>';
-      } else if (ui.keepChoice != null) {
-        html += '<p class="legenda compradas-dica">A outra carta vai para qual pilha?' +
-          (empty0 !== empty1 ? ' (tem que ser a pilha vazia)' : '') + '</p>' +
-          '<div class="acoes">' +
-          [0, 1].map(function (pile) {
-            var forced = empty0 !== empty1 && view.discards[pile].length !== 0;
-            return '<button class="botao pequeno" data-action="confirmar-fica" data-pile="' +
-              pile + '"' + (forced ? ' disabled' : '') + '>Pilha ' + (pile + 1) + '</button>';
-          }).join('') + '</div>';
+      } else if (esperandoId != null) {
+        html += '<p class="legenda compradas-dica">Arraste a carta que está ' +
+          'esperando até uma pilha, ou toque na pilha' +
+          (empty0 !== empty1 ? ' vazia (é nela que ela tem que ir)' : '') +
+          '. Toque na outra carta para trocar qual fica.</p>';
       }
       html += '</div>';
     }
@@ -2400,6 +1994,8 @@
       html += '<div class="mao mao-rolavel">' + view.yourHand.map(function (id) {
         return '<button class="carta-botao' +
           (ui.selected.indexOf(id) !== -1 ? ' selecionada' : '') +
+          (view.canRedoKeep && id === view.canRedoKeep.keptId
+            ? ' trocar-escolha' : '') +
           '" data-action="selecionar-carta" data-id="' + id +
           '" data-drop="carta" data-carta="' + id + '"' +
           (podeArrastarMao ? ' data-drag="mao" data-drag-ok="1"' : ' disabled') +
@@ -2414,6 +2010,9 @@
         (view.canUndoDraw
           ? '<button class="botao pequeno secundario" ' +
             'data-action="devolver-pilha">Devolver à pilha</button>' : '') +
+        (view.canRedoKeep
+          ? '<button class="botao pequeno secundario" ' +
+            'data-action="trocar-escolha">Trocar a escolha</button>' : '') +
         '<button class="botao pequeno" data-action="baixar-dupla"' +
         (kind ? '' : ' disabled') + '>' +
         (kind ? 'Baixar ' + DUO_LABELS[kind] : 'Baixar dupla') + '</button>' +
@@ -2458,7 +2057,7 @@
         return '<li>' + esc(line) + '</li>';
       }).join('') + '</ul>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 8</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 9</p>';
 
     $app.innerHTML = html;
 
@@ -2540,9 +2139,12 @@
       '<p><strong>Na mesa:</strong> sua mão fica sempre visível embaixo. Quando a ' +
       'borda da tela brilhar duas vezes, é a sua vez.</p>' +
       '<p><strong>Na sua vez:</strong> arraste a carta de cima de um dos dois descartes ' +
-      'para sua mão, ou toque no baralho para comprar 2 — arraste para a mão a que ' +
-      'fica com você e a outra para uma pilha (se uma pilha estiver vazia, o descarte ' +
-      'vai para ela). Tocar nas cartas e nos botões também funciona. Pegou do ' +
+      'para sua mão, ou toque no baralho para comprar 2: as duas cartas ficam em ' +
+      'evidência na frente da mesa, toque na que fica com você e coloque a outra ' +
+      'numa pilha, arrastando ou tocando na pilha (se uma pilha estiver vazia, o ' +
+      'descarte vai para ela). Depois de colocada, ainda dá para trocar: antes de ' +
+      'baixar dupla, toque na carta comprada ou na que foi para a pilha e as duas ' +
+      'voltam para a frente para decidir de novo. Pegou do ' +
       'descarte sem querer? Antes de baixar dupla, arraste a carta de volta ' +
       'para a pilha (ou toque em “Devolver à pilha”) e compre de novo. ' +
       'Terminou? Toque em <strong>Finalizar jogada</strong> para passar ao ' +
@@ -2563,11 +2165,9 @@
       'cor mais numerosa; se alguém passar, você fica só com esse bônus).</p>' +
       '<p>Se o baralho acabar no fim de uma vez sem ninguém encerrar, a rodada termina ' +
       'e ninguém pontua.</p>' +
-      '<p><strong>Conexão:</strong> quem convida mantém esta página aberta e a tela ' +
-      'acordada. No modo servidor público (o padrão), todos entram pelo mesmo link ' +
-      'de convite, com mensagens criptografadas — nem precisa ser o mesmo Wi-Fi. ' +
-      'Se alguém cair, entra de novo pelo mesmo convite e recupera mão e pontos. ' +
-      'No modo direto por QR Code, todos precisam estar na mesma rede Wi-Fi.</p>' +
+      '<p><strong>Conexão:</strong> quem convida mantém esta página aberta e a ' +
+      'tela acordada. Todos entram pelo mesmo convite (QR Code ou link). Se ' +
+      'alguém cair, entra de novo pelo mesmo convite e recupera mão e pontos.</p>' +
       '</div><button class="botao" data-action="fechar-modal">Fechar</button>');
   }
 
@@ -2738,15 +2338,12 @@
       case 'criar-sala': {
         var name = saveName();
         if (!name) { toast('Escreva seu nome primeiro.'); break; }
-        var modoEl = document.querySelector('input[name="modo"]:checked');
-        ui.mode = modoEl && modoEl.value === 'direct' ? 'direct' : 'server';
         stopRelay();
         ui.role = 'host';
         ui.hostState = createGame(name);
         ui.myId = 'p1';
-        ui.peers = {};
         ui.view = viewFor(ui.hostState, ui.myId);
-        if (ui.mode === 'server') startHostRelay(randomBytes(16), 0);
+        startHostRelay(randomBytes(16), 0);
         persistHost();
         requestWakeLock();
         render();
@@ -2773,13 +2370,6 @@
       case 'tentar-servidor-de-novo':
         if (ui.relay && ui.relay.secret) startHostRelay(ui.relay.secret, 0);
         break;
-      case 'usar-servidor': convertToServer(); break;
-      case 'continuar-aguardando-direto':
-        if (ui.pairing) renderHostConnecting();
-        break;
-      case 'continuar-aguardando-resposta':
-        if (ui.pairing && ui.pairing.answerCode) renderGuestAnswerStep();
-        break;
       case 'cancelar-entrada-servidor':
         stopRelay();
         closeModal();
@@ -2800,18 +2390,16 @@
         ui.role = 'host';
         ui.hostState = saved;
         ui.myId = 'p1';
-        ui.peers = {};
         saved.players.forEach(function (p) { p.connected = p.isHost; });
         ui.view = viewFor(saved, ui.myId);
-        if (metaSalva && metaSalva.mode === 'server' && metaSalva.secret) {
-          ui.mode = 'server';
+        if (metaSalva && metaSalva.secret) {
           startHostRelay(b64urlToBytes(metaSalva.secret),
             metaSalva.brokerIndex || 0);
           toast('Partida restaurada. Os jogadores entram de novo pelo mesmo convite.');
         } else {
-          ui.mode = 'direct';
-          stopRelay();
-          toast('Partida restaurada. Reconecte cada jogador pelo QR Code.');
+          /* partida antiga sem convite guardado: gera um convite novo */
+          startHostRelay(randomBytes(16), 0);
+          toast('Partida restaurada. Mostre o novo convite aos jogadores.');
         }
         requestWakeLock();
         render();
@@ -2825,10 +2413,6 @@
       case 'voltar-inicio':
         ui.role = null; ui.view = null; ui.myId = null; ui.disconnected = false;
         stopRelay();
-        if (ui.pairing) clearTimeout(ui.pairing.timeout);
-        ui.pairing = null;
-        if (ui.guestPc) { try { ui.guestPc.close(); } catch (e) { /* ok */ } }
-        ui.guestPc = null; ui.guestDc = null;
         closeModal();
         renderHome();
         break;
@@ -2849,12 +2433,8 @@
         }
         break;
       }
-      case 'cancelar-pareamento': cancelPairing(); break;
-      case 'adicionar-jogador': hostStartPairing(null); break;
-      case 'reconectar':
-        if (ui.mode === 'server') openInviteModal();
-        else hostStartPairing(id);
-        break;
+      case 'cancelar-entrada': closeModal(); break;
+      case 'reconectar': openInviteModal(); break;
       case 'remover-jogador': {
         var removido = findPlayer(ui.hostState, id);
         var tokenRemovido = removido && removido.guestToken;
@@ -2866,24 +2446,10 @@
         break;
       }
       case 'comecar-partida': doAction({ type: 'startMatch' }); break;
-      case 'host-ler-resposta':
-        openScanner(function (code) { hostAcceptAnswer(code); },
-          function () { if (ui.pairing) renderHostPairingStep(); else closeModal(); });
-        break;
-      case 'host-confirmar-resposta': {
-        var paste = document.getElementById('codigo-colar');
-        hostAcceptAnswer(paste ? paste.value : '');
-        break;
-      }
       case 'guest-ler-convite':
-        openScanner(function (code) { guestAcceptOffer(code); },
-          function () { if (ui.pairing) renderGuestJoinStep(); else closeModal(); });
+        openScanner(function (code) { guestAcceptInvite(code); },
+          function () { renderGuestJoinStep(); });
         break;
-      case 'guest-confirmar-convite': {
-        var paste2 = document.getElementById('codigo-colar');
-        guestAcceptOffer(paste2 ? paste2.value : '');
-        break;
-      }
       case 'pegar-descarte':
         doAction({ type: 'takeDiscard', pile: Number(pile) });
         break;
@@ -2900,8 +2466,18 @@
           pile: pile == null ? 0 : Number(pile) });
         break;
       }
+      case 'trocar-escolha':
+        doAction({ type: 'redoKeep' });
+        break;
       case 'selecionar-carta': {
         var cardId = Number(id);
+        /* toque na carta comprada reabre a escolha (arrastar continua
+           servindo para baixar dupla com ela) */
+        if (ui.view && ui.view.canRedoKeep &&
+            cardId === ui.view.canRedoKeep.keptId) {
+          doAction({ type: 'redoKeep' });
+          break;
+        }
         var idx = ui.selected.indexOf(cardId);
         if (idx !== -1) ui.selected.splice(idx, 1);
         else {
