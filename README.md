@@ -37,7 +37,7 @@ cifrado. Precisa de **internet nos celulares**.
    quem estiver numa versão antiga não entra na mesma partida (o jogo
    avisa para recarregar a página).
 
-## Na mesa (versão 19)
+## Na mesa (versão 20)
 
 - A **mão fica sempre visível** embaixo da tela, com os pontos atuais.
 - Quando a **borda da tela brilha duas vezes**, é a sua vez.
@@ -150,6 +150,15 @@ cifrado. Precisa de **internet nos celulares**.
   O último a sair limpa o convite retido do código.
 - A câmera (ler o QR Code do convite dentro do jogo) só funciona em endereço
   seguro (HTTPS), como o do GitHub Pages. Sem câmera, cole o link do convite.
+
+## Cores (versão 20)
+
+A paleta da tela vem das cartas do jogo — azul-escuro e azul-claro,
+amarelo, verde, roxo, rosa, laranja e o branco das sereias — sobre
+papel/areia no modo claro e azul-marinho profundo no modo escuro. O azul
+segue a cor principal; dourado marca vez e destaque, verde o conectado,
+rosa-coral o alerta/STOP. Modo claro/escuro: botão no cabeçalho, escolha
+guardada em cada aparelho (sem escolha, segue o sistema).
 
 ## Arquivos
 
