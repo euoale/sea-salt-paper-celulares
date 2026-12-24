@@ -621,3 +621,43 @@ body.arrastando { overflow: hidden; }
 }
 .chip-entrou.fora { opacity: 0.65; }
 .chip-entrou.fora .ponto { background: var(--alerta); }
+
+/* --- v22: paleta do jogo aparecendo de verdade ---
+   As cores das cartas (azul-escuro, azul-claro, amarelo, verde, roxo,
+   rosa, laranja) entram como acentos visíveis, não só nos detalhes. */
+.cabecalho {
+  background: linear-gradient(100deg, #08263f 0%, #0f4c7c 55%, #14666b 100%);
+  box-shadow: inset 0 -4px 0 0 transparent;
+  border-bottom: 4px solid transparent;
+  border-image: linear-gradient(90deg,
+    #0f5e96 0 16%, #8fd0f2 16% 32%, #f2c230 32% 48%, #1e8a5a 48% 64%,
+    #6a4aa8 64% 80%, #e56b9a 80% 92%, #e07b2a 92% 100%) 1;
+}
+.cartao { border-top: 4px solid var(--azul); }
+.cartao.destaque { border-top-color: var(--dourado); }
+.mesa-jogo-cartao { border-top-color: var(--dourado); }
+.jogadores-cartao { border-top-color: var(--verde); }
+.placar-cartao { border-top-color: var(--roxo); }
+.pontos-cartao { border-top-color: var(--laranja); }
+.resultado-cartao { border-top-color: var(--dourado); }
+.tubarao-cartao { border-top-color: var(--alerta); }
+h1, h2 { color: var(--azul-escuro); }
+.botao.grande { background: var(--verde); }
+.botao.grande:active { filter: brightness(0.92); }
+.botao.secundario { border-color: var(--roxo); color: var(--roxo); }
+:root[data-tema="escuro"] .botao.secundario { color: #c4aef0; border-color: #8a6fd0; }
+.codigo-sala-destaque {
+  background: var(--dourado-fundo); border: 2px dashed var(--dourado);
+  border-radius: 14px; padding: 0.6rem 0.8rem; margin-bottom: 0.6rem;
+}
+.chips .chip:nth-child(7n+1) { border-color: #0f5e96; }
+.chips .chip:nth-child(7n+2) { border-color: #d99a16; }
+.chips .chip:nth-child(7n+3) { border-color: #1e8a5a; }
+.chips .chip:nth-child(7n+4) { border-color: #6a4aa8; }
+.chips .chip:nth-child(7n+5) { border-color: #e56b9a; }
+.chips .chip:nth-child(7n+6) { border-color: #e07b2a; }
+.chips .chip:nth-child(7n+7) { border-color: #14666b; }
+.chip { border-width: 2px; }
+.mao-fixa, .mao-cartao { border-top: 4px solid var(--dourado); }
+.selo.voce { background: var(--azul-claro); color: var(--azul-escuro); }
+.versao { color: var(--texto-suave); }

@@ -830,9 +830,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=21 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=22 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=21#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=22#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -995,7 +995,7 @@
     };
   }
 
-  /* ---------------- Peer-to-peer: estado replicado (versão 21) ----------------
+  /* ---------------- Peer-to-peer: estado replicado (versão 22) ----------------
    * Todos os celulares guardam o estado completo e aplicam as mesmas ações
    * na mesma ordem. Cada ação replicada leva o número de sequência da
    * partida (state.seq + 1) e o id de quem fez. Como o jogo é por turnos,
@@ -1703,14 +1703,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 21.');
+            'recarregar a página — todos precisam estar na versão 22.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 21).' }).then(function (t) {
+                'entrar na sala (versão 22).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -1950,7 +1950,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 21 — versões antigas não entram na mesma partida.</p>' +
+              'versão 22 — versões antigas não entram na mesma partida.</p>' +
               '<button class="botao" data-action="voltar-inicio">Voltar ao início</button>');
             void joining;
           }
@@ -2260,7 +2260,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 21</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 22</p>';
     var input = document.getElementById('nome');
     if (input) {
       input.addEventListener('keydown', function (ev) {
@@ -2312,7 +2312,7 @@
       '<button class="botao grande secundario" data-action="entrar-sala">Entrar numa sala</button>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
       '</section>' + continueHtml +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 21</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 22</p>';
     bindCodeEntryEnter();
   }
 
@@ -2382,7 +2382,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 21</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 22</p>';
     showQr(inviteLink());
   }
 
@@ -2739,7 +2739,7 @@
     }
 
     html += '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 21</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 22</p>';
 
     $app.innerHTML = html;
 

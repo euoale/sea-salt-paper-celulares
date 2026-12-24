@@ -151,7 +151,7 @@ cifrado. Precisa de **internet nos celulares**.
 - A câmera (ler o QR Code do convite dentro do jogo) só funciona em endereço
   seguro (HTTPS), como o do GitHub Pages. Sem câmera, cole o link do convite.
 
-## Cores (versão 21)
+## Cores (versão 22)
 
 A paleta da tela vem das cartas do jogo — azul-escuro e azul-claro,
 amarelo, verde, roxo, rosa, laranja e o branco das sereias — sobre
