@@ -812,9 +812,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=3 força o celular do convidado a buscar a página nova em vez de
+    /* ?v=4 força o celular do convidado a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=3#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=4#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1066,14 +1066,17 @@
       var ctx = canvas.getContext('2d', { willReadFrequently: true });
       var timer = setInterval(function () {
         if (video.readyState < 2 || !video.videoWidth) return;
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        ctx.drawImage(video, 0, 0);
+        var escala = Math.min(1, 1280 / video.videoWidth);
+        canvas.width = Math.round(video.videoWidth * escala);
+        canvas.height = Math.round(video.videoHeight * escala);
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
         var img = ctx.getImageData(0, 0, canvas.width, canvas.height);
         var found = global.jsQR(img.data, img.width, img.height);
-        if (found && found.data && found.data.indexOf('SSP1|') === 0) {
+        var texto = found && found.data ? found.data.trim() : '';
+        /* aceita o código direto (SSP1|) e o QR/link de convite do servidor */
+        if (texto.indexOf('SSP1|') === 0 || /entrar=[0-9]+\./.test(texto)) {
           stopScanner();
-          onResult(found.data.trim());
+          onResult(texto);
         }
       }, 220);
       ui.scanner = { stream: stream, timer: timer };
@@ -1793,8 +1796,9 @@
       'placeholder="Cole o link do convite aqui"></textarea>' +
       '<button class="botao grande" data-action="guest-confirmar-convite-servidor">' +
       'Entrar pelo convite</button>' +
-      '<hr><p class="legenda">Alternativa direta por QR Code (mesma rede Wi-Fi, ' +
-      'sem servidor): leia o QR Code que o anfitrião está mostrando.</p>' +
+      '<hr><p class="legenda">Ou leia aqui mesmo o QR Code que o anfitrião ' +
+      'está mostrando — serve tanto o convite do servidor público quanto o ' +
+      'código direto (mesma rede Wi-Fi).</p>' +
       '<button class="botao secundario" data-action="guest-ler-convite">' +
       'Ler QR Code do anfitrião</button>' +
       pasteBlockHtml('Ou cole o código direto do anfitrião:') +
@@ -1803,6 +1807,11 @@
       '<button class="botao fantasma" data-action="cancelar-pareamento">Cancelar</button>');
   }
   function guestAcceptOffer(code) {
+    /* QR/link de convite do servidor público lido aqui dentro da página */
+    if (/entrar=[0-9]+\./.test(String(code || ''))) {
+      guestAcceptInvite(code);
+      return;
+    }
     var decoded;
     try {
       decoded = decodeSignal(code);
@@ -1934,7 +1943,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 3</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 4</p>';
     var input = document.getElementById('nome');
     if (input) {
       input.addEventListener('keydown', function (ev) {
@@ -1996,7 +2005,7 @@
       '<button class="botao grande secundario" data-action="entrar-sala">Entrar numa sala</button>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
       '</section>' + continueHtml +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 3</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 4</p>';
   }
 
   function playersListHtml(view, opts) {
@@ -2078,7 +2087,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 3</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 4</p>';
     if (view.isHost && ui.mode === 'server' && ui.relayStatus === 'conectado') {
       showQr(inviteLink());
     }
@@ -2257,7 +2266,7 @@
         return '<li>' + esc(line) + '</li>';
       }).join('') + '</ul>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 3</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 4</p>';
 
     $app.innerHTML = html;
   }
