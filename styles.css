@@ -224,18 +224,32 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-/* --- status da conexão --- */
-.status-conexao {
-  display: flex; align-items: center; gap: 0.45rem; font-weight: 600;
-  color: var(--azul-escuro); margin: 0.2rem 0 0.6rem; line-height: 1.35;
+/* --- status da conexão: só a bolinha fixa no canto superior esquerdo --- */
+.status-bolinha {
+  position: fixed; z-index: 15;
+  left: 0.35rem; top: calc(3.35rem + env(safe-area-inset-top));
+  width: 2.3rem; height: 2.3rem; padding: 0;
+  border: none; border-radius: 50%; background: transparent;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
-.status-conexao .ponto {
-  width: 0.65rem; height: 0.65rem; border-radius: 50%; flex: none;
-  background: #e0a100;
+.status-bolinha::after {
+  content: ''; position: absolute; left: 50%; top: 50%;
+  width: 0.72rem; height: 0.72rem; border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: #e0a100; border: 1.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 1px 4px rgba(8, 40, 74, 0.4);
 }
-.status-conexao.ok .ponto { background: #1d9e57; }
-.status-conexao.ruim { color: var(--alerta); }
-.status-conexao.ruim .ponto { background: var(--alerta); }
+.status-bolinha.ok::after { background: #1d9e57; }
+.status-bolinha.ruim::after { background: #d63a5c; }
+.status-bolinha.tentando::after { animation: bolinha-pulsa 1s ease-in-out infinite; }
+.status-bolinha.oculta { display: none; }
+@keyframes bolinha-pulsa {
+  0%, 100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  50% { opacity: 0.45; transform: translate(-50%, -50%) scale(0.78); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-bolinha.tentando::after { animation: none; opacity: 0.75; }
+}
 .versao { text-align: center; color: var(--texto-suave); font-size: 0.85rem; margin: 0.2rem 0 0; }
 
 /* --- versão 6: mesa interativa --- */
@@ -369,3 +383,65 @@ body.arrastando { overflow: hidden; }
     100% { opacity: 0; box-shadow: inset 0 0 0 0 rgba(255, 190, 0, 0); }
   }
 }
+
+/* --- versão 11: código da sala, sair, carta ampliada --- */
+.codigo-sala-destaque {
+  text-align: center; margin: 0.2rem 0 0.6rem;
+  background: var(--superficie); border: 2px dashed var(--azul);
+  border-radius: 14px; padding: 0.55rem 0.8rem 0.7rem;
+}
+.codigo-sala-destaque span {
+  display: block; color: var(--texto-suave); font-weight: 600;
+  font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.06em;
+}
+.codigo-sala-destaque strong {
+  display: block; font-size: 2.6rem; line-height: 1.15;
+  letter-spacing: 0.22em; margin-right: -0.22em; color: var(--azul-escuro);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+.codigo-entrada { display: flex; gap: 0.5rem; align-items: stretch; }
+.codigo-entrada .codigo-sala-input {
+  flex: 1; min-width: 0; text-align: center; text-transform: uppercase;
+  font-size: 1.5rem; font-weight: 700; letter-spacing: 0.3em;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+.codigo-entrada .codigo-entrar { width: auto; flex: none; margin-top: 0; padding: 0 1.4rem; }
+.linha-info h1 { margin: 0; }
+.linha-info .botao.pequeno { align-self: center; }
+.pilha-topo { touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.carta-ampliada { position: relative; text-align: center; }
+.carta-ampliada-x {
+  position: absolute; top: -0.35rem; right: -0.35rem; z-index: 2;
+  width: 2.4rem; height: 2.4rem; border-radius: 50%; border: none;
+  background: var(--azul); color: #fff; font-size: 1.5rem; line-height: 1;
+  cursor: pointer;
+}
+.ampliada-carta {
+  width: min(88vw, 420px); margin: 0 auto;
+  box-shadow: 0 14px 36px rgba(8, 40, 74, 0.4);
+}
+.carta-ampliada-nome {
+  font-size: 1.35rem; font-weight: 700; color: var(--azul-escuro);
+  margin: 0.7rem 0 0.15rem;
+}
+.carta-ampliada-acao { font-size: 1.05rem; line-height: 1.45; margin: 0 0 0.6rem; }
+.pilha-fileira-titulo { margin: 0.8rem 0 0.35rem; }
+.pilha-fileira {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 0.45rem;
+  margin-bottom: 0.4rem;
+}
+.pilha-fileira .mini-carta { width: 54px; box-shadow: var(--sombra); }
+.pilha-fileira-carta.selecionada .mini-carta {
+  outline: 3px solid var(--azul); outline-offset: 1px;
+}
+.recentes {
+  margin: 0.45rem 0 0; font-size: 0.86rem; line-height: 1.35;
+  color: var(--texto-suave);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.recentes strong { color: var(--azul-escuro); }
+[data-longpress-card] { -webkit-touch-callout: none; }
+/* fora da fase de ação, a mão continua rolando de lado; arrastando, não */
+.mao-rolavel [data-longpress-card]:not([data-drag-ok="1"]) { touch-action: pan-x; }
+.baixada-botao { line-height: 0; }

@@ -17,18 +17,21 @@ Precisa de **internet nos celulares**.
 ## Como jogar
 
 1. O anfitrião abre o link, escreve o nome e toca em **“Criar sala”**.
-2. Na sala aparece um **convite único**: um QR Code e um link. O mesmo convite
-   vale para todos os jogadores (até 4 no total).
-3. Cada jogador lê o QR Code com a câmera do celular **ou** recebe o link:
-   o jogo abre direto na tela do convite — é só tocar no nome (ou escrever e
-   tocar em **“Entrar na sala”**) e a pessoa já entra na sala esperando.
-   Sem QR Code de resposta e sem precisar da câmera dentro do jogo. Quem
-   abriu o link puro pode colar o convite em **“Entrar numa sala”**.
+2. Na sala aparece um **convite único**: um **código curto da sala**
+   (5 letras e números, ex.: `K7QX2`), um QR Code e um link. O mesmo convite
+   vale para todos os jogadores (até 4 no total), e o código é o mesmo ao
+   retomar uma partida salva.
+3. Cada jogador digita só o **código** na tela inicial do jogo, lê o QR Code
+   com a câmera do celular **ou** recebe o link: o jogo abre direto na tela
+   do convite — é só tocar no nome (ou escrever e tocar em **“Entrar na
+   sala”**) e a pessoa já entra na sala esperando. Sem QR Code de resposta e
+   sem precisar da câmera dentro do jogo. Quem abriu o link puro pode colar
+   o convite em **“Entrar numa sala”**.
 4. Com 2 a 4 jogadores na sala, o anfitrião toca em **“Começar partida”**.
    Na primeira rodada quem começa é o anfitrião; nas seguintes, começa quem
    está à esquerda de quem encerrou a rodada anterior.
 
-## Na mesa (versão 10)
+## Na mesa (versão 11)
 
 - A **mão fica sempre visível** embaixo da tela, com os pontos atuais.
 - Quando a **borda da tela brilha duas vezes**, é a sua vez.
@@ -48,6 +51,24 @@ Precisa de **internet nos celulares**.
   jogador.
 - **Modo escuro:** botão no topo da tela; começa seguindo o sistema do
   celular e a escolha fica guardada naquele aparelho.
+- **Segure numa carta da pilha ou da sua mão** (também vale nas compradas
+  em evidência e nas duplas baixadas) para ver ela grande na frente da
+  tela, com
+  o nome (tipo e cor) e o que a dupla dela faz; as demais cartas da pilha
+  ficam em fileira tocável para ampliar cada uma. É assim também que, com a
+  dupla de caranguejos, se escolhe qual carta pegar do descarte
+  (“Pegar esta carta”). Não há mais botão “Ver” debaixo das pilhas.
+- **Conexão:** só uma **bolinha** no canto superior esquerdo — verde
+  conectado, amarela pulsando reconectando, vermelha sem conexão. Tocando
+  nela, o estado aparece rapidinho e some; sem texto permanente ocupando a
+  mesa.
+- **Histórico compacto:** sem o “Registro” grande — uma faixinha perto do
+  topo mostra só o que o último jogador fez (ex.: “Luciane: comprou 2 do
+  baralho · finalizou a jogada”), até o próximo fazer a primeira ação.
+- **Sair:** botão discreto no topo da sala e da mesa. Convidado volta à tela
+  inicial (a vaga fica como desconectado e ele pode reconectar); o
+  anfitrião encerra a sala para todos, apaga a partida salva e já pode
+  criar um jogo novo, sem fechar a página.
 
 ## Regras (resumo)
 
@@ -83,7 +104,8 @@ Precisa de **internet nos celulares**.
   toda a partida (o jogo tenta segurar a tela acesa, mas nem todo navegador
   permite). Se o celular do anfitrião fechar a página, a partida pausa para
   todos — embora ela fique salva nele: ao reabrir, use “Continuar partida
-  salva” e os jogadores entram de novo pelo mesmo convite, recuperando mão,
+  salva” e os jogadores entram de novo pelo mesmo código ou convite,
+  recuperando mão,
   pontos e vez. (Partida salva antiga, de quando existia o modo direto,
   continua normalmente e ganha um convite novo.)
 - Todos precisam de **internet** durante a partida. Se a conexão de alguém
@@ -97,6 +119,15 @@ Precisa de **internet nos celulares**.
   criar uma sala nova, que tentará outro servidor.
 - Quem tiver o link de convite pode tentar entrar na sala (até encher os 4
   lugares ou a partida começar). Trate o convite como a chave da sala.
+- O **código curto** é conveniência para jogo entre conhecidos: o convite
+  fica guardado no servidor público cifrado com chave derivada do próprio
+  código (PBKDF2 + AES-GCM), num tópico derivado do hash do código — o
+  código e o segredo não aparecem em claro. Mesmo assim, quem adivinhar o
+  código durante a partida poderia tentar entrar; a sala continua limitada
+  a 4 jogadores e, com a partida começada, gente nova não entra (só
+  reconexão de quem já estava). As mensagens do jogo em si continuam
+  cifradas com a chave do convite, como antes. Ao encerrar a sala, o
+  anfitrião limpa o convite retido do código.
 - A câmera (ler o QR Code do convite dentro do jogo) só funciona em endereço
   seguro (HTTPS), como o do GitHub Pages. Sem câmera, cole o link do convite.
 

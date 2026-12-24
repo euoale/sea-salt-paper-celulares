@@ -132,6 +132,7 @@
       round: 1, target: null, lastEnderId: null,
       ultimaChance: null, // {bettorId, remaining:[playerIds]}
       log: [], history: [], roundResult: null,
+      recentActions: null, // {playerId, lines:[]} só do último a agir
       winnerId: null, tie: false,
       rngState: (seed == null ? (Date.now() % 2147483647) : seed) >>> 0
     };
@@ -151,6 +152,18 @@
   function log(state, msg) {
     state.log.push(msg);
     if (state.log.length > 200) state.log.splice(0, state.log.length - 200);
+  }
+  /* Histórico compacto: só as ações do último jogador a agir. Fica visível
+     enquanto o próximo joga e troca quando ele faz a primeira ação.
+     Linhas curtas e públicas: nunca revelam carta comprada/roubada. */
+  function recent(state, player, line) {
+    if (!state.recentActions || state.recentActions.playerId !== player.id) {
+      state.recentActions = { playerId: player.id, lines: [] };
+    }
+    state.recentActions.lines.push(line);
+    if (state.recentActions.lines.length > 6) {
+      state.recentActions.lines.splice(0, state.recentActions.lines.length - 6);
+    }
   }
   function allCardCount(state) {
     var c = state.deck.length + state.discards[0].length + state.discards[1].length +
@@ -179,6 +192,7 @@
     state.discards = [[ids.pop()], [ids.pop()]];
     state.deck = ids;
     state.current = firstIndex;
+    state.recentActions = null;
     state.ultimaChance = null;
     state.roundResult = null;
     state.phase = 'playing';
@@ -261,6 +275,7 @@
       reason: 'sereias', entries: revealEntries(state, gained, null),
       betWon: null, bettorId: null
     };
+    recent(state, player, 'juntou as 4 sereias e venceu!');
     log(state, player.name + ' juntou as 4 sereias e venceu a partida na hora!');
     return true;
   }
@@ -302,6 +317,7 @@
     }
     if (player.extraTurns > 0) {
       player.extraTurns--;
+      recent(state, player, 'joga de novo (barcos)');
       log(state, player.name + ' joga de novo (dupla de barcos).');
       startTurn(state);
       return;
@@ -390,6 +406,7 @@
         state.pendingEffect = null; state.ultimaChance = null;
         state.lastDraw = null;
         state.history = []; state.roundResult = null; state.round = 1;
+        state.recentActions = null;
         state.winnerId = null; state.tie = false; state.phase = 'lobby';
         log(state, 'Nova partida: todos de volta à sala.');
         return OK;
@@ -421,6 +438,7 @@
         state.lastDraw = { playerId: playerId, kind: 'discard',
           pile: pile, cardId: cardId };
         state.turnPhase = 'action';
+        recent(state, player, 'pegou a carta do descarte ' + (pile + 1));
         log(state, player.name + ' pegou a carta do descarte ' + (pile + 1) + '.');
         checkMermaids(state, player);
         return OK;
@@ -432,6 +450,7 @@
         state.pendingDraw = [state.deck.pop()];
         if (state.deck.length > 0) state.pendingDraw.push(state.deck.pop());
         state.turnPhase = 'keep';
+        recent(state, player, 'comprou ' + state.pendingDraw.length + ' do baralho');
         log(state, player.name + ' comprou ' + state.pendingDraw.length +
           (state.pendingDraw.length === 1 ? ' carta' : ' cartas') + ' do baralho.');
         return OK;
@@ -461,6 +480,7 @@
               discardedId: other, pile: pile }
           : null;
         state.turnPhase = 'action';
+        if (other != null) recent(state, player, 'descartou na pilha ' + (pile + 1));
         checkMermaids(state, player);
         return OK;
       }
@@ -500,6 +520,7 @@
         state.discards[ld.pile].push(ld.cardId);
         state.lastDraw = null;
         state.turnPhase = 'draw';
+        recent(state, player, 'devolveu a carta à pilha');
         log(state, player.name + ' devolveu a carta à pilha.');
         return OK;
       }
@@ -525,16 +546,20 @@
         });
         if (kind === 'barco') {
           player.extraTurns++;
+          recent(state, player, 'baixou dupla de barcos');
           log(state, player.name + ' baixou dupla de barcos e jogará de novo.');
         } else if (kind === 'peixe') {
           if (state.deck.length > 0) {
             player.hand.push(state.deck.pop());
+            recent(state, player, 'baixou dupla de peixes e comprou 1');
             log(state, player.name + ' baixou dupla de peixes e comprou uma carta.');
             checkMermaids(state, player);
           } else {
+            recent(state, player, 'baixou dupla de peixes');
             log(state, player.name + ' baixou dupla de peixes, mas o baralho acabou.');
           }
         } else if (kind === 'caranguejo') {
+          recent(state, player, 'baixou dupla de caranguejos');
           log(state, player.name + ' baixou dupla de caranguejos.');
           if (state.discards[0].length + state.discards[1].length > 0) {
             state.pendingEffect = { kind: 'crab', playerId: playerId };
@@ -542,6 +567,7 @@
             log(state, 'Os descartes estão vazios: sem carta para pegar.');
           }
         } else if (kind === 'tubarao') {
+          recent(state, player, 'baixou tubarão + nadador');
           log(state, player.name + ' baixou tubarão + nadador.');
           if (sharkTargets(state, playerId).length > 0) {
             state.pendingEffect = { kind: 'shark', playerId: playerId };
@@ -563,6 +589,7 @@
         player.hand.push(cardId);
         state.pendingEffect = null;
         state.lastDraw = null;
+        recent(state, player, 'pegou uma carta do descarte ' + (pile + 1));
         log(state, player.name + ' pegou uma carta do descarte ' + (pile + 1) + '.');
         checkMermaids(state, player);
         return OK;
@@ -580,6 +607,7 @@
         player.hand.push(cardId);
         state.pendingEffect = null;
         state.lastDraw = null;
+        recent(state, player, 'roubou uma carta de ' + target.name);
         log(state, player.name + ' roubou uma carta de ' + target.name + '.');
         checkMermaids(state, player);
         return OK;
@@ -598,6 +626,7 @@
           var gained = {};
           state.players.forEach(function (p) { gained[p.id] = playerPoints(p); });
           state.lastEnderId = player.id;
+          recent(state, player, 'declarou STOP com ' + pts + ' pontos!');
           log(state, player.name + ' declarou STOP com ' + pts + ' pontos!');
           finishRound(state, 'stop', gained, null);
         } else {
@@ -606,6 +635,7 @@
             order.push(state.players[(state.current + i) % state.players.length].id);
           }
           state.ultimaChance = { bettorId: player.id, remaining: order };
+          recent(state, player, 'declarou ÚLTIMA CHANCE com ' + pts + ' pontos!');
           log(state, player.name + ' declarou ÚLTIMA CHANCE com ' + pts +
             ' pontos! Cada outro jogador tem uma última vez.');
           state.current = playerIndex(state, order[0]);
@@ -616,6 +646,7 @@
       case 'endTurn': {
         if (state.turnPhase !== 'action') return err('Compre uma carta antes de finalizar a jogada.');
         state.lastDraw = null;
+        recent(state, player, 'finalizou a jogada');
         finishTurn(state);
         return OK;
       }
@@ -695,6 +726,12 @@
         bettorId: state.ultimaChance.bettorId,
         remaining: state.ultimaChance.remaining.slice()
       } : null,
+      recentActions: (state.recentActions && state.recentActions.lines &&
+          state.recentActions.lines.length)
+        ? { playerId: state.recentActions.playerId,
+            name: (findPlayer(state, state.recentActions.playerId) || {}).name || '?',
+            lines: state.recentActions.lines.slice() }
+        : null,
       log: state.log.slice(-60),
       history: state.history,
       roundResult: (state.phase === 'roundEnd' || state.phase === 'matchEnd')
@@ -777,10 +814,98 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=10 força o celular do convidado a buscar a página nova em vez de
+    /* ?v=11 força o celular do convidado a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=10#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=11#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
+  }
+
+  /* Código curto da sala: 5 caracteres derivados do segredo (hash com
+     domínio próprio — o código não revela o segredo e é o mesmo ao retomar
+     a partida salva). Sem caracteres ambíguos (0/O, 1/I/L). */
+  var ROOM_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  function normalizeRoomCode(text) {
+    var clean = String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (clean.length !== 5) return null;
+    for (var i = 0; i < clean.length; i++) {
+      if (ROOM_CODE_CHARS.indexOf(clean[i]) === -1) return null;
+    }
+    return clean;
+  }
+  function sha256Bytes(parts) {
+    var total = 0;
+    parts.forEach(function (part) { total += part.length; });
+    var buf = new Uint8Array(total), pos = 0;
+    parts.forEach(function (part) { buf.set(part, pos); pos += part.length; });
+    return global.crypto.subtle.digest('SHA-256', buf)
+      .then(function (hash) { return new Uint8Array(hash); });
+  }
+  function deriveRoomCode(secretBytes) {
+    var prefix = new TextEncoder().encode('ssp-codigo-sala-v1:');
+    function attempt(counter) {
+      var parts = [prefix, secretBytes];
+      if (counter) parts.push(new Uint8Array([counter]));
+      return sha256Bytes(parts).then(function (hash) {
+        var code = '';
+        for (var i = 0; i < hash.length && code.length < 5; i++) {
+          /* rejeição p/ não enviesar: 248 = 31 x 8 */
+          if (hash[i] < 248) code += ROOM_CODE_CHARS[hash[i] % 31];
+        }
+        return code.length === 5 ? code : attempt(counter + 1);
+      });
+    }
+    return attempt(0);
+  }
+  /* O convite também fica guardado (retido) num tópico derivado do hash do
+     código, cifrado com chave derivada do próprio código (PBKDF2): quem
+     digita o código certo encontra e abre o convite; o tópico não contém
+     o código em claro nem o segredo. */
+  function roomCodeTopic(code) {
+    return sha256Bytes([new TextEncoder().encode('ssp-codigo-topico-v1:' + code)])
+      .then(function (hash) {
+        var hex = Array.prototype.map.call(hash, function (b) {
+          return ('0' + b.toString(16)).slice(-2);
+        }).join('').slice(0, 32);
+        return 'ssp2/codigo/' + hex;
+      });
+  }
+  function importCodeKey(code) {
+    return global.crypto.subtle.importKey('raw',
+      new TextEncoder().encode(code), 'PBKDF2', false, ['deriveKey'])
+      .then(function (base) {
+        return global.crypto.subtle.deriveKey(
+          { name: 'PBKDF2',
+            salt: new TextEncoder().encode('ssp-codigo-chave-v1'),
+            iterations: 100000, hash: 'SHA-256' },
+          base, { name: 'AES-GCM', length: 256 }, false,
+          ['encrypt', 'decrypt']);
+      });
+  }
+  function encryptInviteForCode(code, inviteText) {
+    var iv = randomBytes(12);
+    return importCodeKey(code).then(function (key) {
+      return global.crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv: iv,
+          additionalData: new TextEncoder().encode('ssp-codigo-convite-v1') },
+        key, new TextEncoder().encode(inviteText));
+    }).then(function (cipher) {
+      return JSON.stringify({ v: 3, iv: bytesToB64url(iv),
+        data: bytesToB64url(new Uint8Array(cipher)) });
+    });
+  }
+  function decryptInviteWithCode(code, text) {
+    var env;
+    try { env = JSON.parse(text); } catch (e) { return Promise.resolve(null); }
+    if (!env || env.v !== 3 || typeof env.iv !== 'string' ||
+        typeof env.data !== 'string') return Promise.resolve(null);
+    return importCodeKey(code).then(function (key) {
+      return global.crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: b64urlToBytes(env.iv),
+          additionalData: new TextEncoder().encode('ssp-codigo-convite-v1') },
+        key, b64urlToBytes(env.data));
+    }).then(function (plain) {
+      return new TextDecoder().decode(plain);
+    }).catch(function () { return null; }); // código errado/adulterado
   }
 
   function deriveTopics(secretBytes) {
@@ -863,6 +988,10 @@
     BROKERS: BROKERS, bytesToB64url: bytesToB64url, b64urlToBytes: b64urlToBytes,
     encodeInvite: encodeInvite, decodeInvite: decodeInvite, inviteUrl: inviteUrl,
     deriveTopics: deriveTopics, importRoomKey: importRoomKey,
+    ROOM_CODE_CHARS: ROOM_CODE_CHARS, normalizeRoomCode: normalizeRoomCode,
+    deriveRoomCode: deriveRoomCode, roomCodeTopic: roomCodeTopic,
+    encryptInviteForCode: encryptInviteForCode,
+    decryptInviteWithCode: decryptInviteWithCode,
     encryptEnvelope: encryptEnvelope, decryptEnvelope: decryptEnvelope,
     makeDeduper: makeDeduper, makeSeqGuard: makeSeqGuard
   };
@@ -936,11 +1065,12 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
   var toastTimer = null;
-  function toast(msg) {
+  function toast(msg, ms) {
     $toast.textContent = msg;
     $toast.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { $toast.classList.remove('show'); }, 4200);
+    toastTimer = setTimeout(function () { $toast.classList.remove('show'); },
+      ms || 4200);
   }
   function myName() {
     var el = document.getElementById('nome');
@@ -1151,34 +1281,43 @@
   }
 
   /* ---------- transporte das mensagens (MQTT criptografado) ---------- */
-  function relayStatusHtml() {
-    if (!ui.role) return '';
-    var texto, cls = '';
+  /* Status da conexão: só uma bolinha fixa no canto superior esquerdo,
+     sem texto permanente ocupando espaço do jogo. Tocando nela, o estado
+     aparece rapidinho e some. Verde = conectado; amarelo pulsando =
+     conectando/reconectando; vermelho = sem conexão/sem resposta. */
+  function statusConexaoAtual() {
+    if (!ui.role || !ui.relay) return null;
     if (ui.relayStatus === 'conectado') {
-      texto = 'Conectado.';
-      cls = ' ok';
-      if (ui.role === 'guest' && ui.relay && ui.relay.hostSilent) {
-        texto = 'Sem resposta do anfitrião… tentando reconectar.';
-        cls = ' ruim';
+      if (ui.role === 'guest' && ui.relay.hostSilent) {
+        return { cls: 'ruim', texto: 'Sem resposta do anfitrião…' };
       }
-    } else if (ui.relayStatus === 'reconectando') {
-      texto = 'Reconectando…';
-    } else if (ui.relayStatus === 'falhou') {
-      texto = ui.role === 'host'
-        ? 'Não consegui conectar. Confira a internet deste celular e ' +
-          'crie a sala de novo.'
-        : 'Não consegui conectar neste celular. Confira a internet; ' +
-          'continuo tentando de novo sozinho.';
-      cls = ' ruim';
-    } else {
-      texto = 'Conectando…';
+      return { cls: 'ok', texto: 'Conectado' };
     }
-    return '<p class="status-conexao' + cls + '"><span class="ponto"></span>' +
-      esc(texto) + '</p>';
+    if (ui.relayStatus === 'falhou') {
+      return { cls: 'ruim', texto: 'Sem conexão' };
+    }
+    return { cls: 'tentando', texto: 'Reconectando…' };
+  }
+  function atualizarBolinhaStatus() {
+    var el = document.getElementById('status-bolinha');
+    if (!el) return;
+    var st = statusConexaoAtual();
+    if (!st) {
+      el.className = 'status-bolinha oculta';
+      el.setAttribute('aria-label', '');
+      return;
+    }
+    el.className = 'status-bolinha ' + st.cls;
+    el.setAttribute('aria-label', 'Conexão: ' + st.texto);
+    el.title = st.texto;
+  }
+  function relayStatusHtml() {
+    return ''; // a bolinha fixa substitui o bloco de texto
   }
   function setRelayStatus(status) {
-    if (ui.relayStatus === status) return;
+    if (ui.relayStatus === status) { atualizarBolinhaStatus(); return; }
     ui.relayStatus = status;
+    atualizarBolinhaStatus();
     if (status === 'falhou' && ui.relay && ui.relay.role === 'guest' &&
         !ui.relay.welcomed) {
       openModal('<h2>Não consegui conectar</h2>' +
@@ -1201,10 +1340,12 @@
     }
     var controller = {
       client: null, brokerIndex: preferredIndex, connected: false,
-      publish: function (topic, payload) {
+      publish: function (topic, payload, opts) {
         if (controller.client) {
-          try { controller.client.publish(topic, payload, { qos: 1 }); }
-          catch (e) { /* reconexão cuida */ }
+          try {
+            controller.client.publish(topic, payload,
+              opts || { qos: 1 });
+          } catch (e) { /* reconexão cuida */ }
         }
       },
       close: function () {
@@ -1302,6 +1443,7 @@
     if (ui.relay.mqtt) ui.relay.mqtt.close();
     ui.relay = null;
     ui.relayStatus = null;
+    atualizarBolinhaStatus();
   }
   function newRelay(role, secret, brokerIndex) {
     return {
@@ -1310,18 +1452,45 @@
       session: randomHex(6), sendQueue: Promise.resolve(),
       recvQueue: Promise.resolve(), deduper: makeDeduper(500),
       seqGuard: makeSeqGuard(), lastSeen: {}, lastHostSeen: 0,
-      hostSilent: false, welcomed: false, guestToken: null,
+      hostSilent: false, welcomed: false, guestToken: null, roomCode: null, codeTopic: null,
       pingTimer: null, checkTimer: null, showInviteWhenConnected: false
     };
   }
   function prepareRelay(relay) {
     return Promise.resolve().then(function () {
-      return Promise.all([deriveTopics(relay.secret), importRoomKey(relay.secret)]);
+      return Promise.all([deriveTopics(relay.secret), importRoomKey(relay.secret),
+        deriveRoomCode(relay.secret)]);
     })
       .then(function (parts) {
         relay.topics = parts[0];
         relay.key = parts[1];
-      });
+        relay.roomCode = parts[2];
+        return roomCodeTopic(relay.roomCode);
+      })
+      .then(function (topic) { relay.codeTopic = topic; });
+  }
+  /* Anfitrião guarda o convite (cifrado com o código) retido no servidor,
+     para quem digitar o código curto encontrar a sala. Republicado a cada
+     conexão/reconexão e ao retomar a partida salva. */
+  function publishRoomCode(relay) {
+    if (!relay || relay.role !== 'host' || !relay.mqtt ||
+        !relay.mqtt.connected || !relay.roomCode || !relay.codeTopic) return;
+    var brokerIndex = relay.brokerIndex;
+    encryptInviteForCode(relay.roomCode,
+      encodeInvite(relay.secret, brokerIndex)).then(function (payload) {
+        if (ui.relay === relay && relay.mqtt && relay.mqtt.connected &&
+            relay.brokerIndex === brokerIndex) {
+          relay.mqtt.publish(relay.codeTopic, payload,
+            { qos: 1, retain: true });
+        }
+      }).catch(function () { /* próxima conexão republica */ });
+  }
+  function clearRoomCode(relay) {
+    if (!relay || !relay.mqtt || !relay.mqtt.connected ||
+        !relay.codeTopic) return;
+    try {
+      relay.mqtt.publish(relay.codeTopic, '', { qos: 1, retain: true });
+    } catch (e) { /* sala encerrando de qualquer jeito */ }
   }
 
   function startHostRelay(secret, preferredBroker) {
@@ -1335,6 +1504,7 @@
         onConnect: function (controller) {
           relay.brokerIndex = controller.brokerIndex;
           controller.client.subscribe(relay.topics.up, { qos: 1 });
+          publishRoomCode(relay);
           persistHost();
           broadcast();
           if (ui.view) render();
@@ -1448,9 +1618,16 @@
   }
   function inviteBlockHtml() {
     var link = inviteLink();
-    return '<p class="legenda">Quem for jogar lê este QR Code com a câmera do ' +
-      'celular (abre o jogo já com o convite) ou recebe o link. O mesmo convite ' +
-      'vale para todos os jogadores.</p>' +
+    var code = ui.relay && ui.relay.roomCode;
+    return (code
+        ? '<div class="codigo-sala-destaque"><span>Código da sala</span>' +
+          '<strong>' + esc(code) + '</strong></div>' +
+          '<p class="legenda">Quem for jogar pode digitar esse código na ' +
+          'tela inicial do jogo, ler o QR Code com a câmera do celular ou ' +
+          'receber o link. O mesmo convite vale para todos os jogadores.</p>'
+        : '<p class="legenda">Quem for jogar lê este QR Code com a câmera do ' +
+          'celular (abre o jogo já com o convite) ou recebe o link. O mesmo ' +
+          'convite vale para todos os jogadores.</p>') +
       '<canvas id="qr-canvas" class="qr"></canvas>' +
       '<label class="rotulo">Link do convite:</label>' +
       '<textarea id="codigo-mostrar" class="codigo" readonly rows="3">' +
@@ -1459,14 +1636,13 @@
       'Copiar link do convite</button>';
   }
   function openInviteModal() {
-    if (ui.relayStatus !== 'conectado') {
-      openModal('<h2>Convite</h2>' + relayStatusHtml() +
-        '<p class="legenda">Assim que conectar, o convite aparece aqui e ' +
-        'na sala.</p>' +
-        '<button class="botao" data-action="fechar-modal">Fechar</button>');
-      return;
-    }
-    openModal('<h2>Convite para a sala</h2>' + inviteBlockHtml() +
+    /* código/QR/link aparecem mesmo reconectando: são derivados do convite;
+       o status avisa se ainda não conectou */
+    openModal('<h2>Convite para a sala</h2>' +
+      (ui.relayStatus === 'conectado' ? '' :
+        '<p class="legenda">Conectando… quem digitar o código entra ' +
+        'assim que conectar.</p>') +
+      inviteBlockHtml() +
       '<button class="botao fantasma" data-action="fechar-modal">Fechar</button>');
     showQr(inviteLink());
   }
@@ -1554,12 +1730,16 @@
         toast('Você entrou na sala!');
       }
       render();
-    } else if (msg.type === 'kicked') {
+    } else if (msg.type === 'kicked' || msg.type === 'roomClosed') {
       stopRelay();
       ui.role = null; ui.view = null; ui.myId = null;
-      openModal('<h2>Você saiu da sala</h2><p class="legenda">O anfitrião removeu ' +
-        'você da sala.</p>' +
-        '<button class="botao" data-action="voltar-inicio">Voltar ao início</button>');
+      openModal(msg.type === 'roomClosed'
+        ? '<h2>Sala encerrada</h2><p class="legenda">O anfitrião encerrou ' +
+          'a sala.</p>' +
+          '<button class="botao" data-action="voltar-inicio">Voltar ao início</button>'
+        : '<h2>Você saiu da sala</h2><p class="legenda">O anfitrião removeu ' +
+          'você da sala.</p>' +
+          '<button class="botao" data-action="voltar-inicio">Voltar ao início</button>');
     } else if (msg.type === 'error') {
       if (!relay.welcomed) {
         stopRelay();
@@ -1573,32 +1753,144 @@
     var invite;
     try { invite = decodeInvite(text); }
     catch (e) { toast(e.message); return; }
+    if (!saveName()) {
+      /* sem nome ainda: cai na tela do nome, já com o convite guardado */
+      ui.pendingInvite = encodeInvite(invite.secret, invite.brokerIndex);
+      closeModal();
+      renderInviteLanding();
+      return;
+    }
     startGuestRelay(invite);
+  }
+
+  /* Procura a sala pelo código curto: pergunta aos servidores conhecidos
+     em paralelo pelo convite retido e abre com o código digitado. */
+  var codeLookup = null; // {cancelled: bool, clients: []}
+  function cancelCodeLookup() {
+    if (!codeLookup) return;
+    codeLookup.cancelled = true;
+    codeLookup.clients.forEach(function (c) {
+      try { c.end(true); } catch (e) { /* ok */ }
+    });
+    codeLookup = null;
+  }
+  function findRoomByCode(code) {
+    return roomCodeTopic(code).then(function (topic) {
+      return new Promise(function (resolve) {
+        if (!global.mqtt) return resolve(null);
+        var lookup = { cancelled: false, clients: [] };
+        codeLookup = lookup;
+        var done = false;
+        function finish(inviteText) {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          lookup.clients.forEach(function (c) {
+            try { c.end(true); } catch (e) { /* ok */ }
+          });
+          if (codeLookup === lookup) codeLookup = null;
+          resolve(lookup.cancelled ? 'cancelado' : inviteText);
+        }
+        var timer = setTimeout(function () { finish(null); }, 9000);
+        BROKERS.forEach(function (url) {
+          var client;
+          try {
+            client = global.mqtt.connect(url, {
+              clientId: 'ssp-codigo-' + randomHex(8),
+              clean: true, keepalive: 30, connectTimeout: 8000,
+              reconnectPeriod: 0, protocolVersion: 4
+            });
+          } catch (e) { return; }
+          lookup.clients.push(client);
+          client.on('connect', function () {
+            client.subscribe(topic, { qos: 1 });
+          });
+          client.on('message', function (t, payload) {
+            if (t !== topic || done) return;
+            var text = payload.toString();
+            if (!text) return; // retido limpo (sala encerrada)
+            decryptInviteWithCode(code, text).then(function (inviteText) {
+              if (inviteText) finish(inviteText);
+            });
+          });
+          client.on('error', function () { /* outro servidor pode responder */ });
+        });
+        if (!lookup.clients.length) finish(null);
+      });
+    });
+  }
+  function guestEnterByCode(rawCode) {
+    var code = normalizeRoomCode(rawCode);
+    if (!code) {
+      toast('O código tem 5 letras e números. Confira e tente de novo.');
+      return;
+    }
+    saveName(); // guarda o nome digitado, se houver
+    openModal('<h2>Procurando a sala…</h2>' +
+      '<p class="legenda">Código <strong>' + esc(code) + '</strong>. ' +
+      'Um instante.</p>' +
+      '<button class="botao fantasma" data-action="cancelar-busca-codigo">' +
+      'Cancelar</button>');
+    findRoomByCode(code).then(function (inviteText) {
+      if (inviteText === 'cancelado') return;
+      if (!inviteText) {
+        openModal('<h2>Não achei a sala</h2>' +
+          '<p class="legenda">Não achei sala com esse código. Confira as ' +
+          'letras e tente de novo.</p>' +
+          '<button class="botao" data-action="entrar-sala">Tentar de novo</button>' +
+          '<button class="botao fantasma" data-action="cancelar-entrada">' +
+          'Cancelar</button>');
+        return;
+      }
+      guestAcceptInvite(inviteText);
+    }).catch(function () {
+      toast('Não achei sala com esse código. Confira as letras e tente de novo.');
+      closeModal();
+    });
+  }
+  function codeEntryHtml() {
+    return '<div class="codigo-entrada">' +
+      '<input class="entrada codigo-sala-input" maxlength="9" ' +
+      'placeholder="Código da sala" aria-label="Código da sala" ' +
+      'autocomplete="off" autocapitalize="characters" spellcheck="false" ' +
+      'enterkeyhint="go">' +
+      '<button class="botao codigo-entrar" data-action="entrar-com-codigo">' +
+      'Entrar</button></div>';
   }
 
   /* ---------- convidado: entrar numa sala ---------- */
   function guestStartJoin() {
-    var name = saveName();
-    if (!name) { toast('Escreva seu nome primeiro.'); return; }
+    saveName();
     renderGuestJoinStep();
   }
   function renderGuestJoinStep() {
     openModal(
       '<h2>Entrar numa sala</h2>' +
-      '<p class="legenda">Cole o <strong>link de convite</strong> que o ' +
+      '<label class="rotulo">Código da sala:</label>' +
+      codeEntryHtml() +
+      '<p class="legenda">Ou cole o <strong>link de convite</strong> que o ' +
       'anfitrião mandou — ou leia o QR Code dele aqui mesmo.</p>' +
       '<label class="rotulo">Link do convite:</label>' +
       '<textarea id="convite-colar" class="codigo" rows="3" ' +
       'placeholder="Cole o link do convite aqui"></textarea>' +
-      '<button class="botao grande" data-action="guest-confirmar-convite-servidor">' +
+      '<button class="botao grande secundario" data-action="guest-confirmar-convite-servidor">' +
       'Entrar pelo convite</button>' +
       '<button class="botao secundario" data-action="guest-ler-convite">' +
       'Ler QR Code do anfitrião</button>' +
       '<button class="botao fantasma" data-action="cancelar-entrada">Cancelar</button>');
+    bindCodeEntryEnter();
+  }
+  function bindCodeEntryEnter() {
+    document.querySelectorAll('.codigo-sala-input').forEach(function (input) {
+      input.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') guestEnterByCode(input.value);
+      });
+    });
   }
 
   /* ---------- telas ---------- */
   function render() {
+    atualizarBolinhaStatus();
     if (!ui.role || !ui.view) return renderHome();
     if (ui.view.phase === 'lobby') return renderLobby();
     return renderGame();
@@ -1627,7 +1919,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 10</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 11</p>';
     var input = document.getElementById('nome');
     if (input) {
       input.addEventListener('keydown', function (ev) {
@@ -1657,7 +1949,7 @@
         '<p class="legenda">' + saved.players.length + ' jogadores · ' + fase +
         '. Os outros jogadores começam desconectados: ' +
         (meta && meta.secret
-          ? 'eles entram de novo pelo mesmo link de convite.'
+          ? 'eles entram de novo pelo mesmo código da sala ou convite.'
           : 'mostre o novo convite para eles entrarem de novo.') + '</p>' +
         '<button class="botao" data-action="continuar-salva">Continuar partida salva</button>' +
         '<button class="botao fantasma" data-action="apagar-salva">Apagar partida salva</button></div>';
@@ -1665,17 +1957,20 @@
     $app.innerHTML =
       '<section class="cartao">' +
       '<h1>Sea Salt &amp; Paper</h1>' +
-      '<p class="legenda">Jogo entre celulares: quem convida mostra o QR Code ' +
-      'ou manda o link, e os outros entram pelo nome.</p>' +
+      '<p class="legenda">Jogo entre celulares: quem convida mostra o código ' +
+      'da sala ou o QR Code, e os outros entram pelo nome.</p>' +
       '<label class="rotulo" for="nome">Seu nome</label>' +
       '<input id="nome" class="entrada" maxlength="30" placeholder="Escreva seu nome" ' +
       'value="' + name + '" autocomplete="name">' +
       '<div class="chips">' + chips + '</div>' +
       '<button class="botao grande" data-action="criar-sala">Criar sala (sou o anfitrião)</button>' +
+      '<label class="rotulo">Já tem o código da sala?</label>' +
+      codeEntryHtml() +
       '<button class="botao grande secundario" data-action="entrar-sala">Entrar numa sala</button>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
       '</section>' + continueHtml +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 10</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 11</p>';
+    bindCodeEntryEnter();
   }
 
   function playersListHtml(view, opts) {
@@ -1720,16 +2015,15 @@
     var controls = '';
     if (view.isHost) {
       var disconnected = view.players.some(function (p) { return !p.connected; });
-      var inviteCard = ui.relayStatus === 'conectado'
-        ? '<div class="cartao destaque"><h2>Convite para a sala</h2>' +
-          inviteBlockHtml() + '</div>'
-        : '<div class="cartao destaque"><h2>Convite para a sala</h2>' +
-          '<p class="legenda">O QR Code e o link do convite aparecem aqui ' +
-          'assim que conectar.</p></div>';
+      var inviteCard = '<div class="cartao destaque"><h2>Convite para a sala</h2>' +
+        (ui.relayStatus === 'conectado' ? '' :
+          '<p class="legenda">Conectando… o código já é esse; quem digitar ' +
+          'entra assim que conectar.</p>') +
+        inviteBlockHtml() + '</div>';
       controls = inviteCard +
         (view.players.length < 4
           ? '<button class="botao secundario" data-action="mostrar-convite">' +
-            'Mostrar convite (QR Code/link)</button>' +
+            'Mostrar convite</button>' +
         (ui.relayStatus === 'falhou'
           ? '<button class="botao" data-action="tentar-servidor-de-novo">' +
             'Tentar conectar de novo</button>' : '')
@@ -1746,15 +2040,15 @@
         'a partida, com esta página aberta.</p>';
     }
     $app.innerHTML =
-      '<section class="cartao"><h1>Sala</h1>' + relayStatusHtml() +
+      '<section class="cartao"><div class="linha-info"><h1>Sala</h1>' +
+      '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
+      '</div>' + relayStatusHtml() +
       '<p class="legenda">' + view.players.length + ' de 4 jogadores. Meta: ' +
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 10</p>';
-    if (view.isHost && ui.relayStatus === 'conectado') {
-      showQr(inviteLink());
-    }
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 11</p>';
+    if (view.isHost) showQr(inviteLink());
   }
 
   function instructionHtml(view) {
@@ -1771,7 +2065,7 @@
     if (!myTurn) return 'Vez de <strong>' + currentName + '</strong>.' + uc;
     if (view.pendingEffect) {
       return view.pendingEffect.kind === 'crab'
-        ? 'Dupla de caranguejos: toque em “Ver” numa pilha e escolha a carta que quer pegar.'
+        ? 'Dupla de caranguejos: segure numa pilha e escolha a carta que quer pegar.'
         : 'Tubarão + nadador: escolha de quem roubar uma carta.';
     }
     if (view.turnPhase === 'draw') {
@@ -1843,6 +2137,44 @@
       '">Agora não</button></div>';
   }
 
+  /* Aviso sonoro da vez: dois toques suaves + vibração curta.
+     O navegador só libera som depois de um toque na página; por isso o
+     contexto de áudio é destravado no primeiro toque. Com a tela apagada
+     ou em outro app, página web não consegue tocar som — aí vale o
+     brilho/vibração quando voltar. */
+  var audioCtx = null;
+  function unlockAudio() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) { /* sem som neste navegador */ }
+  }
+  document.addEventListener('pointerdown', unlockAudio);
+  function playTurnChime() {
+    try {
+      if (navigator.vibrate) navigator.vibrate([90, 70, 90]);
+    } catch (e) { /* sem vibração */ }
+    try {
+      unlockAudio();
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      var t0 = audioCtx.currentTime + 0.02;
+      [880, 1318.5].forEach(function (freq, i) {
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        var start = t0 + i * 0.22;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.18, start + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.35);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(start); osc.stop(start + 0.4);
+      });
+    } catch (e) { /* som é bônus; o brilho continua */ }
+  }
+
   /* Borda da tela brilha duas vezes quando a vez chega ao jogador. */
   function glowTurnBorder() {
     var el = document.getElementById('brilho-vez');
@@ -1868,6 +2200,7 @@
     if (novaVez) {
       ui.turnSeq++;
       glowTurnBorder();
+      playTurnChime();
     }
     ui.wasMyTurn = myTurn;
     ui.wasTurnPhase = view.turnPhase;
@@ -1882,8 +2215,15 @@
         ? '<button class="botao pequeno secundario" data-action="mostrar-convite">' +
           'Convite</button>'
         : '') +
+      '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' +
-      '<p class="instrucao">' + instructionHtml(view) + '</p></section>';
+      '<p class="instrucao">' + instructionHtml(view) + '</p>' +
+      (view.recentActions
+        ? '<p class="recentes"><strong>' + esc(view.recentActions.name) +
+          ':</strong> ' +
+          esc(view.recentActions.lines.slice(-3).join(' · ')) + '</p>'
+        : '') +
+      '</section>';
 
     if (view.phase === 'roundEnd' || view.phase === 'matchEnd') {
       html += roundResultHtml(view);
@@ -1921,20 +2261,21 @@
         '" data-drop="pilha" data-pile="' + pile + '">' +
         '<div class="pilha-nome">Pilha ' + (pile + 1) + ' · ' + cards.length + '</div>' +
         (top != null
-          ? '<button class="carta-botao' + (topoTroca ? ' trocar-escolha' : '') +
+          ? '<button class="carta-botao pilha-topo' +
+            (topoTroca ? ' trocar-escolha' : '') +
             '" data-action="' +
             (esperando ? 'confirmar-fica' : topoTroca ? 'trocar-escolha' : 'pegar-descarte') +
-            '" data-pile="' + pile + '"' +
-            (podePegar ? ' data-drag="descarte" data-drag-ok="1"'
-              : (esperando || topoTroca) ? '' : ' disabled') +
-            '>' + cardImg(top, 'pilha-carta') + '</button>'
+            '" data-pile="' + pile + '" data-longpress-pile="' + pile + '"' +
+            (podePegar ? ' data-drag="descarte" data-drag-ok="1"' : '') +
+            ' aria-label="' + esc(cardLabel(top)) +
+            ' (segure para ampliar)">' + cardImg(top, 'pilha-carta') + '</button>'
           : esperando
             ? '<button class="carta-botao" data-action="confirmar-fica" ' +
               'data-pile="' + pile + '"><span class="carta vazia">vazia</span></button>'
             : '<div class="carta vazia">vazia</div>') +
-        '<div class="pilha-acoes">' +
-        '<button class="botao pequeno secundario" data-action="ver-pilha" data-pile="' +
-        pile + '">Ver</button></div></div>';
+        '<div class="pilha-acoes"><span class="pilha-dica">' +
+        (top != null ? 'segure p/ ampliar' : '&nbsp;') +
+        '</span></div></div>';
     });
     html += '</div>';
 
@@ -1951,7 +2292,8 @@
             (ui.keepChoice === id ? ' selecionada fica' : '') +
             (id === esperandoId ? ' esperando' : '') +
             '" data-action="escolher-fica" data-id="' + id +
-            '" data-drag="comprada" data-drag-ok="1">' +
+            '" data-drag="comprada" data-drag-ok="1" data-longpress-card="' +
+            id + '">' +
             cardImg(id, 'grande-carta') +
             (id === esperandoId
               ? '<span class="esperando-selo">esperando a pilha</span>' : '') +
@@ -1992,7 +2334,12 @@
         : '') + '</span></div>';
     if (myTable.length) {
       html += '<div class="minhas-baixadas"><span>Baixadas:</span>' +
-        myTable.map(function (id) { return cardImg(id, 'mini'); }).join('') + '</div>';
+        myTable.map(function (id) {
+          return '<button class="carta-botao baixada-botao" ' +
+            'data-longpress-card="' + id + '" aria-label="' +
+            esc(cardLabel(id)) + ' (segure para ampliar)">' +
+            cardImg(id, 'mini') + '</button>';
+        }).join('') + '</div>';
     }
     if (view.yourHand.length) {
       var podeArrastarMao = myTurn && view.turnPhase === 'action' && !view.pendingEffect;
@@ -2002,8 +2349,9 @@
           (view.canRedoKeep && id === view.canRedoKeep.keptId
             ? ' trocar-escolha' : '') +
           '" data-action="selecionar-carta" data-id="' + id +
-          '" data-drop="carta" data-carta="' + id + '"' +
-          (podeArrastarMao ? ' data-drag="mao" data-drag-ok="1"' : ' disabled') +
+          '" data-drop="carta" data-carta="' + id +
+          '" data-longpress-card="' + id + '"' +
+          (podeArrastarMao ? ' data-drag="mao" data-drag-ok="1"' : '') +
           '>' + cardImg(id, 'mao-carta') + '</button>';
       }).join('') + '</div>';
     } else {
@@ -2057,12 +2405,8 @@
         }).join('') + '</tbody></table></div></section>';
     }
 
-    html += '<section class="cartao"><h2>Registro</h2><ul class="registro">' +
-      view.log.slice().reverse().map(function (line) {
-        return '<li>' + esc(line) + '</li>';
-      }).join('') + '</ul>' +
-      '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 10</p>';
+    html += '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 11</p>';
 
     $app.innerHTML = html;
 
@@ -2114,26 +2458,90 @@
       '<p class="legenda">' + reason + '</p>' + entries + controls + '</section>';
   }
 
-  function openPile(pile) {
+  /* O que a carta faz / vale, numa linha curta (carta ampliada). */
+  function cardActionText(id) {
+    switch (cardType(id)) {
+      case 'caranguejo':
+        return 'Caranguejo — dupla: pegue qualquer carta de um descarte.';
+      case 'barco':
+        return 'Barco — dupla: jogue outra vez.';
+      case 'peixe':
+        return 'Peixe — dupla: compre 1 carta do baralho.';
+      case 'tubarao':
+        return 'Tubarão — com um nadador: roube uma carta da mão de outro jogador.';
+      case 'nadador':
+        return 'Nadador — com um tubarão: roube uma carta da mão de outro jogador.';
+      case 'concha':
+        return 'Concha — coleção: 2 valem 2, 3 valem 4, 4 valem 6, 5 valem 8, 6 valem 10 pontos.';
+      case 'polvo':
+        return 'Polvo — coleção: 2 valem 3, 3 valem 6, 4 valem 9, 5 valem 12 pontos.';
+      case 'pinguim':
+        return 'Pinguim — coleção: 1 vale 1, 2 valem 3, 3 valem 5 pontos.';
+      case 'marinheiro':
+        return 'Marinheiro — coleção: 2 marinheiros valem 5 pontos.';
+      case 'farol':
+        return 'Farol — +1 ponto por barco que você tiver.';
+      case 'cardume':
+        return 'Cardume — +1 ponto por peixe que você tiver.';
+      case 'colonia-pinguins':
+        return 'Colônia de pinguins — +2 pontos por pinguim que você tiver.';
+      case 'capitao':
+        return 'Capitão — +3 pontos por marinheiro que você tiver.';
+      case 'sereia':
+        return 'Sereia — 1 ponto por carta da sua cor mais numerosa. ' +
+          'Juntar as 4 sereias vence a partida na hora.';
+      default:
+        return cardLabel(id) + '.';
+    }
+  }
+
+  /* Segurar numa carta da mão/comprada/baixada: ampliada no meio da tela. */
+  function openCardZoom(cardId) {
+    openModal('<div class="carta-ampliada">' +
+      '<button class="carta-ampliada-x" data-action="fechar-modal" ' +
+      'aria-label="Fechar">×</button>' +
+      cardImg(cardId, 'ampliada-carta') +
+      '<p class="carta-ampliada-nome">' + esc(cardLabel(cardId)) + '</p>' +
+      '<p class="carta-ampliada-acao">' + esc(cardActionText(cardId)) + '</p>' +
+      '<button class="botao secundario" data-action="fechar-modal">Fechar</button>' +
+      '</div>');
+  }
+
+  /* Segurar numa pilha: carta ampliada na frente da tela, com nome e ação;
+     as demais cartas da pilha ficam em fileira tocável para ampliar cada
+     uma. No efeito caranguejo, "Pegar esta carta" escolhe a ampliada. */
+  function openPileZoom(pile, cardId) {
     var view = ui.view;
+    if (!view) return;
     var cards = view.discards[pile];
+    if (!cards.length) return;
+    var shown = cards.indexOf(cardId) !== -1 ? cardId : cards[cards.length - 1];
     var crabPicking = view.currentId === view.youId && view.pendingEffect &&
       view.pendingEffect.kind === 'crab' && view.phase === 'playing';
-    openModal('<h2>Pilha ' + (pile + 1) + ' (' + cards.length +
-      (cards.length === 1 ? ' carta' : ' cartas') + ')</h2>' +
-      (crabPicking ? '<p class="legenda">Toque na carta que você quer pegar.</p>' : '') +
-      (cards.length
-        ? '<div class="mao">' + cards.slice().reverse().map(function (id, idx) {
-            var topo = idx === 0 ? ' (topo)' : '';
-            return crabPicking
-              ? '<button class="carta-botao" data-action="pegar-crab" data-pile="' + pile +
-                '" data-id="' + id + '">' + cardImg(id, 'mao-carta') +
-                '<span class="legenda">' + esc(cardLabel(id)) + topo + '</span></button>'
-              : '<figure class="carta-figura">' + cardImg(id, 'mao-carta') +
-                '<figcaption>' + esc(cardLabel(id)) + topo + '</figcaption></figure>';
-          }).join('') + '</div>'
-        : '<p class="legenda">Pilha vazia.</p>') +
-      '<button class="botao secundario" data-action="fechar-modal">Fechar</button>');
+    var fileira = cards.slice().reverse().map(function (id, idx) {
+      return '<button class="carta-botao pilha-fileira-carta' +
+        (id === shown ? ' selecionada' : '') +
+        '" data-action="ampliar-carta-pilha" data-pile="' + pile +
+        '" data-id="' + id + '" aria-label="' + esc(cardLabel(id)) +
+        (idx === 0 ? ' (topo)' : '') + '">' +
+        cardImg(id, 'mini-carta') + '</button>';
+    }).join('');
+    openModal('<div class="carta-ampliada">' +
+      '<button class="carta-ampliada-x" data-action="fechar-modal" ' +
+      'aria-label="Fechar">×</button>' +
+      cardImg(shown, 'ampliada-carta') +
+      '<p class="carta-ampliada-nome">' + esc(cardLabel(shown)) + '</p>' +
+      '<p class="carta-ampliada-acao">' + esc(cardActionText(shown)) + '</p>' +
+      (crabPicking
+        ? '<button class="botao grande" data-action="pegar-crab" data-pile="' +
+          pile + '" data-id="' + shown + '">Pegar esta carta</button>'
+        : '') +
+      '<p class="legenda pilha-fileira-titulo">Pilha ' + (pile + 1) + ' · ' +
+      cards.length + (cards.length === 1 ? ' carta' : ' cartas') +
+      ' — toque numa carta para ampliar:</p>' +
+      '<div class="pilha-fileira">' + fileira + '</div>' +
+      '<button class="botao secundario" data-action="fechar-modal">Fechar</button>' +
+      '</div>');
   }
 
   function openRules() {
@@ -2142,7 +2550,8 @@
       'jogadores, 35 com 3, 30 com 4) ao fim de uma rodada. Juntar as <strong>4 ' +
       'sereias</strong> vence a partida na hora.</p>' +
       '<p><strong>Na mesa:</strong> sua mão fica sempre visível embaixo. Quando a ' +
-      'borda da tela brilhar duas vezes, é a sua vez.</p>' +
+      'borda da tela brilhar duas vezes, é a sua vez. Segure numa carta da ' +
+      'pilha ou da sua mão para ver ela grande e o que a dupla dela faz.</p>' +
       '<p><strong>Na sua vez:</strong> arraste a carta de cima de um dos dois descartes ' +
       'para sua mão, ou toque no baralho para comprar 2: as duas cartas ficam em ' +
       'evidência na frente da mesa, toque na que fica com você e coloque a outra ' +
@@ -2170,9 +2579,13 @@
       'cor mais numerosa; se alguém passar, você fica só com esse bônus).</p>' +
       '<p>Se o baralho acabar no fim de uma vez sem ninguém encerrar, a rodada termina ' +
       'e ninguém pontua.</p>' +
-      '<p><strong>Conexão:</strong> quem convida mantém esta página aberta e a ' +
-      'tela acordada. Todos entram pelo mesmo convite (QR Code ou link). Se ' +
-      'alguém cair, entra de novo pelo mesmo convite e recupera mão e pontos.</p>' +
+      '<p><strong>Entrar e sair:</strong> quem convida mantém esta página ' +
+      'aberta e a tela acordada, e mostra o <strong>código da sala</strong> ' +
+      '(5 letras e números), o QR Code ou o link — o mesmo convite vale para ' +
+      'todos. Quem já está no site digita só o código. Se alguém cair, entra ' +
+      'de novo pelo mesmo código ou convite e recupera mão e pontos. O botão ' +
+      '<strong>Sair</strong> volta à tela inicial; se o anfitrião encerrar a ' +
+      'sala, a partida termina para todos e ele já pode criar um jogo novo.</p>' +
       '</div><button class="botao" data-action="fechar-modal">Fechar</button>');
   }
 
@@ -2261,7 +2674,32 @@
     }
   }
 
+  /* Segurar (~450 ms) numa carta da pilha amplia; arrastar arrasta e
+     toque rápido pega — o segurar cancela se o dedo andar ou soltar. */
+  var longPress = null;
+  function cancelarLongPress() {
+    if (longPress) clearTimeout(longPress.timer);
+    longPress = null;
+  }
   document.addEventListener('pointerdown', function (ev) {
+    var alvoLp = ev.target.closest
+      ? ev.target.closest('[data-longpress-pile], [data-longpress-card]')
+      : null;
+    if (alvoLp && !alvoLp.disabled) {
+      cancelarLongPress();
+      var pileLp = alvoLp.getAttribute('data-longpress-pile');
+      var cardLp = alvoLp.getAttribute('data-longpress-card');
+      longPress = {
+        pointerId: ev.pointerId, startX: ev.clientX, startY: ev.clientY,
+        timer: setTimeout(function () {
+          longPress = null;
+          if (dragState && !dragState.ativo) encerrarArrasto();
+          ui.suppressPileClickUntil = Date.now() + 800;
+          if (pileLp != null) openPileZoom(Number(pileLp), null);
+          else openCardZoom(Number(cardLp));
+        }, 450)
+      };
+    }
     if (dragState) return;
     var el = ev.target.closest ? ev.target.closest('[data-drag-ok="1"]') : null;
     if (!el || el.disabled) return;
@@ -2278,6 +2716,11 @@
   });
 
   document.addEventListener('pointermove', function (ev) {
+    if (longPress && ev.pointerId === longPress.pointerId) {
+      var ldx = ev.clientX - longPress.startX;
+      var ldy = ev.clientY - longPress.startY;
+      if (ldx * ldx + ldy * ldy > 100) cancelarLongPress(); // virou arrasto
+    }
     if (!dragState || ev.pointerId !== dragState.pointerId) return;
     var dx = ev.clientX - dragState.startX;
     var dy = ev.clientY - dragState.startY;
@@ -2309,6 +2752,9 @@
   }, { passive: false });
 
   function fimArrasto(ev) {
+    if (longPress && ev.pointerId === longPress.pointerId) {
+      cancelarLongPress(); // soltou antes de ampliar: toque normal
+    }
     if (!dragState || ev.pointerId !== dragState.pointerId) return;
     var drag = dragState;
     if (drag.ativo) {
@@ -2322,11 +2768,94 @@
   }
   document.addEventListener('pointerup', fimArrasto);
   document.addEventListener('pointercancel', fimArrasto);
+  document.addEventListener('contextmenu', function (ev) {
+    if (ev.target.closest &&
+        ev.target.closest('[data-longpress-pile], [data-longpress-card]')) {
+      ev.preventDefault(); // segurar no celular não abre menu do navegador
+    }
+  });
+
+  /* ---------- sair da sala / encerrar (anfitrião) ---------- */
+  function limparHashConvite() {
+    try {
+      history.replaceState(null, '', location.pathname + location.search);
+    } catch (e) { /* ok */ }
+  }
+  function voltarAoInicio() {
+    cancelCodeLookup();
+    stopRelay();
+    ui.role = null; ui.view = null; ui.myId = null; ui.hostState = null;
+    ui.pendingInvite = null; ui.disconnected = false;
+    ui.selected = []; ui.keepChoice = null;
+    limparHashConvite();
+    closeModal();
+    renderHome();
+  }
+  function confirmarSair() {
+    if (ui.role === 'host') {
+      openModal('<h2>Encerrar esta sala?</h2>' +
+        '<p class="legenda">Encerrar esta sala? A partida atual termina ' +
+        'para todos.</p>' +
+        '<button class="botao alerta" data-action="confirmar-sair">' +
+        'Encerrar sala</button>' +
+        '<button class="botao fantasma" data-action="fechar-modal">' +
+        'Continuar jogando</button>');
+    } else {
+      openModal('<h2>Sair da sala?</h2>' +
+        '<p class="legenda">Você volta à tela inicial e pode entrar em ' +
+        'outra sala ou criar a sua.</p>' +
+        '<button class="botao alerta" data-action="confirmar-sair">Sair</button>' +
+        '<button class="botao fantasma" data-action="fechar-modal">Ficar</button>');
+    }
+  }
+  function sairDaSala() {
+    if (ui.role !== 'host') {
+      voltarAoInicio();
+      toast('Você saiu da sala.');
+      return;
+    }
+    /* anfitrião: avisa os convidados, limpa o código retido e a partida
+       salva, e volta ao início podendo criar um jogo novo */
+    var relay = ui.relay;
+    if (relay && ui.hostState) {
+      ui.hostState.players.forEach(function (pl) {
+        if (!pl.isHost && pl.guestToken) {
+          relaySend(pl.guestToken, { type: 'roomClosed' });
+        }
+      });
+    }
+    clearRoomCode(relay);
+    try {
+      localStorage.removeItem('ssp-partida-anfitriao');
+      localStorage.removeItem('ssp-sala-anfitriao');
+    } catch (e) { /* ok */ }
+    openModal('<h2>Encerrando a sala…</h2>' +
+      '<p class="legenda">Um instante.</p>');
+    /* dá tempo de o aviso sair antes de desconectar */
+    setTimeout(function () {
+      voltarAoInicio();
+      toast('Sala encerrada. Pode criar um jogo novo.');
+    }, relay && relay.mqtt && relay.mqtt.connected ? 700 : 50);
+  }
 
   /* ---------- eventos ---------- */
   document.addEventListener('click', function (ev) {
+    if (ev.target.closest && ev.target.closest('#status-bolinha')) {
+      var st = statusConexaoAtual();
+      if (st) toast(st.texto, 1500);
+      return;
+    }
+    if (ev.target === $modal) { closeModal(); return; }
     if (Date.now() < ui.suppressClickUntil) return;
     var el = ev.target.closest('[data-action]');
+    /* soltar depois de segurar não pega a carta, mas tocar na fileira da
+       carta ampliada funciona na hora */
+    if (el && (el.hasAttribute('data-longpress-pile') ||
+        el.hasAttribute('data-longpress-card')) &&
+        Date.now() < (ui.suppressPileClickUntil || 0)) {
+      ui.suppressPileClickUntil = 0; // só o clique de soltar é suprimido
+      return;
+    }
     if (!el || el.disabled) return;
     var action = el.getAttribute('data-action');
     var id = el.getAttribute('data-id');
@@ -2372,6 +2901,18 @@
         renderHome();
         break;
       case 'mostrar-convite': openInviteModal(); break;
+      case 'sair': confirmarSair(); break;
+      case 'confirmar-sair': sairDaSala(); break;
+      case 'entrar-com-codigo': {
+        var wrap = el.closest ? el.closest('.codigo-entrada') : null;
+        var campo = wrap ? wrap.querySelector('.codigo-sala-input') : null;
+        guestEnterByCode(campo ? campo.value : '');
+        break;
+      }
+      case 'cancelar-busca-codigo':
+        cancelCodeLookup();
+        closeModal();
+        break;
       case 'tentar-servidor-de-novo':
         if (ui.relay && ui.relay.secret) startHostRelay(ui.relay.secret, 0);
         break;
@@ -2400,7 +2941,7 @@
         if (metaSalva && metaSalva.secret) {
           startHostRelay(b64urlToBytes(metaSalva.secret),
             metaSalva.brokerIndex || 0);
-          toast('Partida restaurada. Os jogadores entram de novo pelo mesmo convite.');
+          toast('Partida restaurada. Os jogadores entram de novo pelo mesmo código ou convite.');
         } else {
           /* partida antiga sem convite guardado: gera um convite novo */
           startHostRelay(randomBytes(16), 0);
@@ -2416,10 +2957,7 @@
         renderHome();
         break;
       case 'voltar-inicio':
-        ui.role = null; ui.view = null; ui.myId = null; ui.disconnected = false;
-        stopRelay();
-        closeModal();
-        renderHome();
+        voltarAoInicio();
         break;
       case 'regras': openRules(); break;
       case 'fechar-modal': closeModal(); break;
@@ -2456,10 +2994,18 @@
           function () { renderGuestJoinStep(); });
         break;
       case 'pegar-descarte':
-        doAction({ type: 'takeDiscard', pile: Number(pile) });
+        /* o botão da pilha nunca fica disabled (segurar amplia sempre);
+           o toque só pega na fase de compra da própria vez */
+        if (ui.view && ui.view.phase === 'playing' &&
+            ui.view.currentId === ui.view.youId &&
+            ui.view.turnPhase === 'draw' && !ui.view.pendingEffect) {
+          doAction({ type: 'takeDiscard', pile: Number(pile) });
+        }
         break;
       case 'comprar-duas': doAction({ type: 'drawTwo' }); break;
-      case 'ver-pilha': openPile(Number(pile)); break;
+      case 'ampliar-carta-pilha':
+        openPileZoom(Number(pile), Number(id));
+        break;
       case 'escolher-fica':
         ui.keepChoice = Number(id);
         render();
@@ -2475,6 +3021,9 @@
         doAction({ type: 'redoKeep' });
         break;
       case 'selecionar-carta': {
+        if (!ui.view || ui.view.phase !== 'playing' ||
+            ui.view.currentId !== ui.view.youId ||
+            ui.view.turnPhase !== 'action' || ui.view.pendingEffect) break;
         var cardId = Number(id);
         /* toque na carta comprada reabre a escolha (arrastar continua
            servindo para baixar dupla com ela) */
