@@ -850,9 +850,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=7 força o celular do convidado a buscar a página nova em vez de
+    /* ?v=8 força o celular do convidado a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=7#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=8#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2034,7 +2034,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 7</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 8</p>';
     var input = document.getElementById('nome');
     if (input) {
       input.addEventListener('keydown', function (ev) {
@@ -2096,7 +2096,7 @@
       '<button class="botao grande secundario" data-action="entrar-sala">Entrar numa sala</button>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
       '</section>' + continueHtml +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 7</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 8</p>';
   }
 
   function playersListHtml(view, opts) {
@@ -2178,7 +2178,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 7</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 8</p>';
     if (view.isHost && ui.mode === 'server' && ui.relayStatus === 'conectado') {
       showQr(inviteLink());
     }
@@ -2339,8 +2339,6 @@
             '>' + cardImg(top, 'pilha-carta') + '</button>'
           : '<div class="carta vazia">vazia</div>') +
         '<div class="pilha-acoes">' +
-        '<button class="botao pequeno" data-action="pegar-descarte" data-pile="' + pile + '"' +
-        (podePegar ? '' : ' disabled') + '>Pegar</button>' +
         '<button class="botao pequeno secundario" data-action="ver-pilha" data-pile="' +
         pile + '">Ver</button></div></div>';
     });
@@ -2460,7 +2458,7 @@
         return '<li>' + esc(line) + '</li>';
       }).join('') + '</ul>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 7</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 8</p>';
 
     $app.innerHTML = html;
 
