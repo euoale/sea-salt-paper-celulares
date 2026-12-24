@@ -170,3 +170,25 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   transition: opacity 0.2s, transform 0.2s; z-index: 30;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* --- versão 2: modos de conexão e status do servidor --- */
+.modos { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.4rem 0 0.2rem; }
+.modo {
+  display: block; border: 1.5px solid var(--borda); border-radius: 12px;
+  padding: 0.7rem 0.8rem; cursor: pointer; line-height: 1.4;
+}
+.modo input { margin-right: 0.45rem; accent-color: var(--azul); transform: scale(1.25); }
+.modo .modo-desc { display: block; color: var(--texto-suave); font-size: 0.92rem; margin-top: 0.15rem; }
+.modo:has(input:checked) { border-color: var(--azul); background: var(--azul-claro); }
+.status-conexao {
+  display: flex; align-items: center; gap: 0.45rem; font-weight: 600;
+  color: var(--azul-escuro); margin: 0.2rem 0 0.6rem; line-height: 1.35;
+}
+.status-conexao .ponto {
+  width: 0.65rem; height: 0.65rem; border-radius: 50%; flex: none;
+  background: #e0a100;
+}
+.status-conexao.ok .ponto { background: #1d9e57; }
+.status-conexao.ruim { color: var(--alerta); }
+.status-conexao.ruim .ponto { background: var(--alerta); }
+.versao { text-align: center; color: var(--texto-suave); font-size: 0.85rem; margin: 0.2rem 0 0; }
