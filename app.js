@@ -830,9 +830,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=18 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=19 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=18#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=19#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -995,7 +995,7 @@
     };
   }
 
-  /* ---------------- Peer-to-peer: estado replicado (versão 18) ----------------
+  /* ---------------- Peer-to-peer: estado replicado (versão 19) ----------------
    * Todos os celulares guardam o estado completo e aplicam as mesmas ações
    * na mesma ordem. Cada ação replicada leva o número de sequência da
    * partida (state.seq + 1) e o id de quem fez. Como o jogo é por turnos,
@@ -1360,6 +1360,7 @@
     $modal.classList.add('aberto');
   }
   function closeModal() {
+    ui.conviteAberto = false;
     stopScanner();
     $modal.classList.remove('aberto');
     $modal.innerHTML = '';
@@ -1702,14 +1703,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 18.');
+            'recarregar a página — todos precisam estar na versão 19.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 18).' }).then(function (t) {
+                'entrar na sala (versão 19).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -1949,7 +1950,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 18 — versões antigas não entram na mesma partida.</p>' +
+              'versão 19 — versões antigas não entram na mesma partida.</p>' +
               '<button class="botao" data-action="voltar-inicio">Voltar ao início</button>');
             void joining;
           }
@@ -2041,6 +2042,19 @@
     if (!ui.relay || !ui.relay.secret) return '';
     return inviteUrl(location.href, ui.relay.secret, ui.relay.brokerIndex);
   }
+  /* Quem já entrou na sala, para ver junto do QR Code sem fechar nada. */
+  function joinedPlayersHtml() {
+    if (!ui.view || !ui.view.players) return '';
+    var chips = ui.view.players.map(function (p) {
+      return '<span class="chip-entrou' + (p.connected ? '' : ' fora') + '">' +
+        '<span class="ponto"></span>' + esc(p.name) +
+        (p.id === ui.view.youId ? ' (você)' : '') +
+        (p.connected ? '' : ' · desconectado') + '</span>';
+    }).join('');
+    return '<div class="quem-entrou"><p class="quem-entrou-titulo">' +
+      'Quem já entrou: ' + ui.view.players.length + ' de 4</p>' +
+      '<div class="chips-entrou">' + chips + '</div></div>';
+  }
   function inviteBlockHtml() {
     var link = inviteLink();
     var code = ui.relay && ui.relay.roomCode;
@@ -2054,6 +2068,7 @@
           'celular (abre o jogo já com o convite) ou recebe o link. O mesmo ' +
           'convite vale para todos os jogadores.</p>') +
       '<canvas id="qr-canvas" class="qr"></canvas>' +
+      joinedPlayersHtml() +
       '<label class="rotulo">Link do convite:</label>' +
       '<textarea id="codigo-mostrar" class="codigo" readonly rows="3">' +
       esc(link) + '</textarea>' +
@@ -2061,6 +2076,7 @@
       'Copiar link do convite</button>';
   }
   function openInviteModal() {
+    ui.conviteAberto = true;
     openModal('<h2>Convite para a sala</h2>' +
       (ui.relayStatus === 'conectado' ? '' :
         '<p class="legenda">Conectando… quem digitar o código entra ' +
@@ -2211,6 +2227,10 @@
   /* ---------- telas ---------- */
   function render() {
     atualizarBolinhaStatus();
+    /* convite aberto: atualiza quem entrou sem fechar o QR Code */
+    if (ui.conviteAberto && $modal.classList.contains('aberto')) {
+      openInviteModal();
+    }
     if (!ui.role || !ui.view) return renderHome();
     if (ui.view.phase === 'lobby') return renderLobby();
     return renderGame();
@@ -2240,7 +2260,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 18</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 19</p>';
     var input = document.getElementById('nome');
     if (input) {
       input.addEventListener('keydown', function (ev) {
@@ -2292,7 +2312,7 @@
       '<button class="botao grande secundario" data-action="entrar-sala">Entrar numa sala</button>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
       '</section>' + continueHtml +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 18</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 19</p>';
     bindCodeEntryEnter();
   }
 
@@ -2362,7 +2382,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 18</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 19</p>';
     showQr(inviteLink());
   }
 
@@ -2719,7 +2739,7 @@
     }
 
     html += '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 18</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 19</p>';
 
     $app.innerHTML = html;
 

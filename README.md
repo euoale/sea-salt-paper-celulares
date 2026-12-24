@@ -37,7 +37,7 @@ cifrado. Precisa de **internet nos celulares**.
    quem estiver numa versão antiga não entra na mesma partida (o jogo
    avisa para recarregar a página).
 
-## Na mesa (versão 18)
+## Na mesa (versão 19)
 
 - A **mão fica sempre visível** embaixo da tela, com os pontos atuais.
 - Quando a **borda da tela brilha duas vezes**, é a sua vez.
