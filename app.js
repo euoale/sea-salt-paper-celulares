@@ -812,7 +812,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    return String(baseUrl).split('#')[0] + '#entrar=' +
+    /* ?v=3 força o celular do convidado a buscar a página nova em vez de
+       uma cópia antiga guardada; o convite vai no #fragmento */
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=3#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1909,7 +1911,42 @@
     return renderGame();
   }
 
+  /* Quem abre o link/QR de convite cai direto aqui: só colocar o nome e
+     entrar. Nada de "Entrar numa sala" nem ler QR Code de novo. */
+  function renderInviteLanding() {
+    var name = esc(localStorage.getItem('ssp-nome') || '');
+    var chips = PRESET_NAMES.map(function (n) {
+      return '<button class="chip" data-action="nome-preset-entrar" data-nome="' +
+        esc(n) + '">' + esc(n) + '</button>';
+    }).join('');
+    $app.innerHTML =
+      '<section class="cartao destaque">' +
+      '<h1>Sea Salt &amp; Paper</h1>' +
+      '<p class="legenda"><strong>Você foi convidado para uma sala.</strong> ' +
+      'Toque no seu nome — ou escreva e toque em Entrar — e você já entra ' +
+      'na sala esperando a partida começar.</p>' +
+      '<div class="chips">' + chips + '</div>' +
+      '<label class="rotulo" for="nome">Seu nome</label>' +
+      '<input id="nome" class="entrada" maxlength="30" placeholder="Escreva seu nome" ' +
+      'value="' + name + '" autocomplete="name" enterkeyhint="go">' +
+      '<button class="botao grande" data-action="entrar-convite-link">' +
+      'Entrar na sala</button>' +
+      '<button class="botao fantasma" data-action="ignorar-convite">' +
+      'Não é esse convite? Ir para a tela inicial</button>' +
+      '</section>' +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 3</p>';
+    var input = document.getElementById('nome');
+    if (input) {
+      input.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' && ui.pendingInvite) {
+          guestAcceptInvite(ui.pendingInvite);
+        }
+      });
+    }
+  }
+
   function renderHome() {
+    if (ui.pendingInvite) return renderInviteLanding();
     var saved = savedHostGame();
     var name = esc(localStorage.getItem('ssp-nome') || '');
     var chips = PRESET_NAMES.map(function (n) {
@@ -1932,13 +1969,6 @@
         '<button class="botao" data-action="continuar-salva">Continuar partida salva</button>' +
         '<button class="botao fantasma" data-action="apagar-salva">Apagar partida salva</button></div>';
     }
-    var inviteHtml = ui.pendingInvite
-      ? '<div class="cartao destaque"><h2>Convite recebido</h2>' +
-        '<p class="legenda">Você abriu um link de convite. Escolha seu nome e entre ' +
-        'na sala — não precisa ser o mesmo Wi-Fi do anfitrião.</p>' +
-        '<button class="botao grande" data-action="entrar-convite-link">' +
-        'Entrar na sala do convite</button></div>'
-      : '';
     $app.innerHTML =
       '<section class="cartao">' +
       '<h1>Sea Salt &amp; Paper</h1>' +
@@ -1965,8 +1995,8 @@
       '<button class="botao grande" data-action="criar-sala">Criar sala (sou o anfitrião)</button>' +
       '<button class="botao grande secundario" data-action="entrar-sala">Entrar numa sala</button>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
-      '</section>' + inviteHtml + continueHtml +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 2</p>';
+      '</section>' + continueHtml +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 3</p>';
   }
 
   function playersListHtml(view, opts) {
@@ -2048,7 +2078,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 2</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 3</p>';
     if (view.isHost && ui.mode === 'server' && ui.relayStatus === 'conectado') {
       showQr(inviteLink());
     }
@@ -2227,7 +2257,7 @@
         return '<li>' + esc(line) + '</li>';
       }).join('') + '</ul>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 2</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 3</p>';
 
     $app.innerHTML = html;
   }
@@ -2355,8 +2385,22 @@
         render();
         break;
       }
+      case 'nome-preset-entrar': {
+        /* tocar no nome já entra na sala do convite */
+        var inputConvite = document.getElementById('nome');
+        if (inputConvite) inputConvite.value = el.getAttribute('data-nome');
+        if (ui.pendingInvite) guestAcceptInvite(ui.pendingInvite);
+        break;
+      }
       case 'entrar-convite-link':
         if (ui.pendingInvite) guestAcceptInvite(ui.pendingInvite);
+        break;
+      case 'ignorar-convite':
+        ui.pendingInvite = null;
+        try {
+          history.replaceState(null, '', location.pathname + location.search);
+        } catch (e) { /* ok */ }
+        renderHome();
         break;
       case 'mostrar-convite': openInviteModal(); break;
       case 'tentar-servidor-de-novo':

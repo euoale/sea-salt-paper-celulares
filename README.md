@@ -26,11 +26,11 @@ jogadas. Há dois modos de conexão, escolhidos ao criar a sala:
    **“Servidor público (criptografado)”** e toca em **“Criar sala”**.
 2. Na sala aparece um **convite único**: um QR Code e um link. O mesmo convite
    vale para todos os jogadores (até 4 no total).
-3. Cada jogador lê o QR Code com a câmera do celular (abre o jogo já com o
-   convite) **ou** recebe o link, escreve o nome e toca em
-   **“Entrar na sala do convite”**. Sem QR Code de resposta e sem precisar da
-   câmera dentro do jogo. Quem abriu o link puro pode colar o convite em
-   **“Entrar numa sala”**.
+3. Cada jogador lê o QR Code com a câmera do celular **ou** recebe o link:
+   o jogo abre direto na tela do convite — é só tocar no nome (ou escrever e
+   tocar em **“Entrar na sala”**) e a pessoa já entra na sala esperando.
+   Sem QR Code de resposta e sem precisar da câmera dentro do jogo. Quem
+   abriu o link puro pode colar o convite em **“Entrar numa sala”**.
 4. Com 2 a 4 jogadores na sala, o anfitrião toca em **“Começar partida”**.
    Na primeira rodada quem começa é o anfitrião; nas seguintes, começa quem
    está à esquerda de quem encerrou a rodada anterior.
