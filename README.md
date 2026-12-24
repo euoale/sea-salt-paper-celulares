@@ -1,0 +1,83 @@
+# Sea Salt & Paper — versão celulares
+
+Jogo de cartas **Sea Salt & Paper** para 2 a 4 pessoas, cada uma no seu celular
+(Android ou iPhone), sem instalar nada e sem servidor de partida.
+
+A página é entregue pelo **GitHub Pages** (link/QR Code abre em qualquer celular,
+sem precisar de conta). A partida em si roda no celular de quem convida — o
+**anfitrião** — que guarda o baralho, as mãos e o placar e confere todas as
+jogadas. Os outros celulares se conectam direto ao anfitrião (WebRTC), com
+pareamento manual por QR Code. Nenhum serviço externo é usado durante o jogo.
+
+## Como jogar
+
+1. **Todos na mesma rede Wi-Fi** (a de casa, por exemplo). A internet só é
+   necessária para abrir a página; a partida trafega entre os celulares.
+2. O anfitrião abre o link, escreve o nome e toca em **“Criar sala”**.
+3. Para cada jogador, o anfitrião toca em **“Adicionar jogador (QR Code)”**:
+   - o jogador abre o mesmo link no celular dele, escreve o nome, toca em
+     **“Entrar numa sala”** e lê o QR Code do anfitrião;
+   - o celular do jogador mostra um QR Code de resposta, que o anfitrião lê.
+   - Se a câmera falhar, dá para copiar e colar os códigos (botões na tela).
+4. Com 2 a 4 jogadores na sala, o anfitrião toca em **“Começar partida”**.
+   Na primeira rodada quem começa é o anfitrião; nas seguintes, começa quem
+   está à esquerda de quem encerrou a rodada anterior.
+
+## Regras (resumo)
+
+- Ninguém começa com cartas. Duas cartas viradas começam os dois descartes.
+- Na sua vez: pegue a carta de cima de um descarte **ou** compre 2 do baralho,
+  fique com 1 e descarte a outra (se uma pilha estiver vazia, o descarte vai
+  para ela).
+- Depois, baixe quantas **duplas** quiser tocando em duas cartas da mão
+  (cada dupla vale 1 ponto, baixada ou não):
+  - **Caranguejos:** pegue qualquer carta de um dos descartes.
+  - **Barcos:** jogue outra vez em seguida.
+  - **Peixes:** compre 1 carta do baralho.
+  - **Tubarão + nadador:** roube uma carta da mão de outro jogador.
+- Com **7+ pontos** você pode encerrar: **STOP** (todos pontuam as próprias
+  cartas) ou **ÚLTIMA CHANCE** (cada outro joga uma última vez; se ninguém
+  passar você, soma também 1 ponto por carta da sua cor mais numerosa — empate
+  ainda ganha a aposta; se alguém passar, você fica só com esse bônus, e
+  ninguém pode roubar de você nessas últimas vezes).
+- Pontos: coleções de conchas (0/2/4/6/8/10), polvos (0/3/6/9/12), pinguins
+  (1/3/5) e marinheiros (0/5); farol +1 por barco, cardume +1 por peixe,
+  colônia +2 por pinguim, capitão +3 por marinheiro; cada sereia vale 1 ponto
+  por carta de uma das suas cores mais numerosas (cor diferente por sereia).
+- Juntar as **4 sereias** vence a partida na hora.
+- Se o baralho acabar no fim de uma vez sem ninguém encerrar, a rodada
+  termina e ninguém pontua.
+- Meta: **40** pontos (2 jogadores), **35** (3) ou **30** (4). Quem atingir a
+  meta ao fim de uma rodada com o maior total vence; empate no total desempata
+  por quem fez mais pontos na última rodada.
+
+## Limitações importantes
+
+- **O anfitrião precisa manter a página aberta e a tela acordada** durante
+  toda a partida (o jogo tenta segurar a tela acesa, mas nem todo navegador
+  permite). Se o celular do anfitrião fechar a página, a partida cai para
+  todos — embora ela fique salva nele: ao reabrir, use “Continuar partida
+  salva” e reconecte cada jogador pelo QR Code.
+- O pareamento é **um jogador por vez**, com QR Code de ida e volta. É o preço
+  de não ter servidor.
+- Funciona melhor com todos **na mesma rede Wi-Fi**. Redes de convidado que
+  isolam os aparelhos, VPN ligada ou Wi-Fi com “isolamento de cliente” podem
+  impedir a conexão direta entre os celulares.
+- Se um convidado cair (fechou a página, celular dormiu), o anfitrião toca em
+  **“Reconectar”** no nome dele e o jogador entra de novo pelo QR Code — mão,
+  pontos e vez são mantidos. Enquanto alguém está desconectado na sua vez, a
+  partida espera.
+- A câmera só funciona em endereço seguro (HTTPS), como o do GitHub Pages.
+  Sem câmera, use copiar e colar os códigos.
+
+## Arquivos
+
+- `index.html`, `styles.css`, `app.js` — o jogo (motor, conexão e tela).
+- `cards-data.js` — as 58 cartas (imagens oficiais do media kit público da
+  Pandasaurus Games, otimizadas e embutidas em base64; o repositório contém
+  apenas arquivos de texto).
+- `vendor/qrcode.js` — qrcode-generator (MIT), gera os QR Codes.
+- `vendor/jsqr.js` — jsQR (Apache-2.0), lê os QR Codes pela câmera.
+
+Sem CDNs nem serviços externos: depois de carregada, a página não depende de
+nada além dos próprios celulares.
