@@ -35,6 +35,18 @@ jogadas. Há dois modos de conexão, escolhidos ao criar a sala:
    Na primeira rodada quem começa é o anfitrião; nas seguintes, começa quem
    está à esquerda de quem encerrou a rodada anterior.
 
+## Na mesa (versão 6)
+
+- A **mão fica sempre visível** embaixo da tela, com os pontos atuais.
+- Quando a **borda da tela brilha duas vezes**, é a sua vez.
+- **Arraste** a carta de cima de um descarte para a sua mão, ou **toque no
+  baralho** para comprar 2: as cartas compradas aparecem no centro da mesa —
+  arraste para a mão a que fica com você e a outra para uma pilha. Tocar nas
+  cartas e nos botões também funciona.
+- Para baixar uma dupla, **arraste uma carta sobre a outra** na mão (ou toque
+  nas duas). Se você tiver uma dupla, uma faixa discreta acima da mão sugere
+  usar o recurso — “Agora não” dispensa o aviso nesta vez.
+
 ## Como jogar (direto por QR Code)
 
 1. **Todos na mesma rede Wi-Fi** (a de casa, por exemplo).

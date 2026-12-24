@@ -812,9 +812,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=5 força o celular do convidado a buscar a página nova em vez de
+    /* ?v=6 força o celular do convidado a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=5#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=6#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -928,7 +928,13 @@
     keepChoice: null,    // carta comprada escolhida para ficar
     scanner: null,
     wakeLock: null,
-    disconnected: false
+    disconnected: false,
+    duoDismissed: {},    // sugestões de dupla dispensadas ("Agora não")
+    turnSeq: 0,          // conta as minhas vezes (chave da sugestão)
+    wasMyTurn: false,
+    wasTurnPhase: null,
+    wasRound: null,
+    suppressClickUntil: 0
   };
 
   function esc(s) {
@@ -954,7 +960,7 @@
     return n;
   }
   function cardImg(id, cls) {
-    return '<img class="carta ' + (cls || '') + '" src="' + CARDS.images[id] +
+    return '<img draggable="false" class="carta ' + (cls || '') + '" src="' + CARDS.images[id] +
       '" alt="' + esc(cardLabel(id)) + '" title="' + esc(cardLabel(id)) + '">';
   }
   function playerName(view, id) {
@@ -1957,7 +1963,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 5</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 6</p>';
     var input = document.getElementById('nome');
     if (input) {
       input.addEventListener('keydown', function (ev) {
@@ -2019,7 +2025,7 @@
       '<button class="botao grande secundario" data-action="entrar-sala">Entrar numa sala</button>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
       '</section>' + continueHtml +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 5</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 6</p>';
   }
 
   function playersListHtml(view, opts) {
@@ -2101,7 +2107,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 5</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 6</p>';
     if (view.isHost && ui.mode === 'server' && ui.relayStatus === 'conectado') {
       showQr(inviteLink());
     }
@@ -2125,10 +2131,16 @@
         : 'Tubarão + nadador: escolha de quem roubar uma carta.';
     }
     if (view.turnPhase === 'draw') {
-      return 'Sua vez: pegue a carta de cima de um descarte <em>ou</em> compre 2 do baralho.' + uc;
+      return 'Sua vez: arraste a carta de cima de um descarte para sua mão ' +
+        '<em>ou</em> toque no baralho para comprar 2.' + uc;
     }
-    if (view.turnPhase === 'keep') return 'Toque na carta que fica com você.';
-    return 'Baixe duplas se quiser e depois passe a vez — ou encerre a rodada com 7+ pontos.' + uc;
+    if (view.turnPhase === 'keep') {
+      return ui.keepChoice != null && view.pendingDraw.length > 1
+        ? 'Arraste a outra carta para uma pilha de descarte.'
+        : 'Arraste para sua mão a carta que fica com você.';
+    }
+    return 'Arraste uma carta sobre a outra para baixar a dupla, se quiser. ' +
+      'Depois passe a vez — ou encerre com 7+ pontos.' + uc;
   }
 
   function duoKindOf(cards) {
@@ -2140,71 +2152,155 @@
     return null;
   }
 
+  var DUO_LABELS = {
+    caranguejo: 'dupla de caranguejos',
+    barco: 'dupla de barcos',
+    peixe: 'dupla de peixes',
+    tubarao: 'tubarão + nadador'
+  };
+
+  /* Duplas possíveis na mão: um par válido por tipo. */
+  function duoSuggestions(view) {
+    var byKind = {};
+    var hand = view.yourHand;
+    for (var i = 0; i < hand.length; i++) {
+      for (var j = i + 1; j < hand.length; j++) {
+        var kind = duoKindOf([hand[i], hand[j]]);
+        if (kind && !byKind[kind]) byKind[kind] = [hand[i], hand[j]];
+      }
+    }
+    return Object.keys(byKind).map(function (kind) {
+      return { kind: kind, cards: byKind[kind],
+        key: ui.turnSeq + '|' + kind + '|' + byKind[kind].join(',') };
+    });
+  }
+
+  /* Faixa discreta (não-modal) acima da mão sugerindo usar a dupla. */
+  function duoSuggestionHtml(view, myTurn) {
+    if (!myTurn || view.turnPhase !== 'action' || view.pendingEffect) return '';
+    var sugestoes = duoSuggestions(view).filter(function (sg) {
+      return !ui.duoDismissed[sg.key];
+    });
+    if (!sugestoes.length) return '';
+    var itens = sugestoes.map(function (sg) {
+      return '<span class="sugestao-item">Você tem ' + DUO_LABELS[sg.kind] +
+        ' — usar o recurso?' +
+        '<button class="botao pequeno" data-action="usar-dupla-sugerida" ' +
+        'data-cards="' + sg.cards.join(',') + '">Usar</button></span>';
+    }).join('');
+    return '<div class="sugestao-dupla">' + itens +
+      '<button class="botao pequeno fantasma" data-action="dispensar-dupla" ' +
+      'data-keys="' + sugestoes.map(function (sg) { return sg.key; }).join(';') +
+      '">Agora não</button></div>';
+  }
+
+  /* Borda da tela brilha duas vezes quando a vez chega ao jogador. */
+  function glowTurnBorder() {
+    var el = document.getElementById('brilho-vez');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'brilho-vez';
+      el.className = 'brilho-vez';
+      document.body.appendChild(el);
+    }
+    el.classList.remove('brilhando');
+    void el.offsetWidth; // reinicia a animação
+    el.classList.add('brilhando');
+  }
+
   function renderGame() {
     var view = ui.view;
     var myTurn = view.currentId === view.youId && view.phase === 'playing';
+
+    /* transição para a minha vez (inclui vez extra de barcos e nova rodada) */
+    var novaVez = myTurn && (!ui.wasMyTurn ||
+      (ui.wasTurnPhase === 'action' && view.turnPhase === 'draw') ||
+      ui.wasRound !== view.round);
+    if (novaVez) {
+      ui.turnSeq++;
+      glowTurnBorder();
+    }
+    ui.wasMyTurn = myTurn;
+    ui.wasTurnPhase = view.turnPhase;
+    ui.wasRound = view.round;
+
     var html = '';
 
     html += '<section class="cartao topo">' + relayStatusHtml() +
       '<div class="linha-info"><span>Rodada ' + view.round + '</span>' +
-      '<span>Meta ' + view.target + ' pts</span>' +
-      '<span>Baralho: ' + view.deckCount + '</span></div>' +
+      '<span>Meta ' + view.target + ' pts</span></div>' +
       '<p class="instrucao">' + instructionHtml(view) + '</p></section>';
 
     if (view.phase === 'roundEnd' || view.phase === 'matchEnd') {
       html += roundResultHtml(view);
     }
 
-    /* descartes */
-    html += '<section class="cartao"><h2>Descartes</h2><div class="descartes">';
+    /* ---------- mesa: baralho + duas pilhas ---------- */
+    var podeComprar = myTurn && view.turnPhase === 'draw' && !view.pendingEffect;
+    var keepPhase = myTurn && view.turnPhase === 'keep' && view.pendingDraw.length > 1;
+    var empty0 = view.discards[0].length === 0;
+    var empty1 = view.discards[1].length === 0;
+    html += '<section class="cartao mesa-jogo-cartao"><div class="mesa-jogo">';
+
+    html += '<div class="pilha baralho-zona">' +
+      '<div class="pilha-nome">Baralho · ' + view.deckCount + '</div>' +
+      '<button class="carta-botao baralho-botao" data-action="comprar-duas"' +
+      (podeComprar && view.deckCount > 0 ? '' : ' disabled') +
+      ' aria-label="Comprar 2 do baralho">' +
+      '<span class="carta-verso"><span class="verso-titulo">Sea Salt<br>&amp; Paper</span></span>' +
+      '</button>' +
+      '<div class="pilha-acoes"><span class="pilha-dica">' +
+      (podeComprar ? 'toque p/ comprar 2' : '&nbsp;') + '</span></div></div>';
+
     [0, 1].forEach(function (pile) {
       var cards = view.discards[pile];
       var top = cards.length ? cards[cards.length - 1] : null;
-      html += '<div class="pilha"><div class="pilha-nome">Pilha ' + (pile + 1) +
-        ' · ' + cards.length + '</div>' +
-        (top != null ? cardImg(top, 'pilha-carta')
+      var podePegar = podeComprar && top != null;
+      var proibida = keepPhase && empty0 !== empty1 && cards.length !== 0;
+      html += '<div class="pilha pilha-zona' + (proibida ? ' proibida' : '') +
+        '" data-drop="pilha" data-pile="' + pile + '">' +
+        '<div class="pilha-nome">Pilha ' + (pile + 1) + ' · ' + cards.length + '</div>' +
+        (top != null
+          ? '<button class="carta-botao" data-action="pegar-descarte" data-pile="' +
+            pile + '"' + (podePegar ? ' data-drag="descarte" data-drag-ok="1"' : ' disabled') +
+            '>' + cardImg(top, 'pilha-carta') + '</button>'
           : '<div class="carta vazia">vazia</div>') +
-        '<div class="acoes">' +
+        '<div class="pilha-acoes">' +
         '<button class="botao pequeno" data-action="pegar-descarte" data-pile="' + pile + '"' +
-        (myTurn && view.turnPhase === 'draw' && top != null && !view.pendingEffect
-          ? '' : ' disabled') + '>Pegar</button>' +
+        (podePegar ? '' : ' disabled') + '>Pegar</button>' +
         '<button class="botao pequeno secundario" data-action="ver-pilha" data-pile="' +
         pile + '">Ver</button></div></div>';
     });
     html += '</div>';
-    if (myTurn && view.turnPhase === 'draw' && !view.pendingEffect) {
-      html += '<button class="botao" data-action="comprar-duas"' +
-        (view.deckCount === 0 ? ' disabled' : '') + '>Comprar 2 do baralho</button>';
-    }
-    html += '</section>';
 
-    /* escolha das compradas */
+    /* cartas compradas em destaque no centro da mesa */
     if (myTurn && view.turnPhase === 'keep' && view.pendingDraw.length) {
-      html += '<section class="cartao destaque"><h2>Cartas compradas</h2>' +
-        '<div class="mao">' + view.pendingDraw.map(function (id) {
+      html += '<div class="compradas"><div class="compradas-titulo">Cartas compradas</div>' +
+        '<div class="compradas-cartas">' + view.pendingDraw.map(function (id) {
           return '<button class="carta-botao' +
             (ui.keepChoice === id ? ' selecionada' : '') +
-            '" data-action="escolher-fica" data-id="' + id + '">' +
+            '" data-action="escolher-fica" data-id="' + id +
+            '" data-drag="comprada" data-drag-ok="1">' +
             cardImg(id, 'grande-carta') + '</button>';
         }).join('') + '</div>';
       if (view.pendingDraw.length === 1) {
-        html += '<button class="botao" data-action="confirmar-fica">Ficar com esta carta</button>';
+        html += '<button class="botao pequeno" data-action="confirmar-fica">' +
+          'Ficar com esta carta</button>';
       } else if (ui.keepChoice != null) {
-        var empty0 = view.discards[0].length === 0;
-        var empty1 = view.discards[1].length === 0;
-        html += '<p class="legenda">A outra carta vai para qual pilha?' +
+        html += '<p class="legenda compradas-dica">A outra carta vai para qual pilha?' +
           (empty0 !== empty1 ? ' (tem que ser a pilha vazia)' : '') + '</p>' +
           '<div class="acoes">' +
           [0, 1].map(function (pile) {
             var forced = empty0 !== empty1 && view.discards[pile].length !== 0;
-            return '<button class="botao" data-action="confirmar-fica" data-pile="' +
+            return '<button class="botao pequeno" data-action="confirmar-fica" data-pile="' +
               pile + '"' + (forced ? ' disabled' : '') + '>Pilha ' + (pile + 1) + '</button>';
           }).join('') + '</div>';
       }
-      html += '</section>';
+      html += '</div>';
     }
+    html += '</section>';
 
-    /* efeito tubarão */
+    /* efeito tubarão: escolha discreta na mesa */
     if (myTurn && view.pendingEffect && view.pendingEffect.kind === 'shark') {
       html += '<section class="cartao destaque"><h2>Roubar uma carta de…</h2>' +
         '<div class="acoes">' + view.pendingEffect.targets.map(function (id) {
@@ -2213,51 +2309,59 @@
         }).join('') + '</div></section>';
     }
 
-    /* minha mão */
+    /* ---------- mão sempre visível (fixa embaixo) ---------- */
+    var me = view.players.filter(function (p) { return p.id === view.youId; })[0];
+    var myTable = me ? me.table : [];
     var faltam = Math.max(0, 7 - view.yourPoints);
-    html += '<section class="cartao"><h2>Sua mão</h2>' +
-      '<p class="legenda">Seus pontos agora: <strong>' + view.yourPoints + '</strong>' +
+    html += '<section class="mao-fixa" data-drop="mao">' +
+      duoSuggestionHtml(view, myTurn) +
+      '<div class="mao-topo"><strong>Sua mão</strong>' +
+      '<span class="mao-pontos">' + view.yourPoints + ' pts' +
       (view.phase === 'playing'
-        ? (faltam ? ' · faltam ' + faltam + ' para poder encerrar'
-                  : ' · já pode encerrar a rodada') : '') + '</p>';
+        ? (faltam ? ' · faltam ' + faltam + ' p/ encerrar' : ' · já pode encerrar')
+        : '') + '</span></div>';
+    if (myTable.length) {
+      html += '<div class="minhas-baixadas"><span>Baixadas:</span>' +
+        myTable.map(function (id) { return cardImg(id, 'mini'); }).join('') + '</div>';
+    }
     if (view.yourHand.length) {
-      html += '<div class="mao">' + view.yourHand.map(function (id) {
+      var podeArrastarMao = myTurn && view.turnPhase === 'action' && !view.pendingEffect;
+      html += '<div class="mao mao-rolavel">' + view.yourHand.map(function (id) {
         return '<button class="carta-botao' +
           (ui.selected.indexOf(id) !== -1 ? ' selecionada' : '') +
-          '" data-action="selecionar-carta" data-id="' + id + '"' +
-          (myTurn && view.turnPhase === 'action' && !view.pendingEffect ? '' : ' disabled') +
+          '" data-action="selecionar-carta" data-id="' + id +
+          '" data-drop="carta" data-carta="' + id + '"' +
+          (podeArrastarMao ? ' data-drag="mao" data-drag-ok="1"' : ' disabled') +
           '>' + cardImg(id, 'mao-carta') + '</button>';
       }).join('') + '</div>';
     } else {
-      html += '<p class="legenda">Nenhuma carta na mão.</p>';
-    }
-    if (view.yourBreakdown.length) {
-      html += '<details class="detalhes"><summary>De onde vêm seus pontos</summary><ul>' +
-        view.yourBreakdown.map(function (item) {
-          return '<li>' + esc(item.label) + ': <strong>+' + item.points + '</strong></li>';
-        }).join('') + '</ul></details>';
+      html += '<p class="legenda mao-vazia">Nenhuma carta na mão.</p>';
     }
     if (myTurn && view.turnPhase === 'action' && !view.pendingEffect) {
       var kind = duoKindOf(ui.selected);
-      var duoLabel = kind === 'caranguejo' ? 'Baixar dupla de caranguejos (pegar do descarte)'
-        : kind === 'barco' ? 'Baixar dupla de barcos (jogar de novo)'
-        : kind === 'peixe' ? 'Baixar dupla de peixes (comprar 1)'
-        : kind === 'tubarao' ? 'Baixar tubarão + nadador (roubar carta)'
-        : 'Toque em duas cartas que formem dupla';
-      html += '<button class="botao" data-action="baixar-dupla"' +
-        (kind ? '' : ' disabled') + '>' + duoLabel + '</button>' +
-        '<div class="acoes encerrar">' +
-        '<button class="botao secundario" data-action="passar-vez">Passar a vez</button>' +
+      html += '<div class="acoes mao-acoes">' +
+        '<button class="botao pequeno" data-action="baixar-dupla"' +
+        (kind ? '' : ' disabled') + '>' +
+        (kind ? 'Baixar ' + DUO_LABELS[kind] : 'Baixar dupla') + '</button>' +
+        '<button class="botao pequeno secundario" data-action="passar-vez">Passar a vez</button>' +
         (view.ultimaChance ? '' :
-          '<button class="botao alerta" data-action="stop"' +
+          '<button class="botao pequeno alerta" data-action="stop"' +
           (view.yourPoints >= 7 ? '' : ' disabled') + '>STOP</button>' +
-          '<button class="botao alerta" data-action="ultima-chance"' +
+          '<button class="botao pequeno alerta" data-action="ultima-chance"' +
           (view.yourPoints >= 7 ? '' : ' disabled') + '>ÚLTIMA CHANCE</button>') +
         '</div>';
     }
-    html += '</section>';
+    html += '</section><div class="mao-espaco" aria-hidden="true"></div>';
 
-    /* jogadores, placar, histórico, registro */
+    if (view.yourBreakdown.length) {
+      html += '<section class="cartao"><details class="detalhes">' +
+        '<summary>De onde vêm seus pontos (' + view.yourPoints + ')</summary><ul>' +
+        view.yourBreakdown.map(function (item) {
+          return '<li>' + esc(item.label) + ': <strong>+' + item.points + '</strong></li>';
+        }).join('') + '</ul></details></section>';
+    }
+
+    /* jogadores, placar, registro */
     html += '<section class="cartao"><h2>Jogadores</h2>' +
       playersListHtml(view, {}) + '</section>';
 
@@ -2280,9 +2384,14 @@
         return '<li>' + esc(line) + '</li>';
       }).join('') + '</ul>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 5</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 6</p>';
 
     $app.innerHTML = html;
+
+    /* espaço para a mão fixa não cobrir o fim da página */
+    var maoEl = $app.querySelector('.mao-fixa');
+    var espacoEl = $app.querySelector('.mao-espaco');
+    if (maoEl && espacoEl) espacoEl.style.height = (maoEl.offsetHeight + 8) + 'px';
   }
 
   function roundResultHtml(view) {
@@ -2354,11 +2463,17 @@
       '<p><strong>Objetivo:</strong> ser o primeiro a atingir a meta (40 pontos com 2 ' +
       'jogadores, 35 com 3, 30 com 4) ao fim de uma rodada. Juntar as <strong>4 ' +
       'sereias</strong> vence a partida na hora.</p>' +
-      '<p><strong>Na sua vez:</strong> pegue a carta de cima de um dos dois descartes, ' +
-      'ou compre 2 do baralho, fique com 1 e descarte a outra (se uma pilha estiver ' +
-      'vazia, o descarte vai para ela).</p>' +
-      '<p><strong>Duplas</strong> (valem 1 ponto cada, baixadas ou não): toque em duas ' +
-      'cartas da mão para baixar e usar o efeito — caranguejos pegam qualquer carta de ' +
+      '<p><strong>Na mesa:</strong> sua mão fica sempre visível embaixo. Quando a ' +
+      'borda da tela brilhar duas vezes, é a sua vez.</p>' +
+      '<p><strong>Na sua vez:</strong> arraste a carta de cima de um dos dois descartes ' +
+      'para sua mão, ou toque no baralho para comprar 2 — arraste para a mão a que ' +
+      'fica com você e a outra para uma pilha (se uma pilha estiver vazia, o descarte ' +
+      'vai para ela). Tocar nas cartas e nos botões também funciona.</p>' +
+      '<p><strong>Duplas</strong> (valem 1 ponto cada, baixadas ou não): arraste uma ' +
+      'carta sobre a outra na sua mão — ou toque em duas — para baixar e usar o efeito. ' +
+      'Se você tiver uma dupla, o jogo sugere usar o recurso numa faixa discreta acima ' +
+      'da mão; “Agora não” dispensa o aviso nesta vez. ' +
+      'Caranguejos pegam qualquer carta de ' +
       'um descarte; barcos dão outra vez; peixes compram 1 carta; tubarão + nadador ' +
       'rouba uma carta da mão de outro jogador.</p>' +
       '<p><strong>Pontos:</strong> coleções de conchas, polvos, pinguins e marinheiros; ' +
@@ -2378,8 +2493,149 @@
       '</div><button class="botao" data-action="fechar-modal">Fechar</button>');
   }
 
+
+  /* ---------- arrastar cartas na mesa (Pointer Events) ---------- */
+  var dragState = null;
+
+  function dropValido(drag, alvo) {
+    if (!alvo || !ui.view) return false;
+    var view = ui.view;
+    var tipo = alvo.getAttribute('data-drop');
+    if (drag.kind === 'descarte') return tipo === 'mao';
+    if (drag.kind === 'comprada') {
+      if (tipo === 'mao') return true;
+      if (tipo === 'pilha' && view.pendingDraw.length > 1) {
+        var pile = Number(alvo.getAttribute('data-pile'));
+        var e0 = view.discards[0].length === 0;
+        var e1 = view.discards[1].length === 0;
+        return !(e0 !== e1 && view.discards[pile].length !== 0);
+      }
+      return false;
+    }
+    if (drag.kind === 'mao') {
+      if (tipo !== 'carta') return false;
+      var outra = Number(alvo.getAttribute('data-carta'));
+      return outra !== drag.id && !!duoKindOf([drag.id, outra]);
+    }
+    return false;
+  }
+
+  function limparDestaques() {
+    document.querySelectorAll('.alvo-ok, .alvo-hover').forEach(function (el) {
+      el.classList.remove('alvo-ok');
+      el.classList.remove('alvo-hover');
+    });
+  }
+
+  function destacarAlvos(drag) {
+    document.querySelectorAll('[data-drop]').forEach(function (el) {
+      if (dropValido(drag, el)) el.classList.add('alvo-ok');
+    });
+  }
+
+  function alvoSobDedo(x, y) {
+    var el = document.elementFromPoint(x, y);
+    return el && el.closest ? el.closest('[data-drop]') : null;
+  }
+
+  function encerrarArrasto() {
+    if (dragState && dragState.ghost) dragState.ghost.remove();
+    if (dragState && dragState.origem) {
+      dragState.origem.classList.remove('arrastando-origem');
+    }
+    document.body.classList.remove('arrastando');
+    limparDestaques();
+    dragState = null;
+  }
+
+  function soltarCarta(drag, alvo) {
+    var view = ui.view;
+    if (!view || !dropValido(drag, alvo)) return;
+    var tipo = alvo.getAttribute('data-drop');
+    if (drag.kind === 'descarte' && tipo === 'mao') {
+      doAction({ type: 'takeDiscard', pile: drag.pile });
+    } else if (drag.kind === 'comprada' && tipo === 'mao') {
+      if (view.pendingDraw.length === 1) {
+        doAction({ type: 'keepCard', cardId: drag.id, pile: 0 });
+      } else {
+        ui.keepChoice = drag.id;
+        render();
+      }
+    } else if (drag.kind === 'comprada' && tipo === 'pilha') {
+      var fica = view.pendingDraw.filter(function (id) { return id !== drag.id; })[0];
+      doAction({ type: 'keepCard', cardId: fica,
+        pile: Number(alvo.getAttribute('data-pile')) });
+    } else if (drag.kind === 'mao' && tipo === 'carta') {
+      doAction({ type: 'playDuo',
+        cards: [drag.id, Number(alvo.getAttribute('data-carta'))] });
+    }
+  }
+
+  document.addEventListener('pointerdown', function (ev) {
+    if (dragState) return;
+    var el = ev.target.closest ? ev.target.closest('[data-drag-ok="1"]') : null;
+    if (!el || el.disabled) return;
+    var img = el.querySelector('img');
+    dragState = {
+      kind: el.getAttribute('data-drag'),
+      id: el.getAttribute('data-id') != null ? Number(el.getAttribute('data-id')) : null,
+      pile: el.getAttribute('data-pile') != null ? Number(el.getAttribute('data-pile')) : null,
+      origem: el,
+      imgSrc: img ? img.src : null,
+      startX: ev.clientX, startY: ev.clientY,
+      ativo: false, ghost: null, pointerId: ev.pointerId
+    };
+  });
+
+  document.addEventListener('pointermove', function (ev) {
+    if (!dragState || ev.pointerId !== dragState.pointerId) return;
+    var dx = ev.clientX - dragState.startX;
+    var dy = ev.clientY - dragState.startY;
+    if (!dragState.ativo) {
+      if (dx * dx + dy * dy < 64) return; // ainda é toque
+      dragState.ativo = true;
+      document.body.classList.add('arrastando');
+      dragState.origem.classList.add('arrastando-origem');
+      if (dragState.imgSrc) {
+        var ghost = document.createElement('img');
+        ghost.src = dragState.imgSrc;
+        ghost.className = 'carta-fantasma';
+        ghost.draggable = false;
+        document.body.appendChild(ghost);
+        dragState.ghost = ghost;
+      }
+      destacarAlvos(dragState);
+    }
+    ev.preventDefault();
+    if (dragState.ghost) {
+      dragState.ghost.style.left = ev.clientX + 'px';
+      dragState.ghost.style.top = ev.clientY + 'px';
+    }
+    var alvo = alvoSobDedo(ev.clientX, ev.clientY);
+    document.querySelectorAll('.alvo-hover').forEach(function (el) {
+      if (el !== alvo) el.classList.remove('alvo-hover');
+    });
+    if (alvo && dropValido(dragState, alvo)) alvo.classList.add('alvo-hover');
+  }, { passive: false });
+
+  function fimArrasto(ev) {
+    if (!dragState || ev.pointerId !== dragState.pointerId) return;
+    var drag = dragState;
+    if (drag.ativo) {
+      ui.suppressClickUntil = Date.now() + 400;
+      var alvo = ev.type === 'pointerup' ? alvoSobDedo(ev.clientX, ev.clientY) : null;
+      encerrarArrasto();
+      if (alvo) soltarCarta(drag, alvo);
+    } else {
+      encerrarArrasto();
+    }
+  }
+  document.addEventListener('pointerup', fimArrasto);
+  document.addEventListener('pointercancel', fimArrasto);
+
   /* ---------- eventos ---------- */
   document.addEventListener('click', function (ev) {
+    if (Date.now() < ui.suppressClickUntil) return;
     var el = ev.target.closest('[data-action]');
     if (!el || el.disabled) return;
     var action = el.getAttribute('data-action');
@@ -2569,6 +2825,17 @@
       }
       case 'baixar-dupla':
         doAction({ type: 'playDuo', cards: ui.selected.slice() });
+        break;
+      case 'usar-dupla-sugerida': {
+        var par = (el.getAttribute('data-cards') || '').split(',').map(Number);
+        if (par.length === 2) doAction({ type: 'playDuo', cards: par });
+        break;
+      }
+      case 'dispensar-dupla':
+        (el.getAttribute('data-keys') || '').split(';').forEach(function (k) {
+          if (k) ui.duoDismissed[k] = true;
+        });
+        render();
         break;
       case 'pegar-crab':
         closeModal();
