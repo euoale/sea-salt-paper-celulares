@@ -814,9 +814,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=15 força o celular do convidado a buscar a página nova em vez de
+    /* ?v=16 força o celular do convidado a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=15#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=16#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1920,7 +1920,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 15</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 16</p>';
     var input = document.getElementById('nome');
     if (input) {
       input.addEventListener('keydown', function (ev) {
@@ -1971,7 +1971,7 @@
       '<button class="botao grande secundario" data-action="entrar-sala">Entrar numa sala</button>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
       '</section>' + continueHtml +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 15</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 16</p>';
     bindCodeEntryEnter();
   }
 
@@ -2050,7 +2050,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 15</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 16</p>';
     if (view.isHost) showQr(inviteLink());
   }
 
@@ -2410,7 +2410,7 @@
     }
 
     html += '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 15</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 16</p>';
 
     $app.innerHTML = html;
 
