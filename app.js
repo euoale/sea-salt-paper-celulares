@@ -812,9 +812,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=4 força o celular do convidado a buscar a página nova em vez de
+    /* ?v=5 força o celular do convidado a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=4#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=5#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1531,6 +1531,10 @@
   }
 
   function startGuestRelay(invite) {
+    /* toque duplo no nome/botão não reinicia a entrada */
+    if (ui.relay && ui.relay.role === 'guest' && ui.mode === 'server' &&
+        ui.relay.secret && invite.secret &&
+        bytesToB64url(ui.relay.secret) === bytesToB64url(invite.secret)) return;
     var name = saveName();
     if (!name) { toast('Escreva seu nome primeiro.'); return; }
     stopRelay();
@@ -1603,6 +1607,16 @@
     } else if (msg.type === 'view') {
       ui.role = 'guest';
       ui.view = msg.view;
+      if (msg.view && msg.view.youId) ui.myId = msg.view.youId;
+      if (!relay.welcomed) {
+        /* a vista da sala/partida já prova a entrada: fecha o
+           "Entrando na sala…" mesmo se o welcome se perder no caminho */
+        relay.welcomed = true;
+        ui.disconnected = false;
+        closeModal();
+        requestWakeLock();
+        toast('Você entrou na sala!');
+      }
       render();
     } else if (msg.type === 'kicked') {
       stopRelay();
@@ -1943,7 +1957,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 4</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 5</p>';
     var input = document.getElementById('nome');
     if (input) {
       input.addEventListener('keydown', function (ev) {
@@ -2005,7 +2019,7 @@
       '<button class="botao grande secundario" data-action="entrar-sala">Entrar numa sala</button>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
       '</section>' + continueHtml +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 4</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 5</p>';
   }
 
   function playersListHtml(view, opts) {
@@ -2087,7 +2101,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 4</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 5</p>';
     if (view.isHost && ui.mode === 'server' && ui.relayStatus === 'conectado') {
       showQr(inviteLink());
     }
@@ -2266,7 +2280,7 @@
         return '<li>' + esc(line) + '</li>';
       }).join('') + '</ul>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 4</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 5</p>';
 
     $app.innerHTML = html;
   }
