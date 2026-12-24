@@ -627,11 +627,6 @@ body.arrastando { overflow: hidden; }
    rosa, laranja) entram como acentos visíveis, não só nos detalhes. */
 .cabecalho {
   background: linear-gradient(100deg, #08263f 0%, #0f4c7c 55%, #14666b 100%);
-  box-shadow: inset 0 -4px 0 0 transparent;
-  border-bottom: 4px solid transparent;
-  border-image: linear-gradient(90deg,
-    #0f5e96 0 16%, #8fd0f2 16% 32%, #f2c230 32% 48%, #1e8a5a 48% 64%,
-    #6a4aa8 64% 80%, #e56b9a 80% 92%, #e07b2a 92% 100%) 1;
 }
 .cartao { border-top: 4px solid var(--azul); }
 .cartao.destaque { border-top-color: var(--dourado); }
@@ -661,3 +656,73 @@ h1, h2 { color: var(--azul-escuro); }
 .mao-fixa, .mao-cartao { border-top: 4px solid var(--dourado); }
 .selo.voce { background: var(--azul-claro); color: var(--azul-escuro); }
 .versao { color: var(--texto-suave); }
+
+/* --- v23: cor de cada jogador + faixa do cabeçalho em degradê suave --- */
+/* A faixa embaixo do cabeçalho não é mais blocos de cor: é um degradê
+   contínuo das cores das cartas, deslizando devagar, ida e volta. */
+.cabecalho::after {
+  content: '';
+  position: absolute; left: 0; right: 0; bottom: 0; height: 4px;
+  background: linear-gradient(90deg,
+    #1f74b5, #8fd0f2, #f2c230, #1e9e6a, #7a56c4, #e56b9a, #e07b2a,
+    #1f74b5);
+  background-size: 300% 100%;
+  animation: faixa-cores 26s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+@keyframes faixa-cores {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cabecalho::after { animation: none; }
+}
+
+/* bolinha da cor do jogador, ao lado do nome */
+.cor-bolinha {
+  display: inline-block; flex: none; vertical-align: middle;
+  width: 0.95rem; height: 0.95rem; border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 1px rgba(23, 58, 77, 0.35);
+  padding: 0;
+}
+.cor-bolinha.mini { width: 0.7rem; height: 0.7rem; border-width: 1.5px; }
+.cor-bolinha.grande { width: 1.9rem; height: 1.9rem; }
+button.cor-bolinha.tocavel {
+  /* alvo de toque maior que a bolinha desenhada, sem empurrar o nome */
+  width: 1.7rem; height: 1.7rem; margin: -0.4rem -0.25rem;
+  background-clip: content-box; padding: 0.35rem;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+button.cor-bolinha.tocavel:active { transform: scale(0.92); }
+.jogadores li { border-left: 5px solid var(--cor-jogador, var(--borda)); }
+.jogadores li.atual { border-left-color: var(--cor-jogador, var(--dourado)); }
+.chip-entrou .cor-bolinha { width: 0.8rem; height: 0.8rem; }
+.chip-entrou button.cor-bolinha.tocavel {
+  width: 1.5rem; height: 1.5rem; margin: -0.35rem -0.2rem; padding: 0.32rem;
+}
+.recentes .cor-bolinha { margin-right: 0.3rem; }
+
+/* seletor de cores */
+.cores-grade {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 0.6rem; margin: 0.8rem 0;
+}
+.cor-opcao {
+  display: flex; flex-direction: column; align-items: center; gap: 0.3rem;
+  padding: 0.7rem 0.25rem; border-radius: 14px; cursor: pointer;
+  border: 2px solid var(--borda); background: var(--superficie);
+  color: var(--texto); font: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+.cor-opcao:active { transform: scale(0.97); }
+.cor-opcao.atual { border-color: var(--dourado); background: var(--dourado-fundo); }
+.cor-opcao-nome { font-weight: 700; font-size: 0.88rem; line-height: 1.15; }
+.cor-opcao-sub {
+  font-size: 0.74rem; color: var(--texto-suave); line-height: 1.15;
+  text-align: center; overflow-wrap: anywhere;
+}
+@media (max-width: 380px) {
+  .cores-grade { grid-template-columns: repeat(4, 1fr); gap: 0.45rem; }
+  .cor-opcao { padding: 0.55rem 0.15rem; }
+}

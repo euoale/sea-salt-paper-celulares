@@ -33,7 +33,7 @@ cifrado. Precisa de **internet nos celulares**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. Todos precisam estar na **versão 18** para jogar juntos:
+   anterior. Todos precisam estar na **versão 23** para jogar juntos:
    quem estiver numa versão antiga não entra na mesma partida (o jogo
    avisa para recarregar a página).
 
@@ -151,14 +151,22 @@ cifrado. Precisa de **internet nos celulares**.
 - A câmera (ler o QR Code do convite dentro do jogo) só funciona em endereço
   seguro (HTTPS), como o do GitHub Pages. Sem câmera, cole o link do convite.
 
-## Cores (versão 22)
+## Cores (versão 23)
 
 A paleta da tela vem das cartas do jogo — azul-escuro e azul-claro,
 amarelo, verde, roxo, rosa, laranja e o branco das sereias — sobre
 papel/areia no modo claro e azul-marinho profundo no modo escuro. O azul
 segue a cor principal; dourado marca vez e destaque, verde o conectado,
 rosa-coral o alerta/STOP. Modo claro/escuro: botão no cabeçalho, escolha
-guardada em cada aparelho (sem escolha, segue o sistema).
+guardada em cada aparelho (sem escolha, segue o sistema). A faixa embaixo
+do cabeçalho é um degradê suave dessas cores, deslizando devagar.
+
+Cada jogador tem a **própria cor**, na bolinha ao lado do nome na sala,
+na mesa e junto do QR Code. Padrões: Luciane rosa, Eduardo laranja,
+Alexandre azul, João Paulo verde; os outros recebem uma cor livre.
+Nunca duas pessoas com a mesma cor: tocar na própria bolinha abre o
+seletor e escolher a cor de outra pessoa **troca** as cores entre os
+dois. A cor fica no estado replicado, igual para todos os celulares.
 
 ## Arquivos
 

@@ -33,6 +33,75 @@
   var PRESET_NAMES = ['João Paulo', 'Luciane', 'Eduardo', 'Alexandre', 'Marcele',
     'Leonardo', 'Maria Júlia'];
   var TARGETS = { 2: 40, 3: 35, 4: 30 };
+  /* Cor de cada jogador (bolinha ao lado do nome): paleta das cartas do
+     jogo. Nunca duas pessoas com a mesma cor; escolher a cor de outra
+     pessoa troca as cores entre os dois. */
+  var PLAYER_COLORS = [
+    { id: 'azul', name: 'Azul', hex: '#1f74b5' },
+    { id: 'azul-claro', name: 'Azul claro', hex: '#3fa7dd' },
+    { id: 'amarelo', name: 'Amarelo', hex: '#e9a90c' },
+    { id: 'verde', name: 'Verde', hex: '#1e9e6a' },
+    { id: 'roxo', name: 'Roxo', hex: '#7a56c4' },
+    { id: 'rosa', name: 'Rosa', hex: '#e56b9a' },
+    { id: 'laranja', name: 'Laranja', hex: '#e07b2a' },
+    { id: 'cinza', name: 'Cinza', hex: '#7d8a91' }
+  ];
+  /* Cores já definidas pelo Alexandre para a turma dele. */
+  var DEFAULT_PLAYER_COLORS = {
+    'luciane': 'rosa', 'eduardo': 'laranja',
+    'alexandre': 'azul', 'joao paulo': 'verde'
+  };
+  function playerColorInfo(id) {
+    for (var i = 0; i < PLAYER_COLORS.length; i++) {
+      if (PLAYER_COLORS[i].id === id) return PLAYER_COLORS[i];
+    }
+    return PLAYER_COLORS[0];
+  }
+  function normalizePlayerName(name) {
+    var n = String(name || '').trim().toLowerCase();
+    if (n.normalize) n = n.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return n;
+  }
+  /* Mapa id -> cor válida e única para todos, sem mexer no estado:
+     mantém cores válidas já únicas e completa o resto pelo padrão do
+     nome (se livre) ou pela primeira cor livre da paleta. É assim que
+     partida salva antiga, sem cor nos jogadores, ganha cores. */
+  function assignedPlayerColors(state) {
+    var used = {}, result = {};
+    state.players.forEach(function (p) {
+      var valid = PLAYER_COLORS.some(function (c) { return c.id === p.color; });
+      if (valid && !used[p.color]) { result[p.id] = p.color; used[p.color] = true; }
+    });
+    state.players.forEach(function (p) {
+      if (result[p.id]) return;
+      var padrao = DEFAULT_PLAYER_COLORS[normalizePlayerName(p.name)];
+      var color = (padrao && !used[padrao]) ? padrao : null;
+      if (!color) {
+        for (var i = 0; i < PLAYER_COLORS.length; i++) {
+          if (!used[PLAYER_COLORS[i].id]) { color = PLAYER_COLORS[i].id; break; }
+        }
+      }
+      result[p.id] = color || PLAYER_COLORS[0].id;
+      used[result[p.id]] = true;
+    });
+    return result;
+  }
+  function ensurePlayerColors(state) {
+    var map = assignedPlayerColors(state);
+    state.players.forEach(function (p) { p.color = map[p.id]; });
+    return state;
+  }
+  function pickPlayerColor(state, name) {
+    var used = {};
+    var map = assignedPlayerColors(state);
+    Object.keys(map).forEach(function (id) { used[map[id]] = true; });
+    var padrao = DEFAULT_PLAYER_COLORS[normalizePlayerName(name)];
+    if (padrao && !used[padrao]) return padrao;
+    for (var i = 0; i < PLAYER_COLORS.length; i++) {
+      if (!used[PLAYER_COLORS[i].id]) return PLAYER_COLORS[i].id;
+    }
+    return PLAYER_COLORS[0].id;
+  }
   var COLLECTIONS = {
     concha: [0, 0, 2, 4, 6, 8, 10],
     polvo: [0, 0, 3, 6, 9, 12],
@@ -124,6 +193,7 @@
       phase: 'lobby', // lobby | playing | roundEnd | matchEnd
       players: [{
         id: creatorId || 'p1', name: creatorName,
+        color: pickPlayerColor({ players: [] }, creatorName),
         total: 0, hand: [], table: [], extraTurns: 0
       }],
       seq: 0, // nº da última ação replicada aplicada (ordenação peer-to-peer)
@@ -208,7 +278,7 @@
       var sc = scoreCards(playerCards(p));
       var extra = (extraById && extraById[p.id]) || {};
       return {
-        playerId: p.id, name: p.name,
+        playerId: p.id, name: p.name, color: p.color,
         hand: p.hand.slice(), table: p.table.slice(),
         items: sc.items, cardPoints: sc.total,
         bonus: extra.bonus || 0, bonusColor: extra.bonusColor || null,
@@ -346,6 +416,7 @@
 
   function applyAction(state, playerId, action) {
     if (!action || typeof action.type !== 'string') return err('Jogada inválida.');
+    ensurePlayerColors(state); // salva antiga sem cores ganha as dela aqui
     var i, pile, cardId;
 
     /* Entrar na sala: quem entra ainda não está no estado; a ação carrega
@@ -365,7 +436,7 @@
       }
       state.nextId++;
       var np = {
-        id: novoId, name: name,
+        id: novoId, name: name, color: pickPlayerColor(state, name),
         total: 0, hand: [], table: [], extraTurns: 0
       };
       state.players.push(np);
@@ -377,6 +448,23 @@
     if (!player) return err('Jogador não encontrado.');
 
     switch (action.type) {
+      case 'setColor': {
+        /* só o próprio jogador troca a própria cor; escolher a cor de
+           outra pessoa troca as cores entre os dois (nunca duplica) */
+        var cor = action.color;
+        if (!PLAYER_COLORS.some(function (c) { return c.id === cor; })) {
+          return err('Cor inválida.');
+        }
+        if (player.color === cor) return OK;
+        var dono = state.players.filter(function (p) {
+          return p.id !== player.id && p.color === cor;
+        })[0];
+        if (dono) dono.color = player.color;
+        player.color = cor;
+        log(state, player.name + ' agora é ' +
+          playerColorInfo(cor).name.toLowerCase() + '.');
+        return OK;
+      }
       case 'removePlayer': {
         /* qualquer um pode tirar da sala quem está desconectado (ou a si
            mesmo, ao sair ainda na sala); a tela só oferece nesses casos */
@@ -688,6 +776,7 @@
      na revelação de fim de rodada/partida). presence: mapa id->bool local. */
   function viewFor(state, playerId, presence) {
     var me = findPlayer(state, playerId);
+    var assigned = assignedPlayerColors(state);
     var current = state.players[state.current];
     var myScore = me ? scoreCards(playerCards(me)) : { total: 0, items: [] };
     return {
@@ -697,7 +786,7 @@
       youId: playerId,
       players: state.players.map(function (p) {
         return {
-          id: p.id, name: p.name,
+          id: p.id, name: p.name, color: assigned[p.id],
           connected: presence ? !!presence[p.id] : p.connected !== false,
           total: p.total, handCount: p.hand.length, table: p.table.slice(),
           extraTurns: p.extraTurns
@@ -746,6 +835,7 @@
           state.recentActions.lines.length)
         ? { playerId: state.recentActions.playerId,
             name: (findPlayer(state, state.recentActions.playerId) || {}).name || '?',
+            color: assigned[state.recentActions.playerId] || null,
             lines: state.recentActions.lines.slice() }
         : null,
       log: state.log.slice(-60),
@@ -830,9 +920,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=22 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=23 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=22#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=23#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -995,7 +1085,7 @@
     };
   }
 
-  /* ---------------- Peer-to-peer: estado replicado (versão 22) ----------------
+  /* ---------------- Peer-to-peer: estado replicado (versão 23) ----------------
    * Todos os celulares guardam o estado completo e aplicam as mesmas ações
    * na mesma ordem. Cada ação replicada leva o número de sequência da
    * partida (state.seq + 1) e o id de quem fez. Como o jogo é por turnos,
@@ -1007,7 +1097,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo estado +
    * mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var PROTO = 18;
+  var PROTO = 19; // 19: cor do jogador (ação setColor)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
     var copy = cloneJson(state);
@@ -1015,6 +1105,7 @@
     copy.players.forEach(function (p) {
       delete p.isHost; delete p.connected; delete p.guestToken;
     });
+    ensurePlayerColors(copy); // snapshot/salva antiga já sai com cores
     return copy;
   }
   /* Partida salva antiga (modelo anfitrião) vira o snapshot inicial do
@@ -1244,6 +1335,10 @@
     encryptEnvelope: encryptEnvelope, decryptEnvelope: decryptEnvelope,
     makeDeduper: makeDeduper, makeSeqGuard: makeSeqGuard,
     PROTO: PROTO, makePeer: makePeer, planJoin: planJoin,
+    PLAYER_COLORS: PLAYER_COLORS, DEFAULT_PLAYER_COLORS: DEFAULT_PLAYER_COLORS,
+    playerColorInfo: playerColorInfo, pickPlayerColor: pickPlayerColor,
+    assignedPlayerColors: assignedPlayerColors,
+    ensurePlayerColors: ensurePlayerColors,
     sanitizeState: sanitizeState, convertLegacyState: convertLegacyState
   };
   global.SSP = api;
@@ -1703,14 +1798,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 22.');
+            'recarregar a página — todos precisam estar na versão 23.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 22).' }).then(function (t) {
+                'entrar na sala (versão 23).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -1950,7 +2045,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 22 — versões antigas não entram na mesma partida.</p>' +
+              'versão 23 — versões antigas não entram na mesma partida.</p>' +
               '<button class="botao" data-action="voltar-inicio">Voltar ao início</button>');
             void joining;
           }
@@ -2042,12 +2137,56 @@
     if (!ui.relay || !ui.relay.secret) return '';
     return inviteUrl(location.href, ui.relay.secret, ui.relay.brokerIndex);
   }
+  /* Bolinha da cor do jogador, ao lado do nome. A do próprio nome é
+     tocável e abre o seletor de cores; a dos outros só identifica. */
+  function colorDotHtml(p, view) {
+    var info = playerColorInfo(p.color);
+    if (p.id === view.youId) {
+      return '<button type="button" class="cor-bolinha tocavel" ' +
+        'style="background-color:' + info.hex + '" data-action="escolher-cor" ' +
+        'aria-label="Sua cor: ' + esc(info.name) +
+        '. Toque para trocar" title="Sua cor: ' + esc(info.name) +
+        ' — toque para trocar"></button>';
+    }
+    return '<span class="cor-bolinha" style="background-color:' + info.hex +
+      '" title="' + esc(p.name) + ': ' + esc(info.name) + '"></span>';
+  }
+  function openColorPicker() {
+    if (!ui.view) return;
+    ui.conviteAberto = false; // o seletor substitui o convite aberto
+    var me = ui.view.players.filter(function (p) {
+      return p.id === ui.view.youId;
+    })[0];
+    if (!me) return;
+    var opcoes = PLAYER_COLORS.map(function (c) {
+      var dono = ui.view.players.filter(function (p) {
+        return p.color === c.id;
+      })[0];
+      var atual = dono && dono.id === me.id;
+      var sub = atual ? 'sua cor'
+        : dono ? esc(dono.name) + ' · trocar' : 'livre';
+      return '<button type="button" class="cor-opcao' +
+        (atual ? ' atual' : '') + '" data-action="trocar-cor" data-cor="' +
+        c.id + '" aria-label="' + esc(c.name) + (atual ? ' (sua cor)' :
+          dono ? ' (de ' + esc(dono.name) + ', trocar)' : '') + '">' +
+        '<span class="cor-bolinha grande" style="background-color:' + c.hex +
+        '"></span><span class="cor-opcao-nome">' + esc(c.name) +
+        (atual ? ' ✓' : '') + '</span>' +
+        '<span class="cor-opcao-sub">' + sub + '</span></button>';
+    }).join('');
+    openModal('<h2>Sua cor</h2>' +
+      '<p class="legenda">Toque numa cor. Se for de outra pessoa, ' +
+      'vocês trocam.</p>' +
+      '<div class="cores-grade">' + opcoes + '</div>' +
+      '<button class="botao fantasma" data-action="fechar-modal">Fechar</button>');
+  }
+
   /* Quem já entrou na sala, para ver junto do QR Code sem fechar nada. */
   function joinedPlayersHtml() {
     if (!ui.view || !ui.view.players) return '';
     var chips = ui.view.players.map(function (p) {
       return '<span class="chip-entrou' + (p.connected ? '' : ' fora') + '">' +
-        '<span class="ponto"></span>' + esc(p.name) +
+        colorDotHtml(p, ui.view) + esc(p.name) +
         (p.id === ui.view.youId ? ' (você)' : '') +
         (p.connected ? '' : ' · desconectado') + '</span>';
     }).join('');
@@ -2260,7 +2399,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 22</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 23</p>';
     var input = document.getElementById('nome');
     if (input) {
       input.addEventListener('keydown', function (ev) {
@@ -2312,7 +2451,7 @@
       '<button class="botao grande secundario" data-action="entrar-sala">Entrar numa sala</button>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
       '</section>' + continueHtml +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 22</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 23</p>';
     bindCodeEntryEnter();
   }
 
@@ -2340,8 +2479,10 @@
           }).join('') + '</div>'
         : '';
       return '<li class="' + (view.currentId === p.id && view.phase === 'playing'
-          ? 'atual' : '') + '">' +
-        '<div class="jogador-topo"><strong>' + esc(p.name) + '</strong>' + badges +
+          ? 'atual' : '') + '" style="--cor-jogador:' +
+        playerColorInfo(p.color).hex + '">' +
+        '<div class="jogador-topo">' + colorDotHtml(p, view) +
+        '<strong>' + esc(p.name) + '</strong>' + badges +
         '<span class="pontos">' + p.total + ' pts</span></div>' +
         '<div class="jogador-info">' + p.handCount +
         (p.handCount === 1 ? ' carta na mão' : ' cartas na mão') +
@@ -2382,7 +2523,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 22</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 23</p>';
     showQr(inviteLink());
   }
 
@@ -2553,8 +2694,9 @@
       '</div>' +
       '<p class="instrucao">' + instructionHtml(view) + '</p>' +
       (view.recentActions
-        ? '<p class="recentes"><strong>' + esc(view.recentActions.name) +
-          ':</strong> ' +
+        ? '<p class="recentes"><span class="cor-bolinha mini" style="background-color:' +
+          playerColorInfo(view.recentActions.color).hex + '"></span><strong>' +
+          esc(view.recentActions.name) + ':</strong> ' +
           esc(view.recentActions.lines.slice(-3).join(' · ')) + '</p>'
         : '') +
       '</section>';
@@ -2727,7 +2869,10 @@
     if (view.history.length) {
       html += '<section class="cartao placar-cartao"><h2>Placar por rodada</h2><div class="tabela-wrap">' +
         '<table class="placar"><thead><tr><th>Rodada</th>' +
-        view.players.map(function (p) { return '<th>' + esc(p.name) + '</th>'; }).join('') +
+        view.players.map(function (p) {
+          return '<th><span class="cor-bolinha mini" style="background-color:' +
+            playerColorInfo(p.color).hex + '"></span> ' + esc(p.name) + '</th>';
+        }).join('') +
         '</tr></thead><tbody>' +
         view.history.map(function (h) {
           return '<tr><td>' + h.round + '</td>' + view.players.map(function (p) {
@@ -2739,7 +2884,7 @@
     }
 
     html += '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 22</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 23</p>';
 
     $app.innerHTML = html;
 
@@ -2764,6 +2909,8 @@
     var entries = r.entries.map(function (e) {
       var cards = e.hand.concat(e.table);
       return '<div class="resultado-jogador"><div class="jogador-topo">' +
+        '<span class="cor-bolinha" style="background-color:' +
+        playerColorInfo(e.color).hex + '"></span>' +
         '<strong>' + esc(e.name) + '</strong>' +
         '<span class="pontos">+' + e.gained + ' · total ' + e.total + '</span></div>' +
         '<div class="mesa">' + cards.map(function (id) {
@@ -2870,6 +3017,9 @@
       '<p><strong>Objetivo:</strong> ser o primeiro a atingir a meta (40 pontos com 2 ' +
       'jogadores, 35 com 3, 30 com 4) ao fim de uma rodada. Juntar as <strong>4 ' +
       'sereias</strong> vence a partida na hora.</p>' +
+      '<p><strong>Sua cor:</strong> a bolinha ao lado do seu nome é a sua ' +
+      'cor na sala e na mesa. Toque nela para trocar — se escolher a cor ' +
+      'de outra pessoa, vocês trocam.</p>' +
       '<p><strong>Na mesa:</strong> sua mão fica sempre visível embaixo. Quando a ' +
       'borda da tela brilhar duas vezes, é a sua vez. Segure numa carta da ' +
       'pilha ou da sua mão para ver ela grande e o que a dupla dela faz.</p>' +
@@ -3204,6 +3354,24 @@
         renderHome();
         break;
       case 'mostrar-convite': openInviteModal(); break;
+      case 'escolher-cor': openColorPicker(); break;
+      case 'trocar-cor': {
+        var corNova = el.getAttribute('data-cor');
+        var eu = ui.view && ui.view.players.filter(function (p) {
+          return p.id === ui.view.youId;
+        })[0];
+        closeModal();
+        if (eu && corNova && eu.color !== corNova) {
+          var donoCor = ui.view.players.filter(function (p) {
+            return p.id !== eu.id && p.color === corNova;
+          })[0];
+          doAction({ type: 'setColor', color: corNova });
+          if (donoCor) {
+            toast('Você e ' + donoCor.name + ' trocaram de cor.');
+          }
+        }
+        break;
+      }
       case 'sair': confirmarSair(); break;
       case 'confirmar-sair': sairDaSala(); break;
       case 'entrar-com-codigo': {
