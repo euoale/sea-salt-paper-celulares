@@ -4,22 +4,41 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b63ce">
+<script>
+/* tema antes de pintar: escolha guardada neste celular, senão o sistema */
+(function () {
+  var tema = null;
+  try { tema = localStorage.getItem('ssp-tema'); } catch (e) {}
+  if (tema !== 'escuro' && tema !== 'claro') {
+    tema = (window.matchMedia &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches)
+      ? 'escuro' : 'claro';
+  }
+  document.documentElement.setAttribute('data-tema', tema);
+  if (tema === 'escuro') {
+    var m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute('content', '#0d1826');
+  }
+})();
+</script>
 <title>Sea Salt &amp; Paper — celulares</title>
-<link rel="stylesheet" href="styles.css?v=6">
+<link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
 <header class="cabecalho">
   <span class="cabecalho-titulo">Sea Salt &amp; Paper</span>
   <span class="cabecalho-sub">celulares</span>
+  <button id="tema-botao" class="tema-botao" data-action="alternar-tema"
+    type="button">Modo escuro</button>
 </header>
 <main id="app" class="app"></main>
 <div id="modal" class="modal" role="dialog" aria-modal="true"></div>
 <div id="toast" class="toast" role="status"></div>
 <noscript><p style="padding:1rem">Este jogo precisa de JavaScript ligado no navegador.</p></noscript>
-<script src="vendor/qrcode.js?v=6"></script>
-<script src="vendor/jsqr.js?v=6"></script>
-<script src="vendor/mqtt.js?v=6"></script>
-<script src="cards-data.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<script src="vendor/qrcode.js?v=7"></script>
+<script src="vendor/jsqr.js?v=7"></script>
+<script src="vendor/mqtt.js?v=7"></script>
+<script src="cards-data.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

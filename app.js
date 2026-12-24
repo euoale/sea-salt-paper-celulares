@@ -133,6 +133,7 @@
       deck: [], discards: [[], []],
       current: 0, turnPhase: 'draw', // draw | keep | action
       pendingDraw: [], pendingEffect: null, // {kind:'crab'|'shark', playerId}
+      lastDraw: null, // {playerId, kind:'discard', pile, cardId} p/ desfazer
       round: 1, target: null, lastEnderId: null,
       ultimaChance: null, // {bettorId, remaining:[playerIds]}
       log: [], history: [], roundResult: null,
@@ -171,6 +172,7 @@
     state.turnPhase = noDraw ? 'action' : 'draw';
     state.pendingDraw = [];
     state.pendingEffect = null;
+    state.lastDraw = null;
     log(state, 'Vez de ' + state.players[state.current].name + '.');
   }
 
@@ -220,6 +222,7 @@
     state.ultimaChance = null;
     state.pendingEffect = null;
     state.pendingDraw = [];
+    state.lastDraw = null;
     var reached = state.players.some(function (p) { return p.total >= state.target; });
     if (reached) {
       var last = state.history[state.history.length - 1].scores;
@@ -256,6 +259,7 @@
     state.tie = false;
     state.ultimaChance = null;
     state.pendingEffect = null;
+    state.lastDraw = null;
     var gained = {};
     state.players.forEach(function (p) { gained[p.id] = 0; });
     state.roundResult = {
@@ -389,6 +393,7 @@
         });
         state.deck = []; state.discards = [[], []]; state.pendingDraw = [];
         state.pendingEffect = null; state.ultimaChance = null;
+        state.lastDraw = null;
         state.history = []; state.roundResult = null; state.round = 1;
         state.winnerId = null; state.tie = false; state.phase = 'lobby';
         log(state, 'Nova partida: todos de volta à sala.');
@@ -418,6 +423,8 @@
         if (state.discards[pile].length === 0) return err('Essa pilha está vazia.');
         cardId = state.discards[pile].pop();
         player.hand.push(cardId);
+        state.lastDraw = { playerId: playerId, kind: 'discard',
+          pile: pile, cardId: cardId };
         state.turnPhase = 'action';
         log(state, player.name + ' pegou a carta do descarte ' + (pile + 1) + '.');
         checkMermaids(state, player);
@@ -426,6 +433,7 @@
       case 'drawTwo': {
         if (state.turnPhase !== 'draw') return err('Você já comprou nesta vez.');
         if (state.deck.length === 0) return err('O baralho acabou.');
+        state.lastDraw = null;
         state.pendingDraw = [state.deck.pop()];
         if (state.deck.length > 0) state.pendingDraw.push(state.deck.pop());
         state.turnPhase = 'keep';
@@ -451,8 +459,26 @@
         }
         state.pendingDraw = [];
         player.hand.push(cardId);
+        state.lastDraw = null;
         state.turnPhase = 'action';
         checkMermaids(state, player);
+        return OK;
+      }
+      case 'undoDraw': {
+        /* desfazer só o pegar do descarte, antes de qualquer outra jogada */
+        var ld = state.lastDraw;
+        if (state.turnPhase !== 'action' || state.pendingEffect || !ld ||
+            ld.playerId !== playerId || ld.kind !== 'discard' ||
+            (ld.pile !== 0 && ld.pile !== 1)) {
+          return err('Não dá para devolver a carta agora.');
+        }
+        i = player.hand.indexOf(ld.cardId);
+        if (i === -1) return err('Essa carta não está mais na sua mão.');
+        player.hand.splice(i, 1);
+        state.discards[ld.pile].push(ld.cardId);
+        state.lastDraw = null;
+        state.turnPhase = 'draw';
+        log(state, player.name + ' devolveu a carta à pilha.');
         return OK;
       }
       case 'playDuo': {
@@ -470,6 +496,7 @@
         if ((t0 === 'tubarao' && t1 === 'nadador') ||
             (t0 === 'nadador' && t1 === 'tubarao')) kind = 'tubarao';
         if (!kind) return err('Essas duas cartas não formam uma dupla.');
+        state.lastDraw = null;
         cards.forEach(function (id) {
           player.hand.splice(player.hand.indexOf(id), 1);
           player.table.push(id);
@@ -513,6 +540,7 @@
         cardId = state.discards[pile].splice(i, 1)[0];
         player.hand.push(cardId);
         state.pendingEffect = null;
+        state.lastDraw = null;
         log(state, player.name + ' pegou uma carta do descarte ' + (pile + 1) + '.');
         checkMermaids(state, player);
         return OK;
@@ -529,6 +557,7 @@
         cardId = target.hand.splice(i, 1)[0];
         player.hand.push(cardId);
         state.pendingEffect = null;
+        state.lastDraw = null;
         log(state, player.name + ' roubou uma carta de ' + target.name + '.');
         checkMermaids(state, player);
         return OK;
@@ -541,6 +570,7 @@
         }
         var pts = playerPoints(player);
         if (pts < 7) return err('Precisa de pelo menos 7 pontos (você tem ' + pts + ').');
+        state.lastDraw = null;
         player.extraTurns = 0;
         if (action.type === 'declareStop') {
           var gained = {};
@@ -562,7 +592,8 @@
         return OK;
       }
       case 'endTurn': {
-        if (state.turnPhase !== 'action') return err('Compre uma carta antes de passar a vez.');
+        if (state.turnPhase !== 'action') return err('Compre uma carta antes de finalizar a jogada.');
+        state.lastDraw = null;
         finishTurn(state);
         return OK;
       }
@@ -611,6 +642,13 @@
       yourPoints: myScore.total,
       yourBreakdown: myScore.items,
       pendingDraw: (current && current.id === playerId) ? state.pendingDraw.slice() : [],
+      canUndoDraw: (state.phase === 'playing' && current &&
+          current.id === playerId && state.turnPhase === 'action' &&
+          !state.pendingEffect && state.lastDraw &&
+          state.lastDraw.playerId === playerId &&
+          state.lastDraw.kind === 'discard' && me &&
+          me.hand.indexOf(state.lastDraw.cardId) !== -1)
+        ? { cardId: state.lastDraw.cardId, pile: state.lastDraw.pile } : null,
       pendingEffect: state.pendingEffect ? {
         kind: state.pendingEffect.kind,
         playerId: state.pendingEffect.playerId,
@@ -812,9 +850,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=6 força o celular do convidado a buscar a página nova em vez de
+    /* ?v=7 força o celular do convidado a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=6#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=7#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -908,6 +946,39 @@
   if (typeof document === 'undefined') return; // Node (testes): sem interface
 
   /* ================= Interface (navegador) ================= */
+  /* ---------- tema claro/escuro (lembrado neste celular) ---------- */
+  function temaGuardado() {
+    try {
+      var t = localStorage.getItem('ssp-tema');
+      return (t === 'escuro' || t === 'claro') ? t : null;
+    } catch (e) { return null; }
+  }
+  function temaAtual() {
+    return document.documentElement.getAttribute('data-tema') === 'escuro'
+      ? 'escuro' : 'claro';
+  }
+  function aplicarTema(tema, guardar) {
+    document.documentElement.setAttribute('data-tema', tema);
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', tema === 'escuro' ? '#0d1826' : '#0b63ce');
+    var btn = document.getElementById('tema-botao');
+    if (btn) btn.textContent = tema === 'escuro' ? 'Modo claro' : 'Modo escuro';
+    if (guardar) {
+      try { localStorage.setItem('ssp-tema', tema); } catch (e) { /* ok */ }
+    }
+  }
+  /* o script inline do index.html já definiu o tema antes de pintar;
+     aqui só sincroniza o botão e segue o sistema enquanto não houver escolha */
+  aplicarTema(temaAtual(), false);
+  if (window.matchMedia) {
+    var mqTema = window.matchMedia('(prefers-color-scheme: dark)');
+    var seguirSistema = function (ev) {
+      if (!temaGuardado()) aplicarTema(ev.matches ? 'escuro' : 'claro', false);
+    };
+    if (mqTema.addEventListener) mqTema.addEventListener('change', seguirSistema);
+    else if (mqTema.addListener) mqTema.addListener(seguirSistema);
+  }
+
   var $app = document.getElementById('app');
   var $modal = document.getElementById('modal');
   var $toast = document.getElementById('toast');
@@ -1963,7 +2034,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 6</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 7</p>';
     var input = document.getElementById('nome');
     if (input) {
       input.addEventListener('keydown', function (ev) {
@@ -2025,7 +2096,7 @@
       '<button class="botao grande secundario" data-action="entrar-sala">Entrar numa sala</button>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
       '</section>' + continueHtml +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 6</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 7</p>';
   }
 
   function playersListHtml(view, opts) {
@@ -2107,7 +2178,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 6</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 7</p>';
     if (view.isHost && ui.mode === 'server' && ui.relayStatus === 'conectado') {
       showQr(inviteLink());
     }
@@ -2140,7 +2211,9 @@
         : 'Arraste para sua mão a carta que fica com você.';
     }
     return 'Arraste uma carta sobre a outra para baixar a dupla, se quiser. ' +
-      'Depois passe a vez — ou encerre com 7+ pontos.' + uc;
+      (view.canUndoDraw
+        ? 'Pegou sem querer? Arraste a carta de volta para a pilha. ' : '') +
+      'Depois finalize a jogada — ou encerre com 7+ pontos.' + uc;
   }
 
   function duoKindOf(cards) {
@@ -2340,10 +2413,13 @@
     if (myTurn && view.turnPhase === 'action' && !view.pendingEffect) {
       var kind = duoKindOf(ui.selected);
       html += '<div class="acoes mao-acoes">' +
+        (view.canUndoDraw
+          ? '<button class="botao pequeno secundario" ' +
+            'data-action="devolver-pilha">Devolver à pilha</button>' : '') +
         '<button class="botao pequeno" data-action="baixar-dupla"' +
         (kind ? '' : ' disabled') + '>' +
         (kind ? 'Baixar ' + DUO_LABELS[kind] : 'Baixar dupla') + '</button>' +
-        '<button class="botao pequeno secundario" data-action="passar-vez">Passar a vez</button>' +
+        '<button class="botao pequeno secundario" data-action="finalizar-jogada">Finalizar jogada</button>' +
         (view.ultimaChance ? '' :
           '<button class="botao pequeno alerta" data-action="stop"' +
           (view.yourPoints >= 7 ? '' : ' disabled') + '>STOP</button>' +
@@ -2384,7 +2460,7 @@
         return '<li>' + esc(line) + '</li>';
       }).join('') + '</ul>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 6</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 7</p>';
 
     $app.innerHTML = html;
 
@@ -2468,7 +2544,11 @@
       '<p><strong>Na sua vez:</strong> arraste a carta de cima de um dos dois descartes ' +
       'para sua mão, ou toque no baralho para comprar 2 — arraste para a mão a que ' +
       'fica com você e a outra para uma pilha (se uma pilha estiver vazia, o descarte ' +
-      'vai para ela). Tocar nas cartas e nos botões também funciona.</p>' +
+      'vai para ela). Tocar nas cartas e nos botões também funciona. Pegou do ' +
+      'descarte sem querer? Antes de baixar dupla, arraste a carta de volta ' +
+      'para a pilha (ou toque em “Devolver à pilha”) e compre de novo. ' +
+      'Terminou? Toque em <strong>Finalizar jogada</strong> para passar ao ' +
+      'próximo jogador.</p>' +
       '<p><strong>Duplas</strong> (valem 1 ponto cada, baixadas ou não): arraste uma ' +
       'carta sobre a outra na sua mão — ou toque em duas — para baixar e usar o efeito. ' +
       'Se você tiver uma dupla, o jogo sugere usar o recurso numa faixa discreta acima ' +
@@ -2513,6 +2593,11 @@
       return false;
     }
     if (drag.kind === 'mao') {
+      if (tipo === 'pilha') {
+        /* arrastar de volta a carta recém-pega do descarte */
+        return !!view.canUndoDraw && drag.id === view.canUndoDraw.cardId &&
+          Number(alvo.getAttribute('data-pile')) === view.canUndoDraw.pile;
+      }
       if (tipo !== 'carta') return false;
       var outra = Number(alvo.getAttribute('data-carta'));
       return outra !== drag.id && !!duoKindOf([drag.id, outra]);
@@ -2565,6 +2650,8 @@
       var fica = view.pendingDraw.filter(function (id) { return id !== drag.id; })[0];
       doAction({ type: 'keepCard', cardId: fica,
         pile: Number(alvo.getAttribute('data-pile')) });
+    } else if (drag.kind === 'mao' && tipo === 'pilha') {
+      doAction({ type: 'undoDraw' });
     } else if (drag.kind === 'mao' && tipo === 'carta') {
       doAction({ type: 'playDuo',
         cards: [drag.id, Number(alvo.getAttribute('data-carta'))] });
@@ -2642,6 +2729,9 @@
     var id = el.getAttribute('data-id');
     var pile = el.getAttribute('data-pile');
     switch (action) {
+      case 'alternar-tema':
+        aplicarTema(temaAtual() === 'escuro' ? 'claro' : 'escuro', true);
+        break;
       case 'nome-preset': {
         var input = document.getElementById('nome');
         if (input) { input.value = el.getAttribute('data-nome'); saveName(); }
@@ -2844,7 +2934,8 @@
       case 'roubar':
         doAction({ type: 'sharkPick', targetId: id });
         break;
-      case 'passar-vez': doAction({ type: 'endTurn' }); break;
+      case 'devolver-pilha': doAction({ type: 'undoDraw' }); break;
+      case 'finalizar-jogada': doAction({ type: 'endTurn' }); break;
       case 'stop': doAction({ type: 'declareStop' }); break;
       case 'ultima-chance': doAction({ type: 'declareUltimaChance' }); break;
       case 'proxima-rodada': doAction({ type: 'nextRound' }); break;

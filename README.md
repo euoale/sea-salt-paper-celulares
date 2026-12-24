@@ -35,7 +35,7 @@ jogadas. Há dois modos de conexão, escolhidos ao criar a sala:
    Na primeira rodada quem começa é o anfitrião; nas seguintes, começa quem
    está à esquerda de quem encerrou a rodada anterior.
 
-## Na mesa (versão 6)
+## Na mesa (versão 7)
 
 - A **mão fica sempre visível** embaixo da tela, com os pontos atuais.
 - Quando a **borda da tela brilha duas vezes**, é a sua vez.
@@ -46,6 +46,12 @@ jogadas. Há dois modos de conexão, escolhidos ao criar a sala:
 - Para baixar uma dupla, **arraste uma carta sobre a outra** na mão (ou toque
   nas duas). Se você tiver uma dupla, uma faixa discreta acima da mão sugere
   usar o recurso — “Agora não” dispensa o aviso nesta vez.
+- Pegou do descarte sem querer? Antes de baixar dupla, **arraste a carta de
+  volta para a pilha** (ou toque em “Devolver à pilha”) e compre de novo.
+- Terminou a vez? Toque em **“Finalizar jogada”** para passar ao próximo
+  jogador.
+- **Modo escuro:** botão no topo da tela; começa seguindo o sistema do
+  celular e a escolha fica guardada naquele aparelho.
 
 ## Como jogar (direto por QR Code)
 
