@@ -405,6 +405,10 @@ body.arrastando { overflow: hidden; }
   font-size: 1.5rem; font-weight: 700; letter-spacing: 0.3em;
   font-family: ui-monospace, Menlo, Consolas, monospace;
 }
+.codigo-entrada .codigo-sala-input::placeholder {
+  font-size: 1.05rem; font-weight: 500; letter-spacing: normal;
+  text-transform: none; font-family: inherit;
+}
 .codigo-entrada .codigo-entrar { width: auto; flex: none; margin-top: 0; padding: 0 1.4rem; }
 .linha-info h1 { margin: 0; }
 .linha-info .botao.pequeno { align-self: center; }
