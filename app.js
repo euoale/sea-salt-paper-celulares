@@ -1,11 +1,13 @@
 /*
  * Sea Salt & Paper — versão celulares (GitHub Pages)
  *
- * A página é entregue pelo GitHub Pages; a partida roda no celular de quem
- * convida (anfitrião), que guarda baralho, mãos e placar e valida todas as
- * jogadas. Os celulares trocam mensagens criptografadas (AES-GCM) por um
- * servidor MQTT público, que só repassa texto cifrado e não consegue ler
- * mãos nem jogadas. Convite único por QR Code/link.
+ * A página é entregue pelo GitHub Pages e a partida é peer-to-peer: TODOS
+ * os celulares guardam o estado completo e aplicam as mesmas ações, na
+ * mesma ordem (número de sequência da partida). Não há anfitrião-autoridade:
+ * quem criou a sala é só o primeiro jogador, e sair não derruba os outros.
+ * Os celulares trocam mensagens criptografadas (AES-GCM) por um servidor
+ * MQTT público, que só repassa texto cifrado. Convite único por código
+ * curto/QR Code/link. Na tela, cada um só vê a própria mão.
  *
  * Este arquivo contém: (1) motor do jogo puro, (2) convite/tópicos/
  * criptografia do relay, (3) interface do navegador. As partes 1–2 também
@@ -115,15 +117,16 @@
     return { total: total, items: items };
   }
 
-  /* ---------------- Estado e motor (só roda no anfitrião) ---------------- */
-  function createGame(hostName, seed) {
+  /* ------------- Estado e motor (roda igual em todos os celulares) ------------- */
+  function createGame(creatorName, seed, creatorId) {
     return {
       version: 1,
       phase: 'lobby', // lobby | playing | roundEnd | matchEnd
       players: [{
-        id: 'p1', name: hostName, isHost: true, connected: true,
+        id: creatorId || 'p1', name: creatorName,
         total: 0, hand: [], table: [], extraTurns: 0
       }],
+      seq: 0, // nº da última ação replicada aplicada (ordenação peer-to-peer)
       nextId: 2,
       deck: [], discards: [[], []],
       current: 0, turnPhase: 'draw', // draw | keep | action
@@ -343,53 +346,65 @@
 
   function applyAction(state, playerId, action) {
     if (!action || typeof action.type !== 'string') return err('Jogada inválida.');
-    var player = findPlayer(state, playerId);
-    if (!player) return err('Jogador não encontrado.');
-    var isHost = player.isHost;
     var i, pile, cardId;
 
-    switch (action.type) {
-      case 'addPlayer': {
-        if (!isHost) return err('Só o anfitrião adiciona jogadores.');
-        if (state.phase !== 'lobby') return err('A partida já começou.');
-        if (state.players.length >= 4) return err('A sala já tem 4 jogadores.');
-        var name = String(action.name || '').trim().slice(0, 30);
-        if (!name) return err('Nome vazio.');
-        var np = {
-          id: 'p' + state.nextId++, name: name, isHost: false, connected: true,
-          total: 0, hand: [], table: [], extraTurns: 0
-        };
-        state.players.push(np);
-        log(state, name + ' entrou na sala.');
-        return { ok: true, playerId: np.id };
+    /* Entrar na sala: quem entra ainda não está no estado; a ação carrega
+       o jogador novo (id estável do aparelho + nome) e todos aplicam igual. */
+    if (action.type === 'addPlayer') {
+      if (state.phase !== 'lobby') return err('A partida já começou.');
+      if (state.players.length >= 4) return err('A sala já tem 4 jogadores.');
+      var novo = action.player || { name: action.name };
+      var name = String(novo.name || '').trim().slice(0, 30);
+      if (!name) return err('Nome vazio.');
+      var novoId = novo.id || ('p' + state.nextId);
+      if (findPlayer(state, novoId)) return err('Esse jogador já está na sala.');
+      if (state.players.some(function (p) {
+        return p.name.toLowerCase() === name.toLowerCase();
+      })) {
+        return err('Já há um jogador chamado ' + name + ' na sala.');
       }
+      state.nextId++;
+      var np = {
+        id: novoId, name: name,
+        total: 0, hand: [], table: [], extraTurns: 0
+      };
+      state.players.push(np);
+      log(state, name + ' entrou na sala.');
+      return { ok: true, playerId: np.id };
+    }
+
+    var player = findPlayer(state, playerId);
+    if (!player) return err('Jogador não encontrado.');
+
+    switch (action.type) {
       case 'removePlayer': {
-        if (!isHost) return err('Só o anfitrião remove jogadores.');
+        /* qualquer um pode tirar da sala quem está desconectado (ou a si
+           mesmo, ao sair ainda na sala); a tela só oferece nesses casos */
         if (state.phase !== 'lobby') return err('A partida já começou.');
         var idx = playerIndex(state, action.targetId);
-        if (idx <= 0) return err('Não dá para remover esse jogador.');
+        if (idx < 0) return err('Não dá para remover esse jogador.');
+        if (state.players.length <= 1) return err('A sala ficaria vazia.');
         log(state, state.players[idx].name + ' saiu da sala.');
         state.players.splice(idx, 1);
+        if (state.current >= state.players.length) state.current = 0;
         return OK;
       }
       case 'startMatch': {
-        if (!isHost) return err('Só o anfitrião começa a partida.');
+        /* qualquer jogador começa; presença é local (não entra no estado
+           replicado), então a tela desabilita o botão se alguém caiu */
         if (state.phase !== 'lobby') return err('A partida já começou.');
         if (state.players.length < 2) return err('Precisa de pelo menos 2 jogadores.');
-        if (state.players.some(function (p) { return !p.connected; })) {
-          return err('Há jogador desconectado na sala.');
-        }
         state.players.forEach(function (p) { p.total = 0; });
         state.history = [];
         state.round = 1;
         state.target = TARGETS[state.players.length];
         state.winnerId = null; state.tie = false;
         log(state, 'Partida começou com ' + state.players.length + ' jogadores.');
-        startRound(state, 0); // primeira rodada: anfitrião começa
+        startRound(state, 0); // primeira rodada: quem criou a sala começa
         return OK;
       }
       case 'nextRound': {
-        if (!isHost) return err('Só o anfitrião avança a rodada.');
+        /* qualquer jogador avança para a próxima rodada */
         if (state.phase !== 'roundEnd') return err('A rodada ainda não terminou.');
         state.round++;
         var first = (playerIndex(state, state.lastEnderId) + 1) % state.players.length;
@@ -397,7 +412,7 @@
         return OK;
       }
       case 'newMatch': {
-        if (!isHost) return err('Só o anfitrião reinicia a partida.');
+        /* qualquer jogador volta todos para a sala */
         if (state.phase === 'playing') return err('A rodada está em andamento.');
         state.players.forEach(function (p) {
           p.total = 0; p.hand = []; p.table = []; p.extraTurns = 0;
@@ -668,9 +683,10 @@
     if (p) p.connected = connected;
   }
 
-  /* Visão de um jogador: só a própria mão; mãos alheias nunca saem daqui,
-     exceto na revelação de fim de rodada/partida (roundResult). */
-  function viewFor(state, playerId) {
+  /* Visão de um jogador para a tela: só a própria mão aparece (o estado
+     completo está no aparelho, mas a tela não mostra mãos alheias, exceto
+     na revelação de fim de rodada/partida). presence: mapa id->bool local. */
+  function viewFor(state, playerId, presence) {
     var me = findPlayer(state, playerId);
     var current = state.players[state.current];
     var myScore = me ? scoreCards(playerCards(me)) : { total: 0, items: [] };
@@ -679,10 +695,10 @@
       round: state.round,
       target: state.target,
       youId: playerId,
-      isHost: !!(me && me.isHost),
       players: state.players.map(function (p) {
         return {
-          id: p.id, name: p.name, isHost: p.isHost, connected: p.connected,
+          id: p.id, name: p.name,
+          connected: presence ? !!presence[p.id] : p.connected !== false,
           total: p.total, handCount: p.hand.length, table: p.table.slice(),
           extraTurns: p.extraTurns
         };
@@ -742,19 +758,19 @@
   }
 
   /* ---------------- Relay público criptografado (MQTT) ----------------
-   * O anfitrião gera um segredo de 128 bits que só vai no convite
-   * (QR Code/link, de celular para celular). Os nomes dos tópicos MQTT são
-   * derivados de SHA-256(segredo) — o segredo nunca aparece no tópico — e
-   * cada mensagem é cifrada com AES-GCM usando o segredo como chave, então
-   * o servidor público só repassa texto cifrado.
+   * Quem cria a sala gera um segredo de 128 bits que só vai no convite
+   * (código/QR Code/link). Os nomes dos tópicos MQTT são derivados de
+   * SHA-256(segredo) — o segredo nunca aparece no tópico — e cada mensagem
+   * é cifrada com AES-GCM usando o segredo como chave, então o servidor
+   * público só repassa texto cifrado. Todos publicam e escutam o mesmo
+   * tópico da sala (peer-to-peer); up/down são os tópicos antigos, só para
+   * detectar quem ainda está numa versão anterior.
    *
-   * Servidor (broker): o anfitrião tenta os servidores na ordem da lista e
+   * Servidor (broker): quem cria tenta os servidores na ordem da lista e
    * fica no primeiro que responder; o índice desse servidor vai no convite.
-   * O convidado conecta SOMENTE nesse servidor (com reconexão automática):
-   * cair para outro servidor não adiantaria, porque anfitrião e convidado
-   * em servidores diferentes nunca se encontram. Se o servidor do convite
-   * estiver inacessível para o convidado, ele fica tentando de novo e a
-   * tela avisa; o anfitrião pode criar uma sala nova (outro servidor).
+   * Quem entra conecta SOMENTE nesse servidor (com reconexão automática):
+   * cair para outro servidor não adiantaria, porque celulares em servidores
+   * diferentes nunca se encontram.
    */
   var BROKERS = [
     'wss://broker.emqx.io:8084/mqtt',
@@ -814,9 +830,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=17 força o celular do convidado a buscar a página nova em vez de
+    /* ?v=18 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=17#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=18#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -913,7 +929,8 @@
       var hex = Array.prototype.map.call(new Uint8Array(hash), function (b) {
         return ('0' + b.toString(16)).slice(-2);
       }).join('').slice(0, 32);
-      return { up: 'ssp2/' + hex + '/up', down: 'ssp2/' + hex + '/down', room: hex };
+      return { up: 'ssp2/' + hex + '/up', down: 'ssp2/' + hex + '/down',
+        sala: 'ssp2/' + hex + '/sala', room: hex };
     });
   }
   function importRoomKey(secretBytes) {
@@ -978,6 +995,238 @@
     };
   }
 
+  /* ---------------- Peer-to-peer: estado replicado (versão 18) ----------------
+   * Todos os celulares guardam o estado completo e aplicam as mesmas ações
+   * na mesma ordem. Cada ação replicada leva o número de sequência da
+   * partida (state.seq + 1) e o id de quem fez. Como o jogo é por turnos,
+   * só o jogador da vez age (além de entrar/sair/começar/avançar), então
+   * conflitos são raros: duplicada é ignorada, buraco pede sincronização
+   * (snapshot de qualquer par presente) e empate de sequência (dois
+   * entrando/começando ao mesmo tempo) resolve pelo menor id de ator —
+   * quem perde desfaz a própria, aplica a vencedora e tenta de novo.
+   * A aleatoriedade do motor usa rngState dentro do estado: mesmo estado +
+   * mesma ação = mesmo resultado em todos os celulares.
+   * Presença (quem está conectado) é local, fora do estado replicado. */
+  var PROTO = 18;
+  function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
+  function sanitizeState(state) {
+    var copy = cloneJson(state);
+    if (typeof copy.seq !== 'number') copy.seq = 0;
+    copy.players.forEach(function (p) {
+      delete p.isHost; delete p.connected; delete p.guestToken;
+    });
+    return copy;
+  }
+  /* Partida salva antiga (modelo anfitrião) vira o snapshot inicial do
+     modelo novo: mesmo estado, sem selos/tokens, sequência zerada. */
+  function convertLegacyState(state) {
+    if (!state || !state.players || !state.players.length) return null;
+    var copy = sanitizeState(state);
+    copy.seq = 0;
+    return copy;
+  }
+  /* Decide como quem chega entra, a partir do snapshot recebido. */
+  function planJoin(state, myId, name) {
+    var clean = String(name || '').trim().slice(0, 30);
+    var mine = findPlayer(state, myId);
+    if (mine) return { kind: 'resume', playerId: mine.id };
+    var sameName = state.players.filter(function (p) {
+      return p.name.toLowerCase() === clean.toLowerCase();
+    })[0];
+    if (sameName) return { kind: 'claim', playerId: sameName.id };
+    if (state.phase !== 'lobby') {
+      return { kind: 'error',
+        message: 'A partida já começou e não há um jogador chamado ' +
+          clean + ' nela. Confira o nome ou espere a próxima.' };
+    }
+    if (state.players.length >= 4) {
+      return { kind: 'error', message: 'A sala já tem 4 jogadores.' };
+    }
+    return { kind: 'add', playerId: myId };
+  }
+
+  function makePeer(opts) {
+    var peer = {
+      peerId: opts.peerId,
+      myId: opts.myId || opts.peerId,
+      name: opts.name || 'Jogador',
+      state: null,
+      presence: {}, // playerId -> {name, peer, last, offline}
+      joined: false
+    };
+    var send = opts.send || function () {};
+    var onChange = opts.onChange || function () {};
+    var onPresence = opts.onPresence || function () {};
+    var onIncompatible = opts.onIncompatible || function () {};
+    var now = opts.now || function () { return Date.now(); };
+    var buffer = {}; // seq -> mensagem de ação esperando o buraco fechar
+    var lastApplied = null; // {seq, actor, action, prev} p/ resolver empate
+    var syncWanted = false;
+
+    function emit(to, msg) {
+      msg.proto = PROTO;
+      send(to, msg);
+    }
+    peer.emit = emit;
+    peer.seq = function () { return peer.state ? peer.state.seq : -1; };
+
+    peer.setGenesis = function (state) {
+      peer.state = sanitizeState(state);
+      peer.joined = true;
+      lastApplied = null;
+      buffer = {};
+      syncWanted = false;
+      onChange(peer.state, { kind: 'genesis' });
+    };
+    peer.adoptSnapshot = function (state) {
+      peer.state = sanitizeState(state);
+      lastApplied = null;
+      syncWanted = false;
+      onChange(peer.state, { kind: 'snapshot' });
+      processBuffer();
+    };
+    peer.requestSync = function (force) {
+      if (syncWanted && !force) return;
+      syncWanted = true;
+      emit('todos', { type: 'sync-request', playerId: peer.myId,
+        name: peer.name, haveSeq: peer.seq() });
+    };
+    peer.announcePresence = function (to) {
+      emit(to || 'todos', { type: 'presenca', playerId: peer.myId,
+        name: peer.name, seq: peer.seq() });
+    };
+    peer.askPresence = function () {
+      emit('todos', { type: 'quem-esta-ai', playerId: peer.myId,
+        name: peer.name });
+    };
+    peer.announceLeave = function () {
+      emit('todos', { type: 'sair', playerId: peer.myId, name: peer.name });
+    };
+
+    function commit(trial, actor, action, prev) {
+      peer.state = trial;
+      lastApplied = { seq: trial.seq, actor: actor, action: cloneJson(action),
+        prev: prev };
+      syncWanted = false;
+      onChange(peer.state, { kind: 'action', actor: actor, action: action });
+    }
+    /* Aplica localmente (validando numa cópia) e transmite p/ os outros. */
+    peer.doAction = function (action) {
+      if (!peer.state) return err('Ainda sincronizando com a sala…');
+      var trial = cloneJson(peer.state);
+      var result = applyAction(trial, peer.myId, action);
+      if (!result.ok) return result;
+      var prev = peer.state;
+      trial.seq = prev.seq + 1;
+      commit(trial, peer.myId, action, prev);
+      emit('todos', { type: 'acao', seq: trial.seq, actor: peer.myId,
+        playerId: peer.myId, name: peer.name, action: cloneJson(action) });
+      processBuffer();
+      return result;
+    };
+
+    function applyRemote(msg) {
+      var trial = cloneJson(peer.state);
+      var result = applyAction(trial, msg.actor, msg.action);
+      if (!result.ok) { peer.requestSync(true); return false; }
+      var prev = peer.state;
+      trial.seq = msg.seq;
+      commit(trial, msg.actor, msg.action, prev);
+      return true;
+    }
+    function processBuffer() {
+      if (!peer.state) return;
+      var next = buffer[peer.state.seq + 1];
+      while (next) {
+        delete buffer[next.seq];
+        if (!applyRemote(next)) return;
+        next = buffer[peer.state.seq + 1];
+      }
+      /* descarta o que já ficou para trás */
+      Object.keys(buffer).forEach(function (k) {
+        if (Number(k) <= peer.state.seq) delete buffer[k];
+      });
+    }
+    function handleAction(msg) {
+      if (typeof msg.seq !== 'number' || !msg.action) return;
+      if (!peer.state) {
+        buffer[msg.seq] = msg;
+        peer.requestSync();
+        return;
+      }
+      if (msg.seq === peer.state.seq + 1) {
+        applyRemote(msg);
+        processBuffer();
+        return;
+      }
+      if (msg.seq > peer.state.seq + 1) {
+        buffer[msg.seq] = msg;
+        peer.requestSync();
+        return;
+      }
+      /* seq <= atual: duplicada — ou empate de sequência com outra ação */
+      if (msg.seq === peer.state.seq && lastApplied &&
+          msg.actor !== lastApplied.actor &&
+          JSON.stringify(msg.action) !== JSON.stringify(lastApplied.action) &&
+          String(msg.actor) < String(lastApplied.actor)) {
+        /* a outra vence: desfaz a minha, aplica a dela, tento de novo */
+        var mine = lastApplied;
+        peer.state = mine.prev;
+        lastApplied = null;
+        if (applyRemote(msg) && mine.actor === peer.myId) {
+          peer.doAction(mine.action); // se ainda valer, volta com seq novo
+        }
+        processBuffer();
+      }
+    }
+
+    peer.receive = function (from, msg) {
+      if (!msg || msg.proto !== PROTO) { onIncompatible(from, msg); return; }
+      var presenceWasKnown = !!(msg.playerId && peer.presence[msg.playerId] &&
+        !peer.presence[msg.playerId].offline);
+      if (msg.playerId) {
+        var before = peer.presence[msg.playerId];
+        peer.presence[msg.playerId] = {
+          name: msg.name || (before && before.name) || '?',
+          peer: from, last: now(), offline: msg.type === 'sair'
+        };
+        if (msg.type === 'presenca' || msg.type === 'sair') onPresence(peer.presence);
+      }
+      switch (msg.type) {
+        case 'acao':
+          handleAction(msg);
+          break;
+        case 'sync-request':
+          if (peer.state && from !== peer.peerId) {
+            emit(from, { type: 'snapshot', playerId: peer.myId,
+              name: peer.name, seq: peer.state.seq,
+              state: sanitizeState(peer.state) });
+          }
+          break;
+        case 'snapshot':
+          if (msg.state && (!peer.state || msg.seq > peer.state.seq)) {
+            peer.adoptSnapshot(msg.state);
+          }
+          break;
+        case 'quem-esta-ai':
+          if (peer.state && peer.joined) peer.announcePresence(from);
+          break;
+        case 'presenca':
+          /* quem acabou de aparecer recebe minha presença de volta */
+          if (!presenceWasKnown && peer.state && peer.joined &&
+              msg.playerId !== peer.myId) {
+            peer.announcePresence(from);
+          }
+          break;
+        case 'sair':
+          break;
+        default:
+          break;
+      }
+    };
+    return peer;
+  }
+
   var api = {
     TYPE_NAMES: TYPE_NAMES, COLOR_NAMES: COLOR_NAMES, PRESET_NAMES: PRESET_NAMES,
     TARGETS: TARGETS, cardType: cardType, cardColor: cardColor, cardLabel: cardLabel,
@@ -993,7 +1242,9 @@
     encryptInviteForCode: encryptInviteForCode,
     decryptInviteWithCode: decryptInviteWithCode,
     encryptEnvelope: encryptEnvelope, decryptEnvelope: decryptEnvelope,
-    makeDeduper: makeDeduper, makeSeqGuard: makeSeqGuard
+    makeDeduper: makeDeduper, makeSeqGuard: makeSeqGuard,
+    PROTO: PROTO, makePeer: makePeer, planJoin: planJoin,
+    sanitizeState: sanitizeState, convertLegacyState: convertLegacyState
   };
   global.SSP = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -1039,10 +1290,11 @@
   var $toast = document.getElementById('toast');
 
   var ui = {
-    role: null,          // 'host' | 'guest'
+    role: null,          // 'peer' quando está numa sala
     myId: null,
     view: null,
-    hostState: null,
+    state: null,         // cópia local do estado replicado
+    peer: null,          // núcleo peer-to-peer (makePeer)
     relay: null,         // transporte das mensagens (MQTT criptografado)
     relayStatus: null,   // conectando | conectado | reconectando | falhou
     pendingInvite: null, // convite vindo do link (#entrar=...)
@@ -1205,79 +1457,90 @@
     });
   }
 
-  /* ---------- anfitrião: estado, transmissão, persistência ---------- */
-  function persistHost() {
+  /* ---------- partida replicada: estado, persistência, presença ---------- */
+  function presenceMap() {
+    var map = {};
+    if (ui.myId) map[ui.myId] = true;
+    if (ui.peer) {
+      var now = Date.now();
+      Object.keys(ui.peer.presence).forEach(function (id) {
+        var p = ui.peer.presence[id];
+        if (!p.offline && now - p.last < 15000) map[id] = true;
+      });
+    }
+    return map;
+  }
+  function refreshView() {
+    if (ui.peer && ui.peer.state && ui.myId &&
+        findPlayer(ui.peer.state, ui.myId)) {
+      ui.state = ui.peer.state;
+      ui.view = viewFor(ui.peer.state, ui.myId, presenceMap());
+    }
+  }
+  function persistGame() {
+    if (!ui.peer || !ui.peer.state || !ui.peer.joined || !ui.relay) return;
     try {
-      localStorage.setItem('ssp-partida-anfitriao', JSON.stringify(ui.hostState));
-      var meta = {};
-      if (ui.relay && ui.relay.secret) {
-        meta.secret = bytesToB64url(ui.relay.secret);
-        meta.brokerIndex = ui.relay.brokerIndex;
-      }
-      localStorage.setItem('ssp-sala-anfitriao', JSON.stringify(meta));
+      localStorage.setItem('ssp-partida-v18', JSON.stringify({
+        state: sanitizeState(ui.peer.state),
+        myId: ui.myId,
+        peerId: ui.relay.peerId,
+        secret: bytesToB64url(ui.relay.secret),
+        brokerIndex: ui.relay.brokerIndex,
+        name: ui.peer.name
+      }));
     } catch (e) { /* armazenamento cheio/indisponível */ }
   }
-  function savedHostGame() {
+  function savedGameV18() {
+    try {
+      var raw = localStorage.getItem('ssp-partida-v18');
+      var saved = raw ? JSON.parse(raw) : null;
+      return saved && saved.state && saved.state.players &&
+        saved.state.players.length && saved.secret ? saved : null;
+    } catch (e) { return null; }
+  }
+  /* partida salva antiga (modelo anfitrião, até a versão 17) */
+  function savedLegacyGame() {
     try {
       var raw = localStorage.getItem('ssp-partida-anfitriao');
-      if (!raw) return null;
-      var st = JSON.parse(raw);
-      return st && st.players && st.players.length ? st : null;
+      var st = raw ? JSON.parse(raw) : null;
+      if (!st || !st.players || !st.players.length) return null;
+      var metaRaw = localStorage.getItem('ssp-sala-anfitriao');
+      var meta = metaRaw ? JSON.parse(metaRaw) : null;
+      return { state: st, meta: meta && meta.secret ? meta : null };
     } catch (e) { return null; }
   }
-  function savedRoomMeta() {
+  function apagarPartidasSalvas() {
     try {
-      var raw = localStorage.getItem('ssp-sala-anfitriao');
-      var meta = raw ? JSON.parse(raw) : null;
-      return meta && (meta.secret || meta.mode) ? meta : null;
-    } catch (e) { return null; }
+      localStorage.removeItem('ssp-partida-v18');
+      localStorage.removeItem('ssp-partida-anfitriao');
+      localStorage.removeItem('ssp-sala-anfitriao');
+    } catch (e) { /* ok */ }
   }
-  function broadcast() {
-    if (ui.relay && ui.relay.role === 'host') {
-      ui.hostState.players.forEach(function (p) {
-        if (!p.isHost && p.guestToken) {
-          relaySend(p.guestToken, { type: 'view', view: viewFor(ui.hostState, p.id) });
-        }
-      });
+  function onPeerChange(state, cause) {
+    ui.state = state;
+    if (ui.relay && ui.relay.joining && cause.kind === 'snapshot') {
+      decidirEntrada();
     }
-  }
-  function afterHostChange() {
-    ui.view = viewFor(ui.hostState, ui.myId);
-    persistHost();
-    broadcast();
-    render();
-  }
-  function hostApply(playerId, action) {
-    var result = applyAction(ui.hostState, playerId, action);
-    if (!result.ok) {
-      if (playerId === ui.myId) toast(result.error);
-      else {
-        var p = findPlayer(ui.hostState, playerId);
-        if (p && p.guestToken && ui.relay && ui.relay.role === 'host') {
-          relaySend(p.guestToken, { type: 'error', message: result.error });
-        }
-      }
-      return result;
+    refreshView();
+    if (cause.kind === 'action' && cause.action &&
+        cause.action.type === 'addPlayer' && cause.actor !== ui.myId) {
+      var np = findPlayer(state, cause.actor);
+      if (np) toast(np.name + ' entrou na sala!');
     }
-    ui.selected = [];
-    ui.keepChoice = null;
-    afterHostChange();
-    return result;
+    persistGame();
+    if (ui.view) render();
   }
   function doAction(action) {
-    if (ui.role === 'host') {
-      hostApply(ui.myId, action);
-    } else if (ui.relay && ui.relay.role === 'guest' && ui.relay.welcomed) {
-      ui.selected = [];
-      ui.keepChoice = null;
-      relaySend('host', {
-        type: 'action',
-        msgId: ui.relay.session + '-' + (++ui.relay.actionCounter),
-        action: action
-      });
-    } else {
-      toast('Você está desconectado do anfitrião.');
+    if (!ui.peer || !ui.peer.state || !ui.peer.joined) {
+      toast('Ainda sincronizando com a sala…');
+      return;
     }
+    var result = ui.peer.doAction(action);
+    if (!result.ok) { toast(result.error); return; }
+    ui.selected = [];
+    ui.keepChoice = null;
+    refreshView();
+    render();
   }
 
   /* ---------- transporte das mensagens (MQTT criptografado) ---------- */
@@ -1288,9 +1551,6 @@
   function statusConexaoAtual() {
     if (!ui.role || !ui.relay) return null;
     if (ui.relayStatus === 'conectado') {
-      if (ui.role === 'guest' && ui.relay.hostSilent) {
-        return { cls: 'ruim', texto: 'Sem resposta do anfitrião…' };
-      }
       return { cls: 'ok', texto: 'Conectado' };
     }
     if (ui.relayStatus === 'falhou') {
@@ -1318,21 +1578,20 @@
     if (ui.relayStatus === status) { atualizarBolinhaStatus(); return; }
     ui.relayStatus = status;
     atualizarBolinhaStatus();
-    if (status === 'falhou' && ui.relay && ui.relay.role === 'guest' &&
-        !ui.relay.welcomed) {
+    if (status === 'falhou' && ui.relay && ui.relay.joining) {
       openModal('<h2>Não consegui conectar</h2>' +
         '<p class="legenda">Confira a internet deste celular — continuo ' +
-        'tentando de novo sozinho. Se não entrar, peça ao anfitrião para ' +
-        'criar uma sala nova.</p>' +
+        'tentando de novo sozinho. Se não entrar, confira o código com ' +
+        'quem está na sala.</p>' +
         '<button class="botao fantasma" data-action="cancelar-entrada-servidor">' +
         'Cancelar</button>');
     }
     if (ui.role && ui.view) render();
   }
 
-  /* Conecta no servidor preferido; anfitrião pode cair para os próximos da
-     lista (onlyPreferred=false). Convidado usa só o servidor do convite,
-     com reconexão automática — outro servidor nunca encontraria o anfitrião. */
+  /* Conecta no servidor preferido; quem cria pode cair para os próximos da
+     lista (onlyPreferred=false). Quem entra usa só o servidor do convite,
+     com reconexão automática — outro servidor nunca encontraria a sala. */
   function connectMqtt(preferredIndex, onlyPreferred, callbacks) {
     var order = [preferredIndex];
     if (!onlyPreferred) {
@@ -1380,7 +1639,7 @@
         attemptPos++;
         if (attemptPos < order.length) attempt();
         else if (onlyPreferred) {
-          /* convidado: fica tentando o servidor do anfitrião, sem desistir */
+          /* quem entra: fica tentando o servidor da sala, sem desistir */
           controller.hadFailure = true;
           setRelayStatus('falhou');
           setTimeout(function () { attemptPos = 0; attempt(); }, 6000);
@@ -1417,43 +1676,71 @@
   function relaySend(to, message) {
     var relay = ui.relay;
     if (!relay || !relay.mqtt || !relay.topics || !relay.key) return;
-    if (message.type === 'ping' && !relay.mqtt.connected) return;
-    var from = relay.role === 'host' ? 'host:' + relay.session : relay.guestToken;
+    if (message.type === 'presenca' && !relay.mqtt.connected) return;
+    var from = relay.peerId + '/' + relay.session;
     var seq = ++relay.seq;
-    var topic = relay.role === 'host' ? relay.topics.down : relay.topics.up;
     relay.sendQueue = relay.sendQueue.then(function () {
       return encryptEnvelope(relay.key, from, to, seq, message);
     }).then(function (text) {
-      relay.mqtt.publish(topic, text);
+      relay.mqtt.publish(relay.topics.sala, text);
     }).catch(function () { /* próxima mensagem tenta de novo */ });
   }
-  function relayReceive(text, handler) {
+  function relayReceive(topic, text) {
     var relay = ui.relay;
     if (!relay) return;
     relay.recvQueue = relay.recvQueue.then(function () {
       return decryptEnvelope(relay.key, text);
     }).then(function (env) {
-      if (env && ui.relay === relay) handler(env);
+      if (!env || ui.relay !== relay) return;
+      var fromPeer = String(env.from).split('/')[0];
+      if (fromPeer === relay.peerId) return; // eco da própria mensagem
+      if (!relay.seqGuard.accept(env.from, env.seq)) return; // duplicada
+      var msg = env.message || {};
+      if (topic !== relay.topics.sala || msg.proto !== PROTO) {
+        /* versão antiga falando nos tópicos velhos: avisa dos dois lados */
+        var agora = Date.now();
+        if (agora - (relay.incompatibleToastAt || 0) > 20000) {
+          relay.incompatibleToastAt = agora;
+          toast('Alguém está numa versão antiga do jogo. Peça para ' +
+            'recarregar a página — todos precisam estar na versão 18.');
+        }
+        if (msg.type === 'hello') {
+          var seq = ++relay.seq;
+          encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
+            env.from, seq, { type: 'error',
+              message: 'Versão antiga do jogo: recarregue a página para ' +
+                'entrar na sala (versão 18).' }).then(function (t) {
+            if (ui.relay === relay && relay.mqtt) {
+              relay.mqtt.publish(relay.topics.down, t);
+            }
+          }).catch(function () { /* ok */ });
+        }
+        return;
+      }
+      if (env.to !== 'todos' && env.to !== relay.peerId) return;
+      if (ui.peer) ui.peer.receive(fromPeer, msg);
     }).catch(function () { /* mensagem inválida: descarta */ });
   }
   function stopRelay() {
     if (!ui.relay) return;
     clearInterval(ui.relay.pingTimer);
     clearInterval(ui.relay.checkTimer);
+    clearInterval(ui.relay.joinTimer);
     if (ui.relay.mqtt) ui.relay.mqtt.close();
     ui.relay = null;
     ui.relayStatus = null;
     atualizarBolinhaStatus();
   }
-  function newRelay(role, secret, brokerIndex) {
+  function newRelay(secret, brokerIndex, onlyBroker) {
     return {
-      role: role, secret: secret, brokerIndex: brokerIndex,
-      topics: null, key: null, mqtt: null, seq: 0, actionCounter: 0,
+      secret: secret, brokerIndex: brokerIndex, onlyBroker: !!onlyBroker,
+      topics: null, key: null, mqtt: null, seq: 0,
       session: randomHex(6), sendQueue: Promise.resolve(),
-      recvQueue: Promise.resolve(), deduper: makeDeduper(500),
-      seqGuard: makeSeqGuard(), lastSeen: {}, lastHostSeen: 0,
-      hostSilent: false, welcomed: false, guestToken: null, roomCode: null, codeTopic: null,
-      pingTimer: null, checkTimer: null, showInviteWhenConnected: false
+      recvQueue: Promise.resolve(), seqGuard: makeSeqGuard(),
+      peerId: null, roomCode: null, codeTopic: null,
+      pingTimer: null, checkTimer: null, joinTimer: null,
+      joining: null, presenceSig: '', incompatibleToastAt: 0,
+      showInviteWhenConnected: false
     };
   }
   function prepareRelay(relay) {
@@ -1467,14 +1754,24 @@
         relay.roomCode = parts[2];
         return roomCodeTopic(relay.roomCode);
       })
-      .then(function (topic) { relay.codeTopic = topic; });
+      .then(function (topic) {
+        relay.codeTopic = topic;
+        /* id estável deste aparelho nesta sala (mesmo lugar ao voltar) */
+        var storageKey = 'ssp-aparelho-' + relay.topics.room;
+        relay.peerId = null;
+        try { relay.peerId = localStorage.getItem(storageKey); } catch (e) { /* ok */ }
+        if (!relay.peerId) {
+          relay.peerId = 'j' + randomHex(8);
+          try { localStorage.setItem(storageKey, relay.peerId); } catch (e) { /* ok */ }
+        }
+      });
   }
-  /* Anfitrião guarda o convite (cifrado com o código) retido no servidor,
+  /* Qualquer par guarda o convite (cifrado com o código) retido no servidor,
      para quem digitar o código curto encontrar a sala. Republicado a cada
-     conexão/reconexão e ao retomar a partida salva. */
+     conexão/reconexão, por quem estiver presente. */
   function publishRoomCode(relay) {
-    if (!relay || relay.role !== 'host' || !relay.mqtt ||
-        !relay.mqtt.connected || !relay.roomCode || !relay.codeTopic) return;
+    if (!relay || !relay.mqtt || !relay.mqtt.connected ||
+        !relay.roomCode || !relay.codeTopic) return;
     var brokerIndex = relay.brokerIndex;
     encryptInviteForCode(relay.roomCode,
       encodeInvite(relay.secret, brokerIndex)).then(function (payload) {
@@ -1490,128 +1787,256 @@
         !relay.codeTopic) return;
     try {
       relay.mqtt.publish(relay.codeTopic, '', { qos: 1, retain: true });
-    } catch (e) { /* sala encerrando de qualquer jeito */ }
+    } catch (e) { /* sala acabando de qualquer jeito */ }
   }
-
-  function startHostRelay(secret, preferredBroker) {
-    stopRelay();
-    var relay = newRelay('host', secret, preferredBroker);
-    ui.relay = relay;
-    setRelayStatus('conectando');
-    prepareRelay(relay).then(function () {
-      if (ui.relay !== relay) return;
-      relay.mqtt = connectMqtt(preferredBroker, false, {
-        onConnect: function (controller) {
-          relay.brokerIndex = controller.brokerIndex;
-          controller.client.subscribe(relay.topics.up, { qos: 1 });
-          publishRoomCode(relay);
-          persistHost();
-          broadcast();
+  function setupPeer(relay, name) {
+    ui.peer = makePeer({
+      peerId: relay.peerId,
+      myId: relay.peerId,
+      name: name,
+      send: function (to, msg) { relaySend(to, msg); },
+      onChange: onPeerChange,
+      onPresence: function () {
+        var sig = JSON.stringify(presenceMap());
+        if (sig !== relay.presenceSig) {
+          relay.presenceSig = sig;
+          refreshView();
           if (ui.view) render();
-          if (relay.showInviteWhenConnected) {
-            relay.showInviteWhenConnected = false;
-            openInviteModal();
-          }
-        },
-        onMessage: function (topic, text) {
-          if (topic === relay.topics.up) {
-            relayReceive(text, handleGuestRelayMessage);
+        }
+      },
+      onIncompatible: function () { /* tratado em relayReceive */ }
+    });
+    return ui.peer;
+  }
+  function connectRelay(relay) {
+    relay.mqtt = connectMqtt(relay.brokerIndex, relay.onlyBroker, {
+      onConnect: function (controller) {
+        relay.brokerIndex = controller.brokerIndex;
+        controller.client.subscribe(relay.topics.sala, { qos: 1 });
+        controller.client.subscribe(relay.topics.up, { qos: 1 });
+        controller.client.subscribe(relay.topics.down, { qos: 1 });
+        publishRoomCode(relay);
+        if (ui.peer) {
+          if (relay.joining) ui.peer.requestSync(true);
+          else {
+            ui.peer.announcePresence();
+            ui.peer.requestSync(true); // pega ações que perdeu fora
           }
         }
-      });
-      relay.pingTimer = setInterval(function () {
-        if (!ui.hostState) return;
-        ui.hostState.players.forEach(function (p) {
-          if (!p.isHost && p.guestToken) relaySend(p.guestToken, { type: 'ping' });
-        });
-      }, 5000);
-      relay.checkTimer = setInterval(function () {
-        if (!ui.hostState) return;
-        var now = Date.now(), changed = false;
-        ui.hostState.players.forEach(function (p) {
-          if (p.isHost || !p.guestToken || !p.connected) return;
-          if (relay.lastSeen[p.id] && now - relay.lastSeen[p.id] > 15000) {
-            p.connected = false;
-            changed = true;
-          }
-        });
-        if (changed) afterHostChange();
-      }, 5000);
+        persistGame();
+        if (ui.view) render();
+        if (relay.showInviteWhenConnected) {
+          relay.showInviteWhenConnected = false;
+          openInviteModal();
+        }
+      },
+      onMessage: function (topic, text) { relayReceive(topic, text); }
+    });
+    clearInterval(relay.pingTimer);
+    clearInterval(relay.checkTimer);
+    relay.pingTimer = setInterval(function () {
+      if (ui.peer && ui.peer.joined) ui.peer.announcePresence();
+    }, 5000);
+    relay.checkTimer = setInterval(function () {
+      var sig = JSON.stringify(presenceMap());
+      if (sig !== relay.presenceSig) {
+        relay.presenceSig = sig;
+        refreshView();
+        if (ui.view) render();
+      }
+    }, 5000);
+  }
+  function startRelay(secret, brokerIndex, onlyBroker, name) {
+    stopRelay();
+    var relay = newRelay(secret, brokerIndex, onlyBroker);
+    ui.relay = relay;
+    setRelayStatus('conectando');
+    return prepareRelay(relay).then(function () {
+      if (ui.relay !== relay) throw new Error('cancelado');
+      setupPeer(relay, name);
+      return relay;
+    });
+  }
+
+  /* ---------- criar sala / entrar / continuar ---------- */
+  function criarSala() {
+    var name = saveName();
+    if (!name) { toast('Escreva seu nome primeiro.'); return; }
+    var secret = randomBytes(16);
+    startRelay(secret, 0, false, name).then(function (relay) {
+      if (ui.relay !== relay) return;
+      ui.role = 'peer';
+      ui.myId = relay.peerId;
+      var seedBytes = randomBytes(4);
+      var seed = (seedBytes[0] * 16777216 + seedBytes[1] * 65536 +
+        seedBytes[2] * 256 + seedBytes[3]) >>> 0;
+      ui.peer.setGenesis(createGame(name, seed, relay.peerId));
+      connectRelay(relay);
+      persistGame();
+      requestWakeLock();
+      render();
     }).catch(function () { setRelayStatus('falhou'); });
   }
-
-  function hostPlayerByToken(token) {
-    if (!ui.hostState) return null;
-    var found = ui.hostState.players.filter(function (p) {
-      return p.guestToken === token;
-    })[0];
-    return found || null;
-  }
-  function handleGuestRelayMessage(env) {
-    if (env.to !== 'host') return;
-    var token = env.from, msg = env.message || {};
-    var player = hostPlayerByToken(token);
-    if (player) {
-      ui.relay.lastSeen[player.id] = Date.now();
-      if (!player.connected && msg.type !== 'hello') {
-        markConnected(ui.hostState, player.id, true);
-        afterHostChange();
+  function continuarSalva() {
+    var saved = savedGameV18();
+    var legacy = saved ? null : savedLegacyGame();
+    if (!saved && !legacy) { toast('Nenhuma partida salva.'); return; }
+    var name = saveName() || (saved && saved.name) || 'Jogador';
+    var secret, brokerIndex, onlyBroker, state, myId;
+    if (saved) {
+      secret = b64urlToBytes(saved.secret);
+      brokerIndex = saved.brokerIndex || 0;
+      onlyBroker = true;
+      state = saved.state;
+      myId = saved.myId;
+    } else {
+      /* partida antiga do modelo anfitrião: o estado salvo vira a cópia
+         inicial e os outros entram pelo código já no modelo novo */
+      state = convertLegacyState(legacy.state);
+      myId = state.players[0].id;
+      if (legacy.meta) {
+        secret = b64urlToBytes(legacy.meta.secret);
+        brokerIndex = legacy.meta.brokerIndex || 0;
+        onlyBroker = true;
+      } else {
+        secret = randomBytes(16);
+        brokerIndex = 0;
+        onlyBroker = false;
       }
     }
-    if (msg.type === 'ping') return;
-    if (msg.type === 'action') {
-      if (!player) {
-        relaySend(token, { type: 'error',
-          message: 'Você não está nesta sala. Entre pelo convite de novo.' });
-        return;
-      }
-      if (ui.relay.deduper.isDuplicate(token + '|' + msg.msgId)) return;
-      hostApply(player.id, msg.action);
-      return;
-    }
-    if (msg.type !== 'hello') return;
-    var name = String(msg.name || '').trim().slice(0, 30) || 'Jogador';
-    if (player) { // reconexão: mesmo lugar, mão/pontos/vez mantidos
-      var wasDisconnected = !player.connected;
-      markConnected(ui.hostState, player.id, true);
-      ui.relay.lastSeen[player.id] = Date.now();
-      if (wasDisconnected) log(ui.hostState, player.name + ' reconectou.');
-      relaySend(token, { type: 'welcome', playerId: player.id });
-      afterHostChange();
-      return;
-    }
-    var sameName = ui.hostState.players.filter(function (p) {
-      return !p.isHost && p.name.toLowerCase() === name.toLowerCase();
-    })[0];
-    if (sameName && !sameName.connected && !sameName.guestToken) {
-      /* jogador de partida antiga, sem token: o convite devolve o lugar */
-      sameName.guestToken = token;
-      markConnected(ui.hostState, sameName.id, true);
-      ui.relay.lastSeen[sameName.id] = Date.now();
-      log(ui.hostState, sameName.name + ' reconectou.');
-      relaySend(token, { type: 'welcome', playerId: sameName.id });
-      afterHostChange();
-      return;
-    }
-    if (sameName) {
-      relaySend(token, { type: 'error',
-        message: 'Já há um jogador chamado ' + sameName.name +
-          ' na sala. Escolha outro nome e entre de novo.' });
-      return;
-    }
-    var res = applyAction(ui.hostState, ui.myId, { type: 'addPlayer', name: name });
-    if (!res.ok) {
-      relaySend(token, { type: 'error', message: res.error });
-      return;
-    }
-    var np = findPlayer(ui.hostState, res.playerId);
-    np.guestToken = token;
-    ui.relay.lastSeen[np.id] = Date.now();
-    relaySend(token, { type: 'welcome', playerId: np.id });
-    toast(np.name + ' entrou na sala!');
-    afterHostChange();
+    startRelay(secret, brokerIndex, onlyBroker, name).then(function (relay) {
+      if (ui.relay !== relay) return;
+      ui.role = 'peer';
+      ui.myId = myId;
+      ui.peer.myId = myId;
+      ui.peer.setGenesis(state);
+      connectRelay(relay);
+      persistGame();
+      requestWakeLock();
+      render();
+      toast(legacy
+        ? 'Partida restaurada. Os outros entram de novo pelo mesmo código ou convite.'
+        : 'Partida restaurada. Sincronizando com quem estiver na sala…');
+    }).catch(function () { setRelayStatus('falhou'); });
   }
-
+  function entrarNaSala(invite) {
+    /* toque duplo no nome/botão não reinicia a entrada */
+    if (ui.relay && ui.relay.joining && ui.relay.secret && invite.secret &&
+        bytesToB64url(ui.relay.secret) === bytesToB64url(invite.secret)) return;
+    var name = saveName();
+    if (!name) { toast('Escreva seu nome primeiro.'); return; }
+    startRelay(invite.secret, invite.brokerIndex, true, name)
+      .then(function (relay) {
+        if (ui.relay !== relay) return;
+        relay.joining = { name: name, since: Date.now(), probing: false };
+        openModal('<h2>Entrando na sala…</h2>' +
+          '<p class="legenda">Pedindo a partida a quem já está na sala. ' +
+          'Mantenha esta página aberta.</p>' +
+          '<button class="botao fantasma" data-action="cancelar-entrada-servidor">Cancelar</button>');
+        connectRelay(relay);
+        relay.joinTimer = setInterval(function () {
+          if (ui.relay !== relay || !relay.joining) {
+            clearInterval(relay.joinTimer);
+            return;
+          }
+          if (ui.peer && !relay.joining.probing) ui.peer.requestSync(true);
+          if (Date.now() - relay.joining.since > 20000) {
+            clearInterval(relay.joinTimer);
+            var joining = relay.joining;
+            relay.joining = null;
+            stopRelay();
+            ui.peer = null; ui.role = null; ui.view = null; ui.myId = null;
+            openModal('<h2>Ninguém respondeu</h2>' +
+              '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
+              'código e se quem está jogando já recarregou a página para a ' +
+              'versão 18 — versões antigas não entram na mesma partida.</p>' +
+              '<button class="botao" data-action="voltar-inicio">Voltar ao início</button>');
+            void joining;
+          }
+        }, 2500);
+      }).catch(function () {
+        openModal('<h2>Não deu para entrar</h2><p class="legenda">Não consegui ' +
+          'preparar a conexão neste navegador.</p>' +
+          '<button class="botao" data-action="voltar-inicio">Voltar ao início</button>');
+      });
+  }
+  function concluirEntrada() {
+    var relay = ui.relay;
+    if (relay) {
+      relay.joining = null;
+      clearInterval(relay.joinTimer);
+    }
+    ui.role = 'peer';
+    ui.peer.joined = true;
+    ui.peer.announcePresence();
+    closeModal();
+    requestWakeLock();
+    toast('Você entrou na sala!');
+    refreshView();
+    persistGame();
+    render();
+  }
+  function falharEntrada(message) {
+    stopRelay();
+    ui.peer = null; ui.role = null; ui.view = null; ui.myId = null; ui.state = null;
+    openModal('<h2>Não deu para entrar</h2><p class="legenda">' +
+      esc(message) + '</p>' +
+      '<button class="botao" data-action="voltar-inicio">Voltar ao início</button>');
+  }
+  /* Com o snapshot na mão, decide: retomar o lugar, assumir o nome que
+     estava desconectado, entrar como jogador novo ou recusar. */
+  function decidirEntrada() {
+    var relay = ui.relay;
+    if (!relay || !relay.joining || relay.joining.probing) return;
+    /* espera um instante coletando snapshots e decide pela cópia mais
+       recente, não pela primeira que responder */
+    if (!relay.joining.settled) {
+      if (!relay.joining.settleTimer) {
+        relay.joining.settleTimer = setTimeout(function () {
+          if (ui.relay !== relay || !relay.joining) return;
+          relay.joining.settled = true;
+          decidirEntrada();
+        }, 600);
+      }
+      return;
+    }
+    var joining = relay.joining;
+    var plan = planJoin(ui.peer.state, relay.peerId, joining.name);
+    if (plan.kind === 'error') { falharEntrada(plan.message); return; }
+    if (plan.kind === 'resume') {
+      ui.myId = plan.playerId;
+      ui.peer.myId = plan.playerId;
+      concluirEntrada();
+      return;
+    }
+    if (plan.kind === 'claim') {
+      /* mesmo nome já na partida: só assume se ele não estiver presente */
+      joining.probing = true;
+      ui.peer.askPresence();
+      setTimeout(function () {
+        if (ui.relay !== relay || !relay.joining) return;
+        var p = ui.peer.presence[plan.playerId];
+        if (p && !p.offline && Date.now() - p.last < 10000 &&
+            p.peer !== relay.peerId) {
+          falharEntrada('Já há um jogador chamado ' + joining.name +
+            ' conectado na sala. Escolha outro nome e entre de novo.');
+          return;
+        }
+        ui.myId = plan.playerId;
+        ui.peer.myId = plan.playerId;
+        concluirEntrada();
+      }, 1300);
+      return;
+    }
+    /* jogador novo na sala */
+    ui.myId = relay.peerId;
+    ui.peer.myId = relay.peerId;
+    ui.peer.joined = true;
+    var result = ui.peer.doAction({ type: 'addPlayer',
+      player: { id: relay.peerId, name: joining.name } });
+    if (!result.ok) { falharEntrada(result.error); return; }
+    concluirEntrada();
+  }
   function inviteLink() {
     if (!ui.relay || !ui.relay.secret) return '';
     return inviteUrl(location.href, ui.relay.secret, ui.relay.brokerIndex);
@@ -1636,8 +2061,6 @@
       'Copiar link do convite</button>';
   }
   function openInviteModal() {
-    /* código/QR/link aparecem mesmo reconectando: são derivados do convite;
-       o status avisa se ainda não conectou */
     openModal('<h2>Convite para a sala</h2>' +
       (ui.relayStatus === 'conectado' ? '' :
         '<p class="legenda">Conectando… quem digitar o código entra ' +
@@ -1646,110 +2069,7 @@
       '<button class="botao fantasma" data-action="fechar-modal">Fechar</button>');
     showQr(inviteLink());
   }
-  function startGuestRelay(invite) {
-    /* toque duplo no nome/botão não reinicia a entrada */
-    if (ui.relay && ui.relay.role === 'guest' &&
-        ui.relay.secret && invite.secret &&
-        bytesToB64url(ui.relay.secret) === bytesToB64url(invite.secret)) return;
-    var name = saveName();
-    if (!name) { toast('Escreva seu nome primeiro.'); return; }
-    stopRelay();
-    var relay = newRelay('guest', invite.secret, invite.brokerIndex);
-    ui.relay = relay;
-    setRelayStatus('conectando');
-    openModal('<h2>Entrando na sala…</h2>' +
-      '<p class="legenda">Chamando o anfitrião. Mantenha esta página aberta.</p>' +
-      '<button class="botao fantasma" data-action="cancelar-entrada-servidor">Cancelar</button>');
-    prepareRelay(relay).then(function () {
-      if (ui.relay !== relay) return;
-      var storageKey = 'ssp-convidado-' + relay.topics.room;
-      relay.guestToken = localStorage.getItem(storageKey);
-      if (!relay.guestToken) {
-        relay.guestToken = 'g' + randomHex(8);
-        try { localStorage.setItem(storageKey, relay.guestToken); } catch (e) { /* ok */ }
-      }
-      relay.mqtt = connectMqtt(invite.brokerIndex, true, {
-        onConnect: function (controller) {
-          controller.client.subscribe(relay.topics.down, { qos: 1 });
-          relaySend('host', { type: 'hello', name: saveName() || 'Jogador' });
-        },
-        onMessage: function (topic, text) {
-          if (topic === relay.topics.down) {
-            relayReceive(text, handleHostRelayMessage);
-          }
-        }
-      });
-      relay.pingTimer = setInterval(function () {
-        relaySend('host', { type: 'ping' });
-      }, 5000);
-      relay.checkTimer = setInterval(function () {
-        if (!relay.welcomed) return;
-        var silent = Date.now() - relay.lastHostSeen > 15000;
-        if (silent !== relay.hostSilent) {
-          relay.hostSilent = silent;
-          if (silent) toast('Sem resposta do anfitrião… tentando reconectar.');
-          if (ui.view) render();
-        }
-      }, 5000);
-    }).catch(function () {
-      openModal('<h2>Não deu para entrar</h2><p class="legenda">Não consegui ' +
-        'preparar a conexão neste navegador.</p>' +
-        '<button class="botao" data-action="voltar-inicio">Voltar ao início</button>');
-    });
-  }
-  function handleHostRelayMessage(env) {
-    var relay = ui.relay;
-    if (!relay || relay.role !== 'guest') return;
-    if (env.to !== relay.guestToken && env.to !== ui.myId) return;
-    if (!relay.seqGuard.accept(env.from, env.seq)) return;
-    relay.lastHostSeen = Date.now();
-    if (relay.hostSilent) { relay.hostSilent = false; if (ui.view) render(); }
-    var msg = env.message || {};
-    if (msg.type === 'ping') return;
-    if (msg.type === 'welcome') {
-      var first = !relay.welcomed;
-      relay.welcomed = true;
-      ui.role = 'guest';
-      ui.myId = msg.playerId;
-      ui.disconnected = false;
-      closeModal();
-      requestWakeLock();
-      if (first) toast('Você entrou na sala!');
-      if (ui.view) render();
-    } else if (msg.type === 'view') {
-      ui.role = 'guest';
-      ui.view = msg.view;
-      if (msg.view && msg.view.youId) ui.myId = msg.view.youId;
-      if (!relay.welcomed) {
-        /* a vista da sala/partida já prova a entrada: fecha o
-           "Entrando na sala…" mesmo se o welcome se perder no caminho */
-        relay.welcomed = true;
-        ui.disconnected = false;
-        closeModal();
-        requestWakeLock();
-        toast('Você entrou na sala!');
-      }
-      render();
-    } else if (msg.type === 'kicked' || msg.type === 'roomClosed') {
-      stopRelay();
-      ui.role = null; ui.view = null; ui.myId = null;
-      openModal(msg.type === 'roomClosed'
-        ? '<h2>Sala encerrada</h2><p class="legenda">O anfitrião encerrou ' +
-          'a sala.</p>' +
-          '<button class="botao" data-action="voltar-inicio">Voltar ao início</button>'
-        : '<h2>Você saiu da sala</h2><p class="legenda">O anfitrião removeu ' +
-          'você da sala.</p>' +
-          '<button class="botao" data-action="voltar-inicio">Voltar ao início</button>');
-    } else if (msg.type === 'error') {
-      if (!relay.welcomed) {
-        stopRelay();
-        openModal('<h2>Não deu para entrar</h2><p class="legenda">' +
-          esc(msg.message) + '</p>' +
-          '<button class="botao" data-action="voltar-inicio">Voltar ao início</button>');
-      } else toast(msg.message);
-    }
-  }
-  function guestAcceptInvite(text) {
+  function acceptInvite(text) {
     var invite;
     try { invite = decodeInvite(text); }
     catch (e) { toast(e.message); return; }
@@ -1760,7 +2080,7 @@
       renderInviteLanding();
       return;
     }
-    startGuestRelay(invite);
+    entrarNaSala(invite);
   }
 
   /* Procura a sala pelo código curto: pergunta aos servidores conhecidos
@@ -1819,7 +2139,7 @@
       });
     });
   }
-  function guestEnterByCode(rawCode) {
+  function enterByCode(rawCode) {
     var code = normalizeRoomCode(rawCode);
     if (!code) {
       toast('O código tem 5 letras e números. Confira e tente de novo.');
@@ -1842,7 +2162,7 @@
           'Cancelar</button>');
         return;
       }
-      guestAcceptInvite(inviteText);
+      acceptInvite(inviteText);
     }).catch(function () {
       toast('Não achei sala com esse código. Confira as letras e tente de novo.');
       closeModal();
@@ -1858,32 +2178,32 @@
       'Entrar</button></div>';
   }
 
-  /* ---------- convidado: entrar numa sala ---------- */
-  function guestStartJoin() {
+  /* ---------- entrar numa sala ---------- */
+  function startJoin() {
     saveName();
-    renderGuestJoinStep();
+    renderJoinStep();
   }
-  function renderGuestJoinStep() {
+  function renderJoinStep() {
     openModal(
       '<h2>Entrar numa sala</h2>' +
       '<label class="rotulo">Código da sala:</label>' +
       codeEntryHtml() +
-      '<p class="legenda">Ou cole o <strong>link de convite</strong> que o ' +
-      'anfitrião mandou — ou leia o QR Code dele aqui mesmo.</p>' +
+      '<p class="legenda">Ou cole o <strong>link de convite</strong> que ' +
+      'mandaram para você — ou leia o QR Code aqui mesmo.</p>' +
       '<label class="rotulo">Link do convite:</label>' +
       '<textarea id="convite-colar" class="codigo" rows="3" ' +
       'placeholder="Cole o link do convite aqui"></textarea>' +
-      '<button class="botao grande secundario" data-action="guest-confirmar-convite-servidor">' +
+      '<button class="botao grande secundario" data-action="confirmar-convite">' +
       'Entrar pelo convite</button>' +
-      '<button class="botao secundario" data-action="guest-ler-convite">' +
-      'Ler QR Code do anfitrião</button>' +
+      '<button class="botao secundario" data-action="ler-convite">' +
+      'Ler QR Code do convite</button>' +
       '<button class="botao fantasma" data-action="cancelar-entrada">Cancelar</button>');
     bindCodeEntryEnter();
   }
   function bindCodeEntryEnter() {
     document.querySelectorAll('.codigo-sala-input').forEach(function (input) {
       input.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Enter') guestEnterByCode(input.value);
+        if (ev.key === 'Enter') enterByCode(input.value);
       });
     });
   }
@@ -1920,12 +2240,12 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 17</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 18</p>';
     var input = document.getElementById('nome');
     if (input) {
       input.addEventListener('keydown', function (ev) {
         if (ev.key === 'Enter' && ui.pendingInvite) {
-          guestAcceptInvite(ui.pendingInvite);
+          acceptInvite(ui.pendingInvite);
         }
       });
     }
@@ -1934,7 +2254,10 @@
   function renderHome() {
     if (ui.pendingInvite) return renderInviteLanding();
     $app.className = 'app';
-    var saved = savedHostGame();
+    var savedV18 = savedGameV18();
+    var savedLegacy = savedV18 ? null : savedLegacyGame();
+    var saved = savedV18 ? savedV18.state
+      : savedLegacy ? savedLegacy.state : null;
     var name = esc(localStorage.getItem('ssp-nome') || '');
     var chips = PRESET_NAMES.map(function (n) {
       return '<button class="chip" data-action="nome-preset" data-nome="' + esc(n) +
@@ -1942,17 +2265,15 @@
     }).join('');
     var continueHtml = '';
     if (saved) {
-      var meta = savedRoomMeta();
       var fase = saved.phase === 'lobby' ? 'sala aberta' :
         saved.phase === 'playing' ? 'rodada ' + saved.round + ' em andamento' :
         saved.phase === 'roundEnd' ? 'fim da rodada ' + saved.round : 'partida encerrada';
       continueHtml =
         '<div class="cartao destaque"><h2>Partida salva neste celular</h2>' +
         '<p class="legenda">' + saved.players.length + ' jogadores · ' + fase +
-        '. Os outros jogadores começam desconectados: ' +
-        (meta && meta.secret
-          ? 'eles entram de novo pelo mesmo código da sala ou convite.'
-          : 'mostre o novo convite para eles entrarem de novo.') + '</p>' +
+        '. Todos os celulares guardam a partida: ao continuar, você ' +
+        'sincroniza com quem estiver na sala, e quem faltar entra de novo ' +
+        'pelo mesmo código ou convite.' + '</p>' +
         '<button class="botao" data-action="continuar-salva">Continuar partida salva</button>' +
         '<button class="botao fantasma" data-action="apagar-salva">Apagar partida salva</button></div>';
     }
@@ -1965,13 +2286,13 @@
       '<input id="nome" class="entrada" maxlength="30" placeholder="Escreva seu nome" ' +
       'value="' + name + '" autocomplete="name">' +
       '<div class="chips">' + chips + '</div>' +
-      '<button class="botao grande" data-action="criar-sala">Criar sala (sou o anfitrião)</button>' +
+      '<button class="botao grande" data-action="criar-sala">Criar sala</button>' +
       '<label class="rotulo">Já tem o código da sala?</label>' +
       codeEntryHtml() +
       '<button class="botao grande secundario" data-action="entrar-sala">Entrar numa sala</button>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
       '</section>' + continueHtml +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 17</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 18</p>';
     bindCodeEntryEnter();
   }
 
@@ -1979,18 +2300,15 @@
     opts = opts || {};
     return '<ul class="jogadores">' + view.players.map(function (p) {
       var badges = '';
-      if (p.isHost) badges += ' <span class="selo">anfitrião</span>';
       if (p.id === view.youId) badges += ' <span class="selo voce">você</span>';
       if (!p.connected) badges += ' <span class="selo alerta">desconectado</span>';
       if (view.currentId === p.id && view.phase === 'playing') {
         badges += ' <span class="selo vez">vez</span>';
       }
       var actions = '';
-      if (view.isHost && !p.isHost) {
-        if (!p.connected) {
-          actions += '<button class="botao pequeno" data-action="reconectar" data-id="' +
-            p.id + '">Reconectar</button>';
-        }
+      if (p.id !== view.youId && !p.connected) {
+        actions += '<button class="botao pequeno" data-action="reconectar" data-id="' +
+          p.id + '">Reconectar</button>';
         if (opts.lobby) {
           actions += '<button class="botao pequeno fantasma" data-action="remover-jogador" ' +
             'data-id="' + p.id + '">Remover</button>';
@@ -2015,33 +2333,27 @@
   function renderLobby() {
     $app.className = 'app';
     var view = ui.view;
-    var controls = '';
-    if (view.isHost) {
-      var disconnected = view.players.some(function (p) { return !p.connected; });
-      var inviteCard = '<div class="cartao destaque"><h2>Convite para a sala</h2>' +
-        (ui.relayStatus === 'conectado' ? '' :
-          '<p class="legenda">Conectando… o código já é esse; quem digitar ' +
-          'entra assim que conectar.</p>') +
-        inviteBlockHtml() + '</div>';
-      controls = inviteCard +
-        (view.players.length < 4
-          ? '<button class="botao secundario" data-action="mostrar-convite">' +
-            'Mostrar convite</button>' +
-        (ui.relayStatus === 'falhou'
-          ? '<button class="botao" data-action="tentar-servidor-de-novo">' +
-            'Tentar conectar de novo</button>' : '')
-          : '<p class="legenda">Sala cheia: 4 jogadores.</p>') +
-        '<button class="botao grande" data-action="comecar-partida"' +
-        (view.players.length < 2 || disconnected ? ' disabled' : '') +
-        '>Começar partida</button>' +
-        (view.players.length < 2
-          ? '<p class="legenda">Adicione pelo menos mais um jogador para começar.</p>' : '') +
-        (disconnected && view.players.length >= 2
-          ? '<p class="legenda">Reconecte ou remova quem está desconectado para começar.</p>' : '');
-    } else {
-      controls = '<p class="legenda">Você está na sala. Aguarde o anfitrião começar ' +
-        'a partida, com esta página aberta.</p>';
-    }
+    var disconnected = view.players.some(function (p) { return !p.connected; });
+    var controls = '<div class="cartao destaque"><h2>Convite para a sala</h2>' +
+      (ui.relayStatus === 'conectado' ? '' :
+        '<p class="legenda">Conectando… o código já é esse; quem digitar ' +
+        'entra assim que conectar.</p>') +
+      inviteBlockHtml() + '</div>' +
+      (view.players.length < 4
+        ? '<button class="botao secundario" data-action="mostrar-convite">' +
+          'Mostrar convite</button>' +
+      (ui.relayStatus === 'falhou'
+        ? '<button class="botao" data-action="tentar-servidor-de-novo">' +
+          'Tentar conectar de novo</button>' : '')
+        : '<p class="legenda">Sala cheia: 4 jogadores.</p>') +
+      '<button class="botao grande" data-action="comecar-partida"' +
+      (view.players.length < 2 || disconnected ? ' disabled' : '') +
+      '>Começar partida</button>' +
+      (view.players.length < 2
+        ? '<p class="legenda">Convide pelo menos mais um jogador para começar. ' +
+          'Qualquer um na sala pode começar.</p>' : '') +
+      (disconnected && view.players.length >= 2
+        ? '<p class="legenda">Reconecte ou remova quem está desconectado para começar.</p>' : '');
     $app.innerHTML =
       '<section class="cartao"><div class="linha-info"><h1>Sala</h1>' +
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
@@ -2050,8 +2362,8 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 17</p>';
-    if (view.isHost) showQr(inviteLink());
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 18</p>';
+    showQr(inviteLink());
   }
 
   function instructionHtml(view) {
@@ -2215,10 +2527,8 @@
     html += '<section class="cartao topo">' + relayStatusHtml() +
       '<div class="linha-info"><span>Rodada ' + view.round + '</span>' +
       '<span>Meta ' + view.target + ' pts</span>' +
-      (view.isHost
-        ? '<button class="botao pequeno secundario" data-action="mostrar-convite">' +
-          'Convite</button>'
-        : '') +
+      '<button class="botao pequeno secundario" data-action="mostrar-convite">' +
+      'Convite</button>' +
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' +
       '<p class="instrucao">' + instructionHtml(view) + '</p>' +
@@ -2409,7 +2719,7 @@
     }
 
     html += '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 17</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 18</p>';
 
     $app.innerHTML = html;
 
@@ -2447,16 +2757,9 @@
           '): +' + e.bonus + '</li>' : '') +
         '<li><strong>Cartas: ' + e.cardPoints + ' pontos</strong></li></ul></div>';
     }).join('');
-    var controls = '';
-    if (view.isHost) {
-      controls = view.phase === 'roundEnd'
-        ? '<button class="botao grande" data-action="proxima-rodada">Próxima rodada</button>'
-        : '<button class="botao grande" data-action="nova-partida">Nova partida</button>';
-    } else {
-      controls = '<p class="legenda">Aguarde o anfitrião ' +
-        (view.phase === 'roundEnd' ? 'começar a próxima rodada.' : 'começar uma nova partida.') +
-        '</p>';
-    }
+    var controls = view.phase === 'roundEnd'
+      ? '<button class="botao grande" data-action="proxima-rodada">Próxima rodada</button>'
+      : '<button class="botao grande" data-action="nova-partida">Nova partida</button>';
     return '<section class="cartao destaque resultado-cartao"><h2>' + title + '</h2>' +
       '<p class="legenda">' + reason + '</p>' + entries + controls + '</section>';
   }
@@ -2577,13 +2880,15 @@
       'cor mais numerosa; se alguém passar, você fica só com esse bônus).</p>' +
       '<p>Se o baralho acabar no fim de uma vez sem ninguém encerrar, a rodada termina ' +
       'e ninguém pontua.</p>' +
-      '<p><strong>Entrar e sair:</strong> quem convida mantém esta página ' +
-      'aberta e a tela acordada, e mostra o <strong>código da sala</strong> ' +
-      '(5 letras e números), o QR Code ou o link — o mesmo convite vale para ' +
-      'todos. Quem já está no site digita só o código. Se alguém cair, entra ' +
-      'de novo pelo mesmo código ou convite e recupera mão e pontos. O botão ' +
-      '<strong>Sair</strong> volta à tela inicial; se o anfitrião encerrar a ' +
-      'sala, a partida termina para todos e ele já pode criar um jogo novo.</p>' +
+      '<p><strong>Entrar e sair:</strong> qualquer um na sala mostra o ' +
+      '<strong>código da sala</strong> (5 letras e números), o QR Code ou o ' +
+      'link — o mesmo convite vale para todos, e qualquer um pode começar a ' +
+      'partida. Quem já está no site digita só o código. Todos os celulares ' +
+      'guardam a partida, então ninguém depende de quem criou a sala: se ' +
+      'alguém sair ou cair, os outros continuam conectados, e quem voltar ' +
+      'pelo mesmo código ou convite recupera mão, pontos e vez. O botão ' +
+      '<strong>Sair</strong> volta à tela inicial sem derrubar os outros; ' +
+      'se for a vez de quem saiu, a partida espera ele voltar.</p>' +
       '</div><button class="botao" data-action="fechar-modal">Fechar</button>');
   }
 
@@ -2773,7 +3078,7 @@
     }
   });
 
-  /* ---------- sair da sala / encerrar (anfitrião) ---------- */
+  /* ---------- sair da sala (igual para todos) ---------- */
   function limparHashConvite() {
     try {
       history.replaceState(null, '', location.pathname + location.search);
@@ -2782,7 +3087,8 @@
   function voltarAoInicio() {
     cancelCodeLookup();
     stopRelay();
-    ui.role = null; ui.view = null; ui.myId = null; ui.hostState = null;
+    ui.role = null; ui.view = null; ui.myId = null; ui.state = null;
+    ui.peer = null;
     ui.pendingInvite = null; ui.disconnected = false;
     ui.selected = []; ui.keepChoice = null;
     limparHashConvite();
@@ -2790,50 +3096,40 @@
     renderHome();
   }
   function confirmarSair() {
-    if (ui.role === 'host') {
-      openModal('<h2>Encerrar esta sala?</h2>' +
-        '<p class="legenda">Encerrar esta sala? A partida atual termina ' +
-        'para todos.</p>' +
-        '<button class="botao alerta" data-action="confirmar-sair">' +
-        'Encerrar sala</button>' +
-        '<button class="botao fantasma" data-action="fechar-modal">' +
-        'Continuar jogando</button>');
-    } else {
-      openModal('<h2>Sair da sala?</h2>' +
-        '<p class="legenda">Você volta à tela inicial e pode entrar em ' +
-        'outra sala ou criar a sua.</p>' +
-        '<button class="botao alerta" data-action="confirmar-sair">Sair</button>' +
-        '<button class="botao fantasma" data-action="fechar-modal">Ficar</button>');
-    }
+    var naSala = ui.view && ui.view.phase === 'lobby';
+    openModal('<h2>Sair da sala?</h2>' +
+      '<p class="legenda">' + (naSala
+        ? 'Você sai da sala e os outros continuam nela. Pode entrar em ' +
+          'outra sala ou criar a sua.'
+        : 'Você volta à tela inicial e os outros continuam a partida. ' +
+          'Se for a sua vez, ela espera você voltar pelo mesmo código.') +
+      '</p>' +
+      '<button class="botao alerta" data-action="confirmar-sair">Sair</button>' +
+      '<button class="botao fantasma" data-action="fechar-modal">Ficar</button>');
   }
   function sairDaSala() {
-    if (ui.role !== 'host') {
-      voltarAoInicio();
-      toast('Você saiu da sala.');
-      return;
-    }
-    /* anfitrião: avisa os convidados, limpa o código retido e a partida
-       salva, e volta ao início podendo criar um jogo novo */
     var relay = ui.relay;
-    if (relay && ui.hostState) {
-      ui.hostState.players.forEach(function (pl) {
-        if (!pl.isHost && pl.guestToken) {
-          relaySend(pl.guestToken, { type: 'roomClosed' });
-        }
-      });
+    var view = ui.view;
+    var outrosPresentes = view && view.players.some(function (p) {
+      return p.id !== ui.myId && p.connected;
+    });
+    if (ui.peer && ui.peer.joined && view && view.phase === 'lobby') {
+      if (view.players.length > 1) {
+        /* ainda na sala: sair tira meu nome da lista dos outros */
+        ui.peer.doAction({ type: 'removePlayer', targetId: ui.myId });
+      }
+      apagarPartidasSalvas();
     }
-    clearRoomCode(relay);
-    try {
-      localStorage.removeItem('ssp-partida-anfitriao');
-      localStorage.removeItem('ssp-sala-anfitriao');
-    } catch (e) { /* ok */ }
-    openModal('<h2>Encerrando a sala…</h2>' +
-      '<p class="legenda">Um instante.</p>');
+    if (ui.peer) ui.peer.announceLeave();
+    /* último a sair apaga o convite retido do código; se há outros
+       presentes, o código continua valendo para quem voltar */
+    if (!outrosPresentes) clearRoomCode(relay);
+    openModal('<h2>Saindo…</h2><p class="legenda">Um instante.</p>');
     /* dá tempo de o aviso sair antes de desconectar */
     setTimeout(function () {
       voltarAoInicio();
-      toast('Sala encerrada. Pode criar um jogo novo.');
-    }, relay && relay.mqtt && relay.mqtt.connected ? 700 : 50);
+      toast('Você saiu da sala. Os outros continuam jogando.');
+    }, relay && relay.mqtt && relay.mqtt.connected ? 600 : 50);
   }
 
   /* ---------- eventos ---------- */
@@ -2867,29 +3163,18 @@
         if (input) { input.value = el.getAttribute('data-nome'); saveName(); }
         break;
       }
-      case 'criar-sala': {
-        var name = saveName();
-        if (!name) { toast('Escreva seu nome primeiro.'); break; }
-        stopRelay();
-        ui.role = 'host';
-        ui.hostState = createGame(name);
-        ui.myId = 'p1';
-        ui.view = viewFor(ui.hostState, ui.myId);
-        startHostRelay(randomBytes(16), 0);
-        persistHost();
-        requestWakeLock();
-        render();
+      case 'criar-sala':
+        criarSala();
         break;
-      }
       case 'nome-preset-entrar': {
         /* tocar no nome já entra na sala do convite */
         var inputConvite = document.getElementById('nome');
         if (inputConvite) inputConvite.value = el.getAttribute('data-nome');
-        if (ui.pendingInvite) guestAcceptInvite(ui.pendingInvite);
+        if (ui.pendingInvite) acceptInvite(ui.pendingInvite);
         break;
       }
       case 'entrar-convite-link':
-        if (ui.pendingInvite) guestAcceptInvite(ui.pendingInvite);
+        if (ui.pendingInvite) acceptInvite(ui.pendingInvite);
         break;
       case 'ignorar-convite':
         ui.pendingInvite = null;
@@ -2904,7 +3189,7 @@
       case 'entrar-com-codigo': {
         var wrap = el.closest ? el.closest('.codigo-entrada') : null;
         var campo = wrap ? wrap.querySelector('.codigo-sala-input') : null;
-        guestEnterByCode(campo ? campo.value : '');
+        enterByCode(campo ? campo.value : '');
         break;
       }
       case 'cancelar-busca-codigo':
@@ -2912,46 +3197,28 @@
         closeModal();
         break;
       case 'tentar-servidor-de-novo':
-        if (ui.relay && ui.relay.secret) startHostRelay(ui.relay.secret, 0);
+        if (ui.relay) {
+          if (ui.relay.mqtt) ui.relay.mqtt.close();
+          setRelayStatus('conectando');
+          connectRelay(ui.relay);
+        }
         break;
       case 'cancelar-entrada-servidor':
-        stopRelay();
-        closeModal();
-        renderHome();
+        voltarAoInicio();
         break;
-      case 'guest-confirmar-convite-servidor': {
+      case 'confirmar-convite': {
         var convite = document.getElementById('convite-colar');
-        guestAcceptInvite(convite ? convite.value : '');
+        acceptInvite(convite ? convite.value : '');
         break;
       }
       case 'entrar-sala':
-        guestStartJoin();
+        startJoin();
         break;
-      case 'continuar-salva': {
-        var saved = savedHostGame();
-        if (!saved) { toast('Nenhuma partida salva.'); break; }
-        var metaSalva = savedRoomMeta();
-        ui.role = 'host';
-        ui.hostState = saved;
-        ui.myId = 'p1';
-        saved.players.forEach(function (p) { p.connected = p.isHost; });
-        ui.view = viewFor(saved, ui.myId);
-        if (metaSalva && metaSalva.secret) {
-          startHostRelay(b64urlToBytes(metaSalva.secret),
-            metaSalva.brokerIndex || 0);
-          toast('Partida restaurada. Os jogadores entram de novo pelo mesmo código ou convite.');
-        } else {
-          /* partida antiga sem convite guardado: gera um convite novo */
-          startHostRelay(randomBytes(16), 0);
-          toast('Partida restaurada. Mostre o novo convite aos jogadores.');
-        }
-        requestWakeLock();
-        render();
+      case 'continuar-salva':
+        continuarSalva();
         break;
-      }
       case 'apagar-salva':
-        localStorage.removeItem('ssp-partida-anfitriao');
-        localStorage.removeItem('ssp-sala-anfitriao');
+        apagarPartidasSalvas();
         renderHome();
         break;
       case 'voltar-inicio':
@@ -2976,20 +3243,13 @@
       }
       case 'cancelar-entrada': closeModal(); break;
       case 'reconectar': openInviteModal(); break;
-      case 'remover-jogador': {
-        var removido = findPlayer(ui.hostState, id);
-        var tokenRemovido = removido && removido.guestToken;
+      case 'remover-jogador':
         doAction({ type: 'removePlayer', targetId: id });
-        if (tokenRemovido && ui.relay && ui.relay.role === 'host' &&
-            !findPlayer(ui.hostState, id)) {
-          relaySend(tokenRemovido, { type: 'kicked' });
-        }
         break;
-      }
       case 'comecar-partida': doAction({ type: 'startMatch' }); break;
-      case 'guest-ler-convite':
-        openScanner(function (code) { guestAcceptInvite(code); },
-          function () { renderGuestJoinStep(); });
+      case 'ler-convite':
+        openScanner(function (code) { acceptInvite(code); },
+          function () { renderJoinStep(); });
         break;
       case 'pegar-descarte':
         /* o botão da pilha nunca fica disabled (segurar amplia sempre);

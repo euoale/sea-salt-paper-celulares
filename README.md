@@ -4,19 +4,22 @@ Jogo de cartas **Sea Salt & Paper** para 2 a 4 pessoas, cada uma no seu celular
 (Android ou iPhone), sem instalar nada e sem servidor de partida.
 
 A página é entregue pelo **GitHub Pages** (link/QR Code abre em qualquer celular,
-sem precisar de conta). A partida em si roda no celular de quem convida — o
-**anfitrião** — que guarda o baralho, as mãos e o placar e confere todas as
-jogadas. Os celulares trocam mensagens **criptografadas nos aparelhos**
-(AES-GCM, chave que só existe no convite) por um servidor MQTT público, que
-só repassa texto cifrado e não consegue ler mãos, jogadas nem placar.
-Precisa de **internet nos celulares**.
+sem precisar de conta). A partida é **peer-to-peer**: **todos os celulares
+guardam o estado completo da partida** (baralho, mãos e placar) e aplicam as
+mesmas ações na mesma ordem, numeradas por sequência. Não há anfitrião:
+quem cria a sala é só o primeiro jogador, qualquer um pode começar a partida
+e mostrar o convite, e **sair não derruba os outros** — quem fica continua
+conectado e jogando. Na tela, cada um só vê a própria mão. Os celulares
+trocam mensagens **criptografadas nos aparelhos** (AES-GCM, chave que só
+existe no convite) por um servidor MQTT público, que só repassa texto
+cifrado. Precisa de **internet nos celulares**.
 
 > O modo direto por QR Code (mesma rede Wi-Fi), que existia até a versão 8,
 > foi **removido na versão 9**: o convite é o único jeito de entrar.
 
 ## Como jogar
 
-1. O anfitrião abre o link, escreve o nome e toca em **“Criar sala”**.
+1. Uma pessoa abre o link, escreve o nome e toca em **“Criar sala”**.
 2. Na sala aparece um **convite único**: um **código curto da sala**
    (5 letras e números, ex.: `K7QX2`), um QR Code e um link. O mesmo convite
    vale para todos os jogadores (até 4 no total), e o código é o mesmo ao
@@ -27,11 +30,14 @@ Precisa de **internet nos celulares**.
    sala”**) e a pessoa já entra na sala esperando. Sem QR Code de resposta e
    sem precisar da câmera dentro do jogo. Quem abriu o link puro pode colar
    o convite em **“Entrar numa sala”**.
-4. Com 2 a 4 jogadores na sala, o anfitrião toca em **“Começar partida”**.
-   Na primeira rodada quem começa é o anfitrião; nas seguintes, começa quem
-   está à esquerda de quem encerrou a rodada anterior.
+4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
+   partida”**. Na primeira rodada quem começa é quem criou a sala; nas
+   seguintes, começa quem está à esquerda de quem encerrou a rodada
+   anterior. Todos precisam estar na **versão 18** para jogar juntos:
+   quem estiver numa versão antiga não entra na mesma partida (o jogo
+   avisa para recarregar a página).
 
-## Na mesa (versão 17)
+## Na mesa (versão 18)
 
 - A **mão fica sempre visível** embaixo da tela, com os pontos atuais.
 - Quando a **borda da tela brilha duas vezes**, é a sua vez.
@@ -65,10 +71,14 @@ Precisa de **internet nos celulares**.
 - **Histórico compacto:** sem o “Registro” grande — uma faixinha perto do
   topo mostra só o que o último jogador fez (ex.: “Luciane: comprou 2 do
   baralho · finalizou a jogada”), até o próximo fazer a primeira ação.
-- **Sair:** botão discreto no topo da sala e da mesa. Convidado volta à tela
-  inicial (a vaga fica como desconectado e ele pode reconectar); o
-  anfitrião encerra a sala para todos, apaga a partida salva e já pode
-  criar um jogo novo, sem fechar a página.
+- **Sair:** botão discreto no topo da sala e da mesa, igual para todos.
+  Quem sai volta à tela inicial e **os outros continuam conectados e
+  jogando** — inclusive quem criou a sala. Ainda na sala, sair tira o nome
+  da lista; no meio da partida, a vaga fica como desconectado e a pessoa
+  volta pelo mesmo código recuperando mão, pontos e vez (se for a vez de
+  quem saiu, a partida espera). Não existe encerrar a sala para todos: se
+  todos saírem, a sala acaba naturalmente e o último a sair limpa o
+  convite retido do código.
 
 - **Tela maior (iPad e afins):** a página percebe sozinha o tamanho da
   tela — sem selecionar aparelho e com o mesmo link. Em retrato, a mesa
@@ -108,23 +118,23 @@ Precisa de **internet nos celulares**.
 
 ## Limitações importantes
 
-- **O anfitrião precisa manter a página aberta e a tela acordada** durante
-  toda a partida (o jogo tenta segurar a tela acesa, mas nem todo navegador
-  permite). Se o celular do anfitrião fechar a página, a partida pausa para
-  todos — embora ela fique salva nele: ao reabrir, use “Continuar partida
-  salva” e os jogadores entram de novo pelo mesmo código ou convite,
-  recuperando mão,
-  pontos e vez. (Partida salva antiga, de quando existia o modo direto,
-  continua normalmente e ganha um convite novo.)
+- **Ninguém precisa manter a página aberta pelos outros:** cada celular
+  guarda a partida inteira e salva a cópia local. Se alguém fechar a
+  página, os demais seguem conectados; ao reabrir, “Continuar partida
+  salva” (ou entrar pelo mesmo código) sincroniza com quem estiver na
+  sala e recupera mão, pontos e vez. A partida só pausa de verdade se
+  for a vez de quem saiu. (Partida salva antiga, do modelo anfitrião até
+  a versão 17, continua: o estado salvo vira a cópia inicial e os outros
+  entram pelo código já no modelo novo.)
 - Todos precisam de **internet** durante a partida. Se a conexão de alguém
   cair, o jogo reconecta
   sozinho; quem ficar ~15 segundos sem sinal aparece como desconectado e a
   partida espera a vez dele.
-- O anfitrião escolhe o primeiro servidor público que responder (EMQX,
-  HiveMQ ou Mosquitto) e o convite aponta para ele; o convidado conecta
-  somente nesse servidor, com reconexão automática. Se esse servidor estiver
-  inacessível para um convidado, ele não entra — nesse caso o anfitrião pode
-  criar uma sala nova, que tentará outro servidor.
+- Quem cria a sala escolhe o primeiro servidor público que responder
+  (EMQX, HiveMQ ou Mosquitto) e o convite aponta para ele; quem entra
+  conecta somente nesse servidor, com reconexão automática. Se esse
+  servidor estiver inacessível para alguém, essa pessoa não entra —
+  nesse caso, criar uma sala nova tentará outro servidor.
 - Quem tiver o link de convite pode tentar entrar na sala (até encher os 4
   lugares ou a partida começar). Trate o convite como a chave da sala.
 - O **código curto** é conveniência para jogo entre conhecidos: o convite
@@ -133,9 +143,11 @@ Precisa de **internet nos celulares**.
   código e o segredo não aparecem em claro. Mesmo assim, quem adivinhar o
   código durante a partida poderia tentar entrar; a sala continua limitada
   a 4 jogadores e, com a partida começada, gente nova não entra (só
-  reconexão de quem já estava). As mensagens do jogo em si continuam
-  cifradas com a chave do convite, como antes. Ao encerrar a sala, o
-  anfitrião limpa o convite retido do código.
+  reconexão de quem já estava, pelo mesmo nome). As mensagens do jogo em
+  si continuam cifradas com a chave do convite. Como todos guardam o
+  estado completo, o aparelho de cada jogador contém as mãos dos outros
+  (a tela não mostra) — é um jogo entre conhecidos, sem essa preocupação.
+  O último a sair limpa o convite retido do código.
 - A câmera (ler o QR Code do convite dentro do jogo) só funciona em endereço
   seguro (HTTPS), como o do GitHub Pages. Sem câmera, cole o link do convite.
 
