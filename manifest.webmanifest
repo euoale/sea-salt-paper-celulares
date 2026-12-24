@@ -1,0 +1,11 @@
+{
+  "name": "Sea Salt & Paper",
+  "short_name": "Sea Salt & Paper",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#08263f",
+  "theme_color": "#08263f",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
