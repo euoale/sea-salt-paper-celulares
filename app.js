@@ -814,9 +814,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=14 força o celular do convidado a buscar a página nova em vez de
+    /* ?v=15 força o celular do convidado a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=14#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=15#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1920,7 +1920,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 14</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 15</p>';
     var input = document.getElementById('nome');
     if (input) {
       input.addEventListener('keydown', function (ev) {
@@ -1971,7 +1971,7 @@
       '<button class="botao grande secundario" data-action="entrar-sala">Entrar numa sala</button>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
       '</section>' + continueHtml +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 14</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 15</p>';
     bindCodeEntryEnter();
   }
 
@@ -2050,7 +2050,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 14</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 15</p>';
     if (view.isHost) showQr(inviteLink());
   }
 
@@ -2410,7 +2410,7 @@
     }
 
     html += '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 14</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 15</p>';
 
     $app.innerHTML = html;
 
@@ -2501,13 +2501,10 @@
 
   /* Segurar numa carta da mão/comprada/baixada: ampliada no meio da tela. */
   function openCardZoom(cardId) {
-    openModal('<div class="carta-ampliada">' +
-      '<button class="carta-ampliada-x" data-action="fechar-modal" ' +
-      'aria-label="Fechar">×</button>' +
+    openModal('<div class="carta-ampliada" data-action="fechar-modal">' +
       cardImg(cardId, 'ampliada-carta') +
       '<p class="carta-ampliada-nome">' + esc(cardLabel(cardId)) + '</p>' +
       '<p class="carta-ampliada-acao">' + esc(cardActionText(cardId)) + '</p>' +
-      '<button class="botao secundario" data-action="fechar-modal">Fechar</button>' +
       '</div>');
   }
 
@@ -2530,9 +2527,7 @@
         (idx === 0 ? ' (topo)' : '') + '">' +
         cardImg(id, 'mini-carta') + '</button>';
     }).join('');
-    openModal('<div class="carta-ampliada">' +
-      '<button class="carta-ampliada-x" data-action="fechar-modal" ' +
-      'aria-label="Fechar">×</button>' +
+    openModal('<div class="carta-ampliada" data-action="fechar-modal">' +
       cardImg(shown, 'ampliada-carta') +
       '<p class="carta-ampliada-nome">' + esc(cardLabel(shown)) + '</p>' +
       '<p class="carta-ampliada-acao">' + esc(cardActionText(shown)) + '</p>' +
@@ -2545,7 +2540,6 @@
           cards.length + ' cartas — toque numa carta para ampliar:</p>' +
           '<div class="pilha-fileira">' + fileira + '</div>'
         : '') +
-      '<button class="botao secundario" data-action="fechar-modal">Fechar</button>' +
       '</div>');
   }
 

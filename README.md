@@ -31,7 +31,7 @@ Precisa de **internet nos celulares**.
    Na primeira rodada quem começa é o anfitrião; nas seguintes, começa quem
    está à esquerda de quem encerrou a rodada anterior.
 
-## Na mesa (versão 14)
+## Na mesa (versão 15)
 
 - A **mão fica sempre visível** embaixo da tela, com os pontos atuais.
 - Quando a **borda da tela brilha duas vezes**, é a sua vez.
