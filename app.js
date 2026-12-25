@@ -1235,9 +1235,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=78 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=79 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=78#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=79#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -3550,7 +3550,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 78</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 79</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3604,19 +3604,16 @@
       '<div class="caminhos">' +
       '<div class="caminho caminho-criar">' +
       '<h2 class="caminho-titulo">Criar uma sala</h2>' +
-      '<p class="legenda">Você cria a sala e convida os outros pelo ' +
-      'código ou pelo QR Code.</p>' +
       '<button class="botao grande" data-action="criar-sala">Criar sala</button>' +
       '</div>' +
       '<div class="caminho caminho-entrar">' +
       '<h2 class="caminho-titulo">Entrar numa sala</h2>' +
-      '<p class="legenda">Já tem o código da sala? Digite aqui:</p>' +
       codeEntryHtml() +
       '<button class="botao grande" data-action="entrar-sala">' +
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 78</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 79</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4802,7 +4799,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 78</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 79</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
