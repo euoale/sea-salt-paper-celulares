@@ -49,7 +49,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **65**; quem estiver numa versão antiga
+   anterior. A versão atual é a **66**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -244,11 +244,12 @@ cifrado. Precisa de **internet nos dispositivos**.
   - **Tubarão + nadador:** escolha o oponente vendo quantas cartas cada
     um tem — com um oponente só (partida de 2, ou os outros
     protegidos/sem cartas) não há escolha: vai direto para ele
-    embaralhar. Ele recebe um aviso sonoro e **embaralha a própria mão**
-    trocando as posições — as cartas ficam em **fileiras numeradas que
-    cabem na tela** (esquerda→direita, cima→baixo, sem rolagem lateral),
-    arrastando uma carta até outra posição, tocando em duas cartas ou no
-    botão Embaralhar — e confirma; aí as cartas dele aparecem viradas para
+    embaralhar. Ele recebe um aviso sonoro e **embaralha na própria
+    mão**, sem tela separada — as cartas já estão lá: arrastando as
+    cartas de posição (com o número da posição em cada uma), tocando em
+    duas cartas para trocar ou no botão **🔀 Embaralhar** no bloco da
+    mão dele — e confirma em “Pronto, pode pegar”; aí as cartas dele
+    aparecem viradas para
     você, nas **posições exatas** que ele deixou, e você toca numa
     posição para pegar aquela carta de verdade. Quem teve a carta
     roubada recebe um pop-up só na tela dele mostrando qual carta foi

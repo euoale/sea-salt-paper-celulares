@@ -539,10 +539,11 @@
            quiser — só as que ainda estão na mão (as baixadas na mesa
            não mexem). Vale a qualquer momento da rodada, mesmo fora da
            vez: a ordem é replicada porque é ela que vale no roubo por
-           posição. Única trava: a vítima do roubo, enquanto embaralha
-           e depois de confirmar (posições congeladas p/ quem pega),
-           não reordena pela mão — quem manda na ordem final é o
-           embaralhar dela. Sem registro na faixinha: é arrumação dele. */
+           posição. Única trava: a vítima do roubo não usa esta ação
+           enquanto embaralha nem depois de confirmar (posições
+           congeladas p/ quem pega) — embaralhando, a tela dela manda
+           a mesma reordenação como sharkShuffle (v66, na própria
+           mão). Sem registro na faixinha: é arrumação dele. */
         if (state.phase !== 'playing') {
           return err('Não há rodada em andamento.');
         }
@@ -1206,9 +1207,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=65 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=66 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=65#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=66#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -3450,7 +3451,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 65</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 66</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3516,7 +3517,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 65</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 66</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4702,7 +4703,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 65</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 66</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5380,8 +5381,9 @@
 
     /* efeito tubarão em fases, como na mesa física:
        1) quem roubou escolhe o oponente vendo quantas cartas cada um tem;
-       2) o alvo embaralha a própria mão (arrastar/tocar para trocar de
-          posição ou botão Embaralhar) e confirma — quem roubou espera;
+       2) o alvo embaralha na própria mão (v66: sem tela separada —
+          reordenar arrastando, tocar em duas para trocar ou botão
+          Embaralhar no bloco da mão) e confirma — quem roubou espera;
        3) quem roubou vê os versos nas posições exatas deixadas e toca
           numa posição para pegar aquela carta de verdade. */
     if (view.pendingEffect && view.pendingEffect.kind === 'shark' &&
@@ -5406,29 +5408,6 @@
               esc(alvoP.name) + ' · ' + alvoP.handCount +
               (alvoP.handCount === 1 ? ' carta' : ' cartas') + '</button>';
           }).join('') + '</div></section>';
-      } else if (pe.phase === 'shuffle' && view.youId === pe.targetId) {
-        html += '<section class="cartao destaque tubarao-cartao ' +
-          'embaralhar-cartao"><h2>🦈 ' + nomeLadrao +
-          ' vai roubar uma carta sua!</h2>' +
-          '<p class="legenda">Embaralhe sua mão e confirme.</p>' +
-          '<div class="embaralhar-mao">' + view.yourHand.map(
-            function (id, idx) {
-              return '<button class="carta-botao embaralhar-carta' +
-                (ui.sharkSwapSel === idx ? ' selecionada' : '') +
-                '" data-action="embaralhar-tocar" data-index="' + idx +
-                '" data-drag="embaralhar" data-drag-ok="1" data-id="' + idx +
-                '" data-drop="posicao" data-posicao="' + idx +
-                '" aria-label="Posição ' + (idx + 1) + ': ' +
-                esc(cardLabel(id)) + '">' +
-                cardImg(id, 'mao-carta') +
-                '<span class="posicao-rotulo">' + (idx + 1) + 'ª</span>' +
-                '</button>';
-            }).join('') + '</div>' +
-          '<div class="acoes">' +
-          '<button class="botao secundario" data-action="embaralhar-botao">' +
-          '🔀 Embaralhar</button>' +
-          '<button class="botao" data-action="embaralhar-pronto">' +
-          'Pronto, pode pegar</button></div></section>';
       } else if (view.youId === pe.playerId &&
           (pe.phase === 'shuffle' ||
            (pe.phase === 'target' && pe.targets.length === 1))) {
@@ -5496,6 +5475,23 @@
        está tracejada; tocar nela desfaz, como tocar no lugar vazio. */
     var tracejadaId = (keepPhase && ui.keepChoice != null)
       ? ui.keepChoice : null;
+    /* v66: sou a vítima do roubo e é hora de embaralhar — embaralho
+       na própria mão, sem tela separada: as cartas já estão aqui.
+       Aviso curto no bloco da mão; os botões vão logo abaixo das
+       cartas. Reordenar arrastando (v59) e tocar em duas para
+       trocar valem como embaralhar manual e mandam a ordem nova
+       replicada (sharkShuffle); a ordem final que eu deixar é a
+       das posições de quem pega. Depois de confirmar (pick), a
+       ordem congela. */
+    var peEmbaralha = view.pendingEffect;
+    var embaralhandoNaMao = !!(peEmbaralha &&
+      peEmbaralha.kind === 'shark' && peEmbaralha.phase === 'shuffle' &&
+      peEmbaralha.targetId === view.youId && view.phase === 'playing');
+    if (embaralhandoNaMao) {
+      html += '<p class="embaralhar-aviso">🦈 ' +
+        esc(playerName(view, peEmbaralha.playerId)) +
+        ' vai roubar uma carta sua — embaralhe sua mão.</p>';
+    }
     if (myTable.length || view.yourHand.length || tracejadaId != null) {
       var podeArrastarMao = myTurn && view.turnPhase === 'action' && !view.pendingEffect;
       /* v59: reordenar a mão arrastando vale a qualquer momento da
@@ -5504,13 +5500,14 @@
          é só de reordenar e nasce "pegando" a carta (para cima na
          fileira recolhida, para o lado na expandida), para a rolagem
          da fileira/fileiras continuar no gesto de sempre. A vítima do
-         roubo, embaralhando ou já confirmada, não reordena pela mão:
-         a ordem final é a do embaralhar dela. */
+         roubo reordena pela mão enquanto
+         embaralha (v66 — é o embaralhar manual dela); depois de
+         confirmar, a ordem congela para quem pega. */
       var peMao = view.pendingEffect;
       var podeReordenar = view.phase === 'playing' &&
         view.yourHand.length > 1 &&
-        !(peMao && peMao.kind === 'shark' && peMao.phase &&
-          peMao.phase !== 'target' && peMao.targetId === view.youId);
+        !(peMao && peMao.kind === 'shark' && peMao.phase === 'pick' &&
+          peMao.targetId === view.youId);
       html += '<div class="mao mao-rolavel"' +
         (ui.maoExpandida && ui.maoAltura
           ? ' style="height:' + Math.round(ui.maoAltura) + 'px"' : '') +
@@ -5523,9 +5520,12 @@
             esc(cardLabel(id)) + ' (baixada; segure para ampliar)">' +
             cardImg(id, 'mini') + '</button>';
         }).join('') +
-        view.yourHand.map(function (id) {
+        view.yourHand.map(function (id, idxMao) {
             return '<button class="carta-botao' +
-            (ui.selected.indexOf(id) !== -1 ? ' selecionada' : '') +
+            (embaralhandoNaMao ? ' embaralhando-mao-carta' : '') +
+            (ui.selected.indexOf(id) !== -1 ||
+              (embaralhandoNaMao && ui.sharkSwapSel === idxMao)
+              ? ' selecionada' : '') +
             (view.canRedoKeep && id === view.canRedoKeep.keptId
             ? ' trocar-escolha' : '') +
             /* v37: anel dourado na última carta juntada à mão */
@@ -5542,7 +5542,11 @@
                 ? ' data-drag="mao" data-drag-ok="1"' +
                   ' data-drag-modo="reordenar"'
                 : '') +
-            '>' + cardImg(id, 'mao-carta') + '</button>';
+            '>' + cardImg(id, 'mao-carta') +
+            (embaralhandoNaMao
+              ? '<span class="posicao-rotulo mao-posicao">' +
+                (idxMao + 1) + 'ª</span>' : '') +
+            '</button>';
       }).join('') +
         (tracejadaId != null
           ? '<button class="carta-botao tracejada-botao" ' +
@@ -5557,6 +5561,14 @@
         '</div>';
     } else {
       html += '<p class="legenda mao-vazia">Nenhuma carta na mão.</p>';
+    }
+    if (embaralhandoNaMao) {
+      html += '<div class="acoes mao-acoes">' +
+        '<button class="botao pequeno secundario" ' +
+        'data-action="embaralhar-botao">🔀 Embaralhar</button>' +
+        '<button class="botao pequeno" ' +
+        'data-action="embaralhar-pronto">Pronto, pode pegar</button>' +
+        '</div>';
     }
     if (myTurn && view.turnPhase === 'action' && !view.pendingEffect) {
       var kind = duoKindOf(ui.selected);
@@ -6265,11 +6277,10 @@
         'outros protegidos/sem cartas — não há escolha: vai ' +
         '<strong>direto para ele embaralhar</strong>. ' +
         'Ele recebe o aviso <strong>com som e vibração</strong> e ' +
-        'embaralha a mão dele — as cartas ficam em fileiras numeradas, ' +
-        'da esquerda para a direita e de cima para baixo, cabendo na ' +
-        'tela sem rolar de lado; arrastando uma carta até outra ' +
-        'posição, tocando em duas cartas ou ' +
-        'no botão <strong>Embaralhar</strong> — e confirma em ' +
+        'embaralha <strong>na própria mão</strong>, sem tela ' +
+        'separada: arrastando as cartas de posição, tocando em duas ' +
+        'cartas para trocar ou no botão <strong>🔀 Embaralhar</strong> ' +
+        'no bloco da mão dele — e confirma em ' +
         '“Pronto, pode pegar”. Aí as cartas dele aparecem viradas, nas ' +
         'posições exatas que ele deixou: toque numa posição e você ' +
         'pega aquela carta de verdade. Escolhido o oponente, não dá ' +
@@ -6762,7 +6773,6 @@
     if (!alvo || !ui.view) return false;
     var view = ui.view;
     var tipo = alvo.getAttribute('data-drop');
-    if (drag.kind === 'embaralhar') return tipo === 'posicao';
     if (drag.kind === 'descarte') return tipo === 'mao';
     if (drag.kind === 'comprada') {
       if (tipo === 'mao') return true;
@@ -6775,6 +6785,7 @@
       return false;
     }
     if (drag.kind === 'mao') {
+      if (drag.modo === 'reordenar') return false;
       if (tipo === 'pilha') {
         /* arrastar de volta a carta recém-pega do descarte */
         return !!view.canUndoDraw && drag.id === view.canUndoDraw.cardId &&
@@ -6918,48 +6929,6 @@
     }
   }
 
-  /* v65: posição do embaralhar sob o dedo — a carta tocada ou, nos
-     vãos entre cartas/fileiras, a posição mais perto do dedo, para
-     soltar nos espaços também trocar (fileiras que cabem na tela,
-     sem rolagem lateral). Fora da área das cartas, nada. */
-  function posicaoEmbaralharSobDedo(x, y) {
-    var alvo = alvoSobDedo(x, y);
-    if (alvo && alvo.getAttribute('data-drop') === 'posicao') return alvo;
-    var area = document.querySelector('.embaralhar-mao');
-    if (!area) return null;
-    var ar = area.getBoundingClientRect();
-    if (x < ar.left - 14 || x > ar.right + 14 ||
-        y < ar.top - 14 || y > ar.bottom + 14) return null;
-    var botoes = area.querySelectorAll('[data-drop="posicao"]');
-    var melhor = null, melhorDist = Infinity;
-    Array.prototype.forEach.call(botoes, function (b) {
-      var r = b.getBoundingClientRect();
-      var dx = x - (r.left + r.width / 2);
-      var dy = y - (r.top + r.height / 2);
-      var d = dx * dx + dy * dy;
-      if (d < melhorDist) { melhorDist = d; melhor = b; }
-    });
-    return melhor;
-  }
-  /* v65: arrastando carta do embaralhar perto da borda de cima/baixo
-     da tela, a página rola sozinha — dá para levar a carta a uma
-     fileira longe sem soltar o dedo */
-  function autoRolarEmbaralhar() {
-    var drag = dragState;
-    if (!drag || !drag.ativo || drag.kind !== 'embaralhar') return;
-    var altura = window.innerHeight || 0;
-    var antes = window.scrollY || window.pageYOffset || 0;
-    if (drag.lastY < 56) window.scrollBy(0, -12);
-    else if (altura && drag.lastY > altura - 56) window.scrollBy(0, 12);
-    else return;
-    if ((window.scrollY || window.pageYOffset || 0) === antes) return;
-    var alvo = posicaoEmbaralharSobDedo(drag.lastX, drag.lastY);
-    document.querySelectorAll('.alvo-hover').forEach(function (el) {
-      if (el !== alvo) el.classList.remove('alvo-hover');
-    });
-    if (alvo) alvo.classList.add('alvo-hover');
-  }
-
   function encerrarArrasto() {
     if (dragState && dragState.ghost) dragState.ghost.remove();
     if (dragState && dragState.insercaoEl) dragState.insercaoEl.remove();
@@ -6970,7 +6939,6 @@
       dragState.origem.classList.remove('arrastando-origem');
     }
     document.body.classList.remove('arrastando');
-    document.body.classList.remove('arrastando-embaralhar');
     limparDestaques();
     dragState = null;
   }
@@ -7002,15 +6970,16 @@
       });
       ordem.splice(ins.index > atual ? ins.index - 1 : ins.index,
         0, drag.id);
-      doAction({ type: 'reorderHand', order: ordem });
-      return;
-    }
-    if (drag.kind === 'embaralhar') {
-      var posAlvo = posicaoEmbaralharSobDedo(x, y);
-      if (posAlvo) {
-        trocarPosicoesEmbaralhar(drag.id,
-          Number(posAlvo.getAttribute('data-posicao')));
-      }
+      /* v66: embaralhando para o roubo, reordenar na mão é o
+         embaralhar manual — vai como sharkShuffle (só a vítima, só
+         nessa fase; ordem replicada igual). Fora disso, reorderHand
+         de sempre. Protocolo inalterado. */
+      var peSoltar = view.pendingEffect;
+      var embaralhandoSoltar = !!(peSoltar && peSoltar.kind === 'shark' &&
+        peSoltar.phase === 'shuffle' &&
+        peSoltar.targetId === view.youId);
+      doAction({ type: embaralhandoSoltar ? 'sharkShuffle' : 'reorderHand',
+        order: ordem });
       return;
     }
     if (!dropValido(drag, alvo)) return;
@@ -7111,10 +7080,7 @@
         return;
       }
       dragState.ativo = true;
-      /* v65: no embaralhar a página continua rolável (fileiras),
-         para a rolagem automática das bordas funcionar */
-      document.body.classList.add(dragState.kind === 'embaralhar'
-        ? 'arrastando-embaralhar' : 'arrastando');
+      document.body.classList.add('arrastando');
       dragState.origem.classList.add('arrastando-origem');
       if (dragState.imgSrc) {
         var ghost = document.createElement('img');
@@ -7127,8 +7093,6 @@
       destacarAlvos(dragState);
       if (dragState.kind === 'mao') {
         dragState.autoTimer = setInterval(autoRolarMao, 50);
-      } else if (dragState.kind === 'embaralhar') {
-        dragState.autoTimer = setInterval(autoRolarEmbaralhar, 50);
       }
     }
     ev.preventDefault();
@@ -7156,9 +7120,6 @@
       } else {
         mostrarInsercao(insercaoMao(ev.clientX, ev.clientY));
       }
-    } else if (dragState.kind === 'embaralhar') {
-      var posHover = posicaoEmbaralharSobDedo(ev.clientX, ev.clientY);
-      if (posHover) posHover.classList.add('alvo-hover');
     } else if (alvo && dropValido(dragState, alvo)) {
       alvo.classList.add('alvo-hover');
     }
@@ -7653,6 +7614,25 @@
         doAction({ type: 'redoKeep' });
         break;
       case 'selecionar-carta': {
+        /* v66: embaralhando na própria mão, tocar em duas cartas
+           troca as posições delas (como na antiga tela separada) */
+        var peTocar = ui.view && ui.view.pendingEffect;
+        if (peTocar && peTocar.kind === 'shark' &&
+            peTocar.phase === 'shuffle' &&
+            peTocar.targetId === ui.view.youId) {
+          var posMaoTocar = ui.view.yourHand.indexOf(Number(id));
+          if (posMaoTocar === -1) break;
+          if (ui.sharkSwapSel == null) {
+            ui.sharkSwapSel = posMaoTocar;
+            render();
+          } else if (ui.sharkSwapSel === posMaoTocar) {
+            ui.sharkSwapSel = null;
+            render();
+          } else {
+            trocarPosicoesEmbaralhar(ui.sharkSwapSel, posMaoTocar);
+          }
+          break;
+        }
         if (!ui.view || ui.view.phase !== 'playing' ||
             ui.view.currentId !== ui.view.youId ||
             ui.view.turnPhase !== 'action' || ui.view.pendingEffect) break;
@@ -7711,19 +7691,6 @@
       case 'roubar-alvo':
         doAction({ type: 'sharkTarget', targetId: id });
         break;
-      case 'embaralhar-tocar': {
-        var posTocar = Number(el.getAttribute('data-index'));
-        if (ui.sharkSwapSel == null) {
-          ui.sharkSwapSel = posTocar;
-          render();
-        } else if (ui.sharkSwapSel === posTocar) {
-          ui.sharkSwapSel = null;
-          render();
-        } else {
-          trocarPosicoesEmbaralhar(ui.sharkSwapSel, posTocar);
-        }
-        break;
-      }
       case 'embaralhar-botao': {
         var ordemNova = ui.view ? ui.view.yourHand.slice() : [];
         for (var bi = ordemNova.length - 1; bi > 0; bi--) {

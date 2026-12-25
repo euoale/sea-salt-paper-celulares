@@ -1202,25 +1202,30 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 
 /* --- v30: roubo do tubarão em fases ---
    Escolher o oponente (com a quantidade de cartas), alvo embaralhando
-   com posições numeradas, e versos nas posições para pegar. */
+   na própria mão (v66) e versos nas posições para pegar. */
 .roubar-alvo-botao .cor-bolinha { margin-right: 0.45rem; }
-/* v65: cartas em fileiras que cabem na largura da tela — sem
-   rolagem lateral (arrastar a carta capturava o gesto e a fileira
-   única não rolava). A ordem das posições continua óbvia: da
-   esquerda para a direita, de cima para baixo, numerada. Vale
-   igual para embaralhar e para os versos de quem pega. */
-.embaralhar-mao, .versos-mao {
+/* v66: a vítima embaralha na própria mão, sem tela separada — aviso
+   curto no bloco da mão, número da posição em cada carta dela e os
+   botões Embaralhar/Pronto logo abaixo das cartas. */
+.embaralhar-aviso {
+  margin: 0.15rem 0 0.35rem; font-weight: 700; line-height: 1.3;
+}
+.embaralhando-mao-carta { position: relative; }
+.mao-posicao {
+  position: absolute; left: 50%; bottom: 0.25rem;
+  transform: translateX(-50%);
+  font-size: 0.78rem; padding: 0.05rem 0.45rem;
+  pointer-events: none;
+}
+/* v65: versos de quem pega em fileiras que cabem na largura da
+   tela, numerados — ordem esquerda→direita, cima→baixo. */
+.versos-mao {
   display: flex; flex-wrap: wrap; justify-content: center;
   gap: 0.55rem; margin: 0.4rem 0 0.2rem; padding: 0.45rem 0.1rem 0.3rem;
 }
-.embaralhar-carta, .verso-botao {
+.verso-botao {
   display: flex; flex-direction: column; align-items: center; gap: 0.25rem;
   flex: none;
-}
-.embaralhar-carta .mao-carta { width: min(19vw, 84px); }
-.embaralhar-carta.selecionada .carta {
-  outline: 3.5px solid var(--alerta); outline-offset: 1px;
-  transform: translateY(-6px);
 }
 .posicao-rotulo {
   font-weight: 800; font-size: 0.85rem; color: var(--azul-escuro);
@@ -1229,7 +1234,7 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 .verso-pequeno { width: min(19vw, 84px); }
 .verso-botao:active .carta-verso { filter: brightness(1.15); }
 @media (min-width: 700px) and (min-height: 600px) {
-  .embaralhar-carta .mao-carta, .verso-pequeno { width: min(13vw, 108px); }
+  .verso-pequeno { width: min(13vw, 108px); }
   .placar-total-numero { font-size: 2.4rem; }
 }
 
