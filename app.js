@@ -42,16 +42,32 @@
   var TARGETS = { 2: 40, 3: 35, 4: 30 };
   /* Cor de cada jogador (bolinha ao lado do nome): paleta das cartas do
      jogo. Nunca duas pessoas com a mesma cor; escolher a cor de outra
-     pessoa troca as cores entre os dois. */
+     pessoa troca as cores entre os dois.
+     v133/item 151: o NOME de cada jogador aparece na cor que ele
+     escolheu. Como algumas cores puras somem no fundo escuro (azul e
+     roxo, por exemplo), cada cor tem a variante `texto` — o mesmo
+     matiz, clareado só o bastante para o nome ficar legível (contraste
+     de pelo menos ~4,6:1 nos fundos escuros do jogo, inclusive o
+     dourado de quem está ganhando). A bolinha e a borda continuam na
+     cor pura (`hex`). `textoToast` é a variante escurecida para o
+     aviso momentâneo, que tem fundo claro. */
   var PLAYER_COLORS = [
-    { id: 'azul', name: 'Azul', hex: '#1f74b5' },
-    { id: 'azul-claro', name: 'Azul claro', hex: '#3fa7dd' },
-    { id: 'amarelo', name: 'Amarelo', hex: '#e9a90c' },
-    { id: 'verde', name: 'Verde', hex: '#1e9e6a' },
-    { id: 'roxo', name: 'Roxo', hex: '#7a56c4' },
-    { id: 'rosa', name: 'Rosa', hex: '#e56b9a' },
-    { id: 'laranja', name: 'Laranja', hex: '#e07b2a' },
-    { id: 'cinza', name: 'Cinza', hex: '#7d8a91' }
+    { id: 'azul', name: 'Azul', hex: '#1f74b5',
+      texto: '#67aee5', textoToast: '#1d6daa' },
+    { id: 'azul-claro', name: 'Azul claro', hex: '#3fa7dd',
+      texto: '#7cc4ec', textoToast: '#1b6f9b' },
+    { id: 'amarelo', name: 'Amarelo', hex: '#e9a90c',
+      texto: '#e9a90c', textoToast: '#886307' },
+    { id: 'verde', name: 'Verde', hex: '#1e9e6a',
+      texto: '#25c081', textoToast: '#177750' },
+    { id: 'roxo', name: 'Roxo', hex: '#7a56c4',
+      texto: '#b39edd', textoToast: '#7954c3' },
+    { id: 'rosa', name: 'Rosa', hex: '#e56b9a',
+      texto: '#eb8cb0', textoToast: '#c72362' },
+    { id: 'laranja', name: 'Laranja', hex: '#e07b2a',
+      texto: '#e69554', textoToast: '#a15517' },
+    { id: 'cinza', name: 'Cinza', hex: '#7d8a91',
+      texto: '#a0a9ae', textoToast: '#606b71' }
   ];
   /* Cores já definidas pelo Alexandre para a turma dele. */
   var DEFAULT_PLAYER_COLORS = {
@@ -1123,7 +1139,7 @@
     if (saiu.length !== 1) return null;
     if (playerCards(ladrao).indexOf(saiu[0]) === -1) return null;
     return { kind: 'perdi', cardId: saiu[0], thiefId: ladrao.id,
-      thiefName: ladrao.name };
+      thiefName: ladrao.name, thiefColor: ladrao.color };
   }
 
   /* Roubo concluído por mim entre o estado anterior e o novo (v69,
@@ -1150,7 +1166,7 @@
     if (saiu.length !== 1) return null;
     if (playerCards(eu).indexOf(saiu[0]) === -1) return null;
     return { kind: 'peguei', cardId: saiu[0], victimId: vitima.id,
-      victimName: vitima.name };
+      victimName: vitima.name, victimColor: vitima.color };
   }
 
   function markConnected(state, playerId, connected) {
@@ -1696,7 +1712,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 132;
+  var VERSAO_ATUAL = 133;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -2265,6 +2281,54 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
+  /* v133/item 151: nome do jogador na cor que ele escolheu (variante
+     `texto`, legível no escuro). Vale para todo lugar onde o nome
+     aparece na tela; trocar a cor redesenha e o nome acompanha na
+     hora, inclusive na troca com outra pessoa. A bolinha ao lado
+     continua onde já existia. */
+  function nomeCorHtml(nome, corId) {
+    return '<span class="nome-jogador" style="color:' +
+      playerColorInfo(corId).texto + '">' + esc(nome) + '</span>';
+  }
+  /* nome a partir do objeto do jogador ({name, color}) */
+  function nomeDeHtml(p) {
+    return nomeCorHtml(p ? p.name : '?', p && p.color);
+  }
+  /* nome a partir do id, dentro da visão */
+  function nomeIdHtml(view, id) {
+    var p = view && view.players
+      ? view.players.filter(function (x) { return x.id === id; })[0]
+      : null;
+    return nomeDeHtml(p);
+  }
+  /* nome dentro de frase pronta (faixinha da última ação: "roubou uma
+     carta de Fulano"): escapa a frase e colore cada nome de jogador
+     que aparecer nela, do mais longo para o mais curto, sem colorir
+     duas vezes o mesmo trecho. */
+  function colorirNomesHtml(view, texto) {
+    var html = esc(texto);
+    if (!view || !view.players) return html;
+    var jogadores = view.players.slice().sort(function (a, b) {
+      return String(b.name).length - String(a.name).length;
+    });
+    var marcas = [];
+    jogadores.forEach(function (p, i) {
+      var nomeEsc = esc(p.name);
+      if (!nomeEsc || html.indexOf(nomeEsc) === -1) return;
+      var marca = '\u0001' + i + '\u0002';
+      marcas.push({ marca: marca, html: nomeDeHtml(p) });
+      html = html.split(nomeEsc).join(marca);
+    });
+    marcas.forEach(function (m) {
+      html = html.split(m.marca).join(m.html);
+    });
+    return html;
+  }
+  /* nome no aviso momentâneo (fundo claro): variante escurecida */
+  function nomeCorToastHtml(nome, corId) {
+    return '<span class="nome-jogador" style="color:' +
+      playerColorInfo(corId).textoToast + '">' + esc(nome) + '</span>';
+  }
   /* v100/item 115 (adendo): legenda momentânea do peixe, só na tela
      de quem usou — "Uma carta foi comprada do baralho", ligeiramente
      acima do bloco da mão, sem bloquear toque e sem cobrir a pílula
@@ -2449,6 +2513,14 @@
   var toastTimer = null;
   function toast(msg, ms) {
     $toast.textContent = msg;
+    $toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { $toast.classList.remove('show'); },
+      ms || 4200);
+  }
+  /* mesmo aviso, com HTML já escapado (nome do jogador na cor dele) */
+  function toastHtml(html, ms) {
+    $toast.innerHTML = html;
     $toast.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { $toast.classList.remove('show'); },
@@ -2673,7 +2745,7 @@
       'placeholder="Escreva seu nome" value="' + esc(name || '') + '" ' +
       'autocomplete="name"' + (extraAttrs || '') +
       ' style="--cor-escolhida:' + info.hex + ';border-color:' +
-      info.hex + '">' +
+      info.hex + ';color:' + info.texto + '">' +
       '</div>';
   }
   /* v104/item 120: expansões da tela inicial — uma por vez, com
@@ -2740,6 +2812,7 @@
     var campo = document.getElementById('nome');
     if (campo) {
       campo.style.borderColor = info.hex;
+      campo.style.color = info.texto;
       campo.style.setProperty('--cor-escolhida', info.hex);
     }
     /* chip do nome que está no campo acompanha a cor, sem poluir */
@@ -2793,7 +2866,7 @@
           ';box-shadow:inset 0 0 0 1.5px ' + info.hex + '"' : '') + '>' +
         (padrao ? '<span class="cor-bolinha mini" style="background-color:' +
           playerColorInfo(padrao).hex + '"></span>' : '') +
-        esc(n) + '</button>';
+        nomeCorHtml(n, escolhido ? atual : padrao) + '</button>';
     }).join('');
   }
   function bindNomeCorInicial() {
@@ -2963,8 +3036,10 @@
     var aviso = ui.rouboAvisos.shift();
     ui.rouboAtual = aviso;
     var titulo = aviso.kind === 'peguei'
-      ? '🦈 Você pegou esta carta de ' + esc(aviso.victimName)
-      : '🦈 ' + esc(aviso.thiefName) + ' pegou esta carta de você';
+      ? '🦈 Você pegou esta carta de ' +
+        nomeCorHtml(aviso.victimName, aviso.victimColor)
+      : '🦈 ' + nomeCorHtml(aviso.thiefName, aviso.thiefColor) +
+        ' pegou esta carta de você';
     openModal('<div class="roubo-aviso" data-action="fechar-roubo">' +
       '<h2>' + titulo + '</h2>' +
       cardImg(aviso.cardId, 'roubo-carta') +
@@ -3196,7 +3271,10 @@
     if (cause.kind === 'action' && cause.action &&
         cause.action.type === 'addPlayer' && cause.actor !== ui.myId) {
       var np = findPlayer(state, cause.actor);
-      if (np) toast(np.name + ' entrou na sala!');
+      if (np) {
+        toastHtml(nomeCorToastHtml(np.name, np.color) +
+          ' entrou na sala!');
+      }
     }
     persistGame();
     if (ui.view) render();
@@ -3893,7 +3971,7 @@
       })[0];
       var atual = dono && dono.id === me.id;
       var sub = atual ? 'sua cor'
-        : dono ? esc(dono.name) + ' · trocar' : 'livre';
+        : dono ? nomeDeHtml(dono) + ' · trocar' : 'livre';
       return '<button type="button" class="cor-opcao' +
         (atual ? ' atual' : '') + '" data-action="trocar-cor" data-cor="' +
         c.id + '" aria-label="' + esc(c.name) + (atual ? ' (sua cor)' :
@@ -3915,7 +3993,7 @@
     if (!ui.view || !ui.view.players) return '';
     var chips = ui.view.players.map(function (p) {
       return '<span class="chip-entrou' + (p.connected ? '' : ' fora') + '">' +
-        colorDotHtml(p, ui.view) + esc(p.name) +
+        colorDotHtml(p, ui.view) + nomeDeHtml(p) +
         (p.id === ui.view.youId ? ' (você)' : '') +
         (p.connected ? '' : ' · desconectado') + '</span>';
     }).join('');
@@ -4439,15 +4517,17 @@
        descritivas: só os botões. */
     var salvaHtml = '';
     if (saved) {
-      var nomes = saved.players.map(function (pl) {
-        return pl.name;
+      var coresSalvas = assignedPlayerColors(saved);
+      var nomesHtml = saved.players.map(function (pl) {
+        return nomeCorHtml(pl.name, coresSalvas[pl.id]);
       }).join(', ');
-      var detalhe = saved.phase === 'lobby'
-        ? 'Sala aberta · ' + nomes
+      var detalheHtml = saved.phase === 'lobby'
+        ? 'Sala aberta · ' + nomesHtml
         : (saved.phase === 'matchEnd' ? 'Partida encerrada'
             : 'Rodada ' + saved.round) + ' · ' +
           saved.players.map(function (pl) {
-            return pl.name + ' ' + (pl.total || 0);
+            return nomeCorHtml(pl.name, coresSalvas[pl.id]) + ' ' +
+              (pl.total || 0);
           }).join(' · ');
       salvaHtml =
         '<button class="botao grande inicio-opcao opcao-salva" ' +
@@ -4457,8 +4537,8 @@
         '">Continuar partida salva</button>' +
         inicioPainelHtml('salva',
           '<div class="inicio-painel-caixa caixa-salva">' +
-          '<p class="inicio-salva-nomes">' + esc(nomes) + '</p>' +
-          '<p class="legenda inicio-salva-detalhe">' + esc(detalhe) +
+          '<p class="inicio-salva-nomes">' + nomesHtml + '</p>' +
+          '<p class="legenda inicio-salva-detalhe">' + detalheHtml +
           '</p>' +
           '<button class="botao grande opcao-salva" ' +
           'data-action="continuar-salva">Continuar esta partida</button>' +
@@ -5688,7 +5768,7 @@
           ? 'atual' : '') + '" style="--cor-jogador:' +
         playerColorInfo(p.color).hex + '">' +
         '<div class="jogador-topo">' + colorDotHtml(p, view) +
-        '<strong>' + esc(p.name) + '</strong>' + badges + cartas + '</div>' +
+        '<strong>' + nomeDeHtml(p) + '</strong>' + badges + cartas + '</div>' +
         (actions ? '<div class="acoes">' + actions + '</div>' : '') + '</li>';
     }).join('') + '</ul>';
   }
@@ -5719,7 +5799,7 @@
       '<div class="jogadores-duplas-topo">' +
       '<span class="cor-bolinha mini" style="background-color:' +
       playerColorInfo(p.color).hex + '"></span>' +
-      '<strong>' + esc(p.name) + '</strong>' +
+      '<strong>' + nomeDeHtml(p) + '</strong>' +
       '<button class="jogadores-duplas-fechar" ' +
       'data-action="fechar-duplas-jogador" aria-label="Fechar as duplas de ' +
       esc(p.name) + '">×</button></div>';
@@ -5807,8 +5887,8 @@
     if (view.phase !== 'playing') return '';
     if (view.pendingEffect && view.pendingEffect.kind === 'shark') {
       var peI = view.pendingEffect;
-      var ladrao = esc(playerName(view, peI.playerId));
-      var alvoI = peI.targetId ? esc(playerName(view, peI.targetId)) : '';
+      var ladrao = nomeIdHtml(view, peI.playerId);
+      var alvoI = peI.targetId ? nomeIdHtml(view, peI.targetId) : '';
       if (peI.phase === 'shuffle') {
         if (view.youId === peI.targetId) {
           return '<strong>🦈 ' + ladrao + ' vai roubar uma carta sua!</strong>';
@@ -5821,7 +5901,7 @@
       if (peI.targets && peI.targets.length === 1) {
         /* alvo único (v53): sem escolha, vai direto para ele embaralhar */
         return '🦈 ' + ladrao + ' vai roubar uma carta de ' +
-          esc(playerName(view, peI.targets[0])) + '.';
+          nomeIdHtml(view, peI.targets[0]) + '.';
       }
       return '🦈 ' + ladrao + ' está escolhendo de quem roubar.';
     }
@@ -6163,7 +6243,9 @@
     }
     return '<p class="recentes"><span class="cor-bolinha mini" ' +
       'style="background-color:' + playerColorInfo(ra.color).hex +
-      '"></span><strong>' + esc(ra.name) + ':</strong> ' + linha + '</p>';
+      '"></span><strong>' + nomeCorHtml(ra.name, ra.color) +
+      ':</strong> ' + colorirNomesHtml(view, texto) +
+      (cartas != null ? linha.slice(esc(texto).length) : '') + '</p>';
   }
 
   /* Bloco do topo como área pop-up (v43): recolhido, é só uma linha
@@ -7486,7 +7568,7 @@
       html += '<div class="borda-ultima-chance" aria-hidden="true"></div>' +
         '<div class="ultima-chance-aviso" role="alert">' +
         '<strong>MAIS UMA VEZ DE CADA (' +
-        esc(playerName(view, view.ultimaChance.bettorId)) +
+        nomeIdHtml(view, view.ultimaChance.bettorId) +
         ')</strong></div>';
     }
 
@@ -7494,8 +7576,10 @@
        para o cabeçalho, junto do Placar; Sair continua discreto aqui).
        Sem a meta (informação desnecessária aqui, a pedido dele). */
     var vezTexto = view.phase === 'playing'
-      ? (myTurn ? 'Sua vez' : 'Vez de ' + esc(playerName(view, view.currentId)))
+      ? (myTurn ? 'Sua vez' : 'Vez de ' + playerName(view, view.currentId))
       : view.phase === 'roundEnd' ? 'Fim da rodada' : 'Fim da partida';
+    var vezHtml = view.phase === 'playing' && !myTurn
+      ? 'Vez de ' + nomeIdHtml(view, view.currentId) : esc(vezTexto);
     var instrucao = instructionHtml(view);
     /* v43: bloco do topo como pop-up — expandido na novidade, recolhido
        numa linha fininha quando a informação fica estática; tocar na
@@ -7509,7 +7593,7 @@
       'aria-label="Rodada ' + view.round + ', ' +
       (myTurn ? 'sua vez' : vezTexto) +
       '. Toque para mostrar ou esconder a última ação">' +
-      '<span>Rodada ' + view.round + ' · ' + vezTexto +
+      '<span>Rodada ' + view.round + ' · ' + vezHtml +
       ' <span class="topo-seta" aria-hidden="true">▾</span></span>' +
       /* v60: jogadores escondidos atrás da palavra "Jogadores",
          apagada para não chamar atenção; tocar abre a janelinha
@@ -7703,10 +7787,11 @@
     if (view.pendingEffect && view.pendingEffect.kind === 'shark' &&
         view.phase === 'playing') {
       var pe = view.pendingEffect;
-      var nomeLadrao = esc(playerName(view, pe.playerId));
-      var nomeAlvo = pe.targetId ? esc(playerName(view, pe.targetId))
-        : (pe.phase === 'target' && pe.targets && pe.targets.length === 1
-          ? esc(playerName(view, pe.targets[0])) : '');
+      var nomeAlvoId = pe.targetId ||
+        (pe.phase === 'target' && pe.targets && pe.targets.length === 1
+          ? pe.targets[0] : null);
+      var nomeAlvo = nomeAlvoId ? playerName(view, nomeAlvoId) : '';
+      var nomeAlvoHtml = nomeAlvoId ? nomeIdHtml(view, nomeAlvoId) : '';
       if (pe.phase === 'target' && view.youId === pe.playerId &&
           pe.targets.length > 1) {
         html += '<section class="cartao destaque tubarao-cartao">' +
@@ -7719,7 +7804,7 @@
               'data-action="roubar-alvo" data-id="' + id + '">' +
               '<span class="cor-bolinha mini" style="background-color:' +
               playerColorInfo(alvoP.color).hex + '"></span>' +
-              esc(alvoP.name) + ' · ' + alvoP.handCount +
+              nomeDeHtml(alvoP) + ' · ' + alvoP.handCount +
               (alvoP.handCount === 1 ? ' carta' : ' cartas') + '</button>';
           }).join('') + '</div></section>';
       } else if (view.youId === pe.playerId &&
@@ -7730,7 +7815,7 @@
            Depois de escolhido o alvo não há cancelar o roubo, e a tela
            de aguardar é só esta linha, sem descrição (pedido dele) */
         html += '<section class="cartao destaque tubarao-cartao">' +
-          '<h2>Aguardando ' + nomeAlvo + ' embaralhar.</h2></section>';
+          '<h2>Aguardando ' + nomeAlvoHtml + ' embaralhar.</h2></section>';
       } else if (pe.phase === 'pick' && view.youId === pe.playerId) {
         /* v92 (pedido dele): as cartas do oponente ocupam a tela
            toda — nesse momento mesa/baralho/mão não importam; o que
@@ -7755,8 +7840,8 @@
             'ª</span></button>';
         }
         html += '<section class="roubo-tela-cheia" role="dialog" ' +
-          'aria-label="Cartas de ' + nomeAlvo + '">' +
-          '<h2 class="roubo-tela-titulo">Cartas de ' + nomeAlvo +
+          'aria-label="Cartas de ' + esc(nomeAlvo) + '">' +
+          '<h2 class="roubo-tela-titulo">Cartas de ' + nomeAlvoHtml +
           '</h2>' +
           '<div class="roubo-tela-grade" style="' +
           'grid-template-columns:repeat(' + layoutRoubo.colunas +
@@ -7819,7 +7904,7 @@
       peEmbaralha.targetId === view.youId && view.phase === 'playing');
     if (embaralhandoNaMao) {
       html += '<p class="embaralhar-aviso">🦈 ' +
-        esc(playerName(view, peEmbaralha.playerId)) +
+        nomeIdHtml(view, peEmbaralha.playerId) +
         ' vai roubar uma carta sua — embaralhe sua mão.</p>';
     }
     /* v77: embaralhando para o roubo, as duplas já baixadas somem do
@@ -8003,7 +8088,7 @@
             '<span class="cor-bolinha mini" style="background-color:' +
             playerColorInfo(p.color).hex + '"></span>' +
             (lider ? '<span class="placar-coroa" aria-hidden="true">👑</span>' : '') +
-            '<strong>' + esc(p.name) + '</strong>' +
+            '<strong>' + nomeDeHtml(p) + '</strong>' +
             (lider ? '<span class="selo ganhando">' + seloLider + '</span>' : '') +
             '</div>' +
             '<div class="placar-total-numero">' + p.total +
@@ -8016,7 +8101,7 @@
           return '<th' + (ehLider(p) ? ' class="lider"' : '') +
             '><span class="cor-bolinha mini" style="background-color:' +
             playerColorInfo(p.color).hex + '"></span> ' +
-            (ehLider(p) ? '👑 ' : '') + esc(p.name) + '</th>';
+            (ehLider(p) ? '👑 ' : '') + nomeDeHtml(p) + '</th>';
         }).join('') +
         '</tr></thead><tbody>' +
         view.history.map(function (h, hi) {
@@ -8205,7 +8290,7 @@
       return '<div class="resultado-jogador"><div class="jogador-topo">' +
         '<span class="cor-bolinha" style="background-color:' +
         playerColorInfo(e.color).hex + '"></span>' +
-        '<strong>' + esc(e.name) + '</strong>' +
+        '<strong>' + nomeCorHtml(e.name, e.color) + '</strong>' +
         '<span class="pontos">' + ganho + ' · total ' + e.total + '</span></div>' +
         '<div class="mesa">' + cards.map(function (id) {
           return cardImg(id, 'mini');
@@ -8406,7 +8491,8 @@
         '<div class="podio-avatar" style="background-color:' +
         playerColorInfo(r.color).hex + '" aria-hidden="true">' +
         inicial(r.name) + '</div>' +
-        '<div class="podio-nome">' + esc(r.name) + '</div>' +
+        '<div class="podio-nome">' + nomeCorHtml(r.name, r.color) +
+        '</div>' +
         '<div class="podio-pontos">' + r.total + ' pts</div>' +
         '<div class="podio-base">' + r.posicao + 'º</div></div>';
     };
@@ -8414,7 +8500,7 @@
     var naLinha = rows.filter(function (r) { return r.slot === 'linha'; });
     var subtitulo = view.tie
       ? 'Empate no topo!'
-      : esc(playerName(view, view.winnerId)) + ' venceu!';
+      : nomeIdHtml(view, view.winnerId) + ' venceu!';
     return '<div class="podio-veu" data-action="fechar-podio" ' +
       'role="dialog" aria-label="Pódio: ' +
       esc(rows.map(function (r) {
@@ -8433,7 +8519,8 @@
         return '<p class="podio-quarto">' +
           '<span class="cor-bolinha mini" style="background-color:' +
           playerColorInfo(r.color).hex + '"></span> ' + r.posicao +
-          'º ' + esc(r.name) + ' · ' + r.total + ' pts</p>';
+          'º ' + nomeCorHtml(r.name, r.color) + ' · ' + r.total +
+          ' pts</p>';
       }).join('') +
       '</div>' +
       '<p class="podio-dica">Toque para ver o resultado</p></div>';
@@ -8444,7 +8531,8 @@
     if (!r) return '';
     var fimPartida = view.phase === 'matchEnd';
     var title = fimPartida
-      ? (view.tie ? 'Empate!' : esc(playerName(view, view.winnerId)) + ' venceu a partida!')
+      ? (view.tie ? 'Empate!'
+          : nomeIdHtml(view, view.winnerId) + ' venceu a partida!')
       : 'Fim da rodada ' + view.round;
     var controls = view.phase === 'roundEnd'
       ? '<button class="botao grande" data-action="proxima-rodada">Próxima rodada</button>'
@@ -8457,7 +8545,7 @@
       '<h2>' + title + '</h2>' +
       '<p class="legenda">' + roundReasonText(r.reason, r.betWon,
         r.reason === 'encerrada'
-          ? { nome: esc(playerName(view, r.endedById)),
+          ? { nome: nomeIdHtml(view, r.endedById),
               rodadaEmAndamento: !!r.rodadaEmAndamento }
           : null) + '</p>' +
       metaPlacarHtml(view) +
@@ -8479,7 +8567,12 @@
       corpo = '<p class="legenda">Esta rodada é de uma versão anterior e ' +
         'o resumo detalhado não foi guardado. O que ficou:</p>' +
         '<ul class="itens">' + (h.scores || []).map(function (s) {
-          return '<li><strong>' + esc(s.name) + '</strong>: +' + s.gained +
+          var dono = view.players.filter(function (x) {
+            return x.id === s.playerId;
+          })[0];
+          return '<li><strong>' +
+            nomeCorHtml(s.name, dono && dono.color) +
+            '</strong>: +' + s.gained +
             ' · total ' + s.total + '</li>';
         }).join('') + '</ul>';
     }
@@ -11040,7 +11133,10 @@
           })[0];
           doAction({ type: 'setColor', color: corNova });
           if (donoCor) {
-            toast('Você e ' + donoCor.name + ' trocaram de cor.');
+            /* depois da troca, a cor dele é a que era minha */
+            toastHtml('Você e ' +
+              nomeCorToastHtml(donoCor.name, eu.color) +
+              ' trocaram de cor.');
           }
         }
         break;

@@ -1055,7 +1055,16 @@ body.arrastando { overflow: hidden; }
 .chip-entrou .ponto {
   width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--verde);
 }
-.chip-entrou.fora { opacity: 0.65; }
+.chip-entrou.fora { color: var(--texto-suave); }
+/* v133/item 151: nome de cada jogador na cor que ele escolheu
+   (variante clareada no app.js, legível no fundo escuro) */
+.nome-jogador { font-weight: inherit; }
+/* na pílula "MAIS UMA VEZ DE CADA", o fundo é rosa-coral: o nome
+   ganha um fundinho escuro para a cor dele continuar legível */
+.ultima-chance-aviso .nome-jogador {
+  background: rgba(0, 0, 0, 0.45); border-radius: 999px;
+  padding: 0.02em 0.4em;
+}
 .chip-entrou.fora .ponto { background: var(--alerta); }
 
 /* --- v22: paleta do jogo aparecendo de verdade ---
@@ -2397,7 +2406,9 @@ button.dupla-descida:focus-visible {
   text-align: center;
 }
 .podio-titulo { margin: 0.1rem 0 0.15rem; color: #fff; font-size: 1.35rem; }
-.podio-subtitulo { margin: 0 0 0.4rem; opacity: 0.88; font-weight: 600; }
+.podio-subtitulo {
+  margin: 0 0 0.4rem; font-weight: 600; color: var(--texto-suave);
+}
 .podio-palco {
   position: relative; height: 302px; max-width: 520px; margin: 0 auto;
 }
@@ -2455,7 +2466,7 @@ button.dupla-descida:focus-visible {
   background: linear-gradient(180deg, #e0a06a, #b56f35);
 }
 .podio-quarto {
-  margin: 0.55rem 0 0; font-weight: 700; opacity: 0.92;
+  margin: 0.55rem 0 0; font-weight: 700; color: var(--texto-suave);
   display: flex; align-items: center; justify-content: center; gap: 0.4rem;
 }
 .podio-confete {

@@ -78,7 +78,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **132**; quem estiver numa versão antiga
+   é a **133**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -669,6 +669,12 @@ Paulo verde; os outros recebem uma cor livre.
 Nunca duas pessoas com a mesma cor: tocar na própria bolinha abre o
 seletor e escolher a cor de outra pessoa **troca** as cores entre os
 dois. A cor fica no estado replicado, igual para todos os dispositivos.
+Desde a versão 133, o **nome de cada jogador aparece na cor que ele
+escolheu** em toda a tela (sala/convite, Jogadores, placar, faixinha da
+última ação, "MAIS UMA VEZ DE CADA (nome)", roubo, resumo da rodada,
+pódio e avisos), além da bolinha; no fundo escuro vale uma variante
+clareada do mesmo matiz, para o nome continuar legível, e trocar de
+cor (inclusive trocando com outra pessoa) muda o nome na hora.
 
 ## Arquivos
 
