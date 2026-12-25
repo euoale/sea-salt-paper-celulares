@@ -303,15 +303,18 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
    (360x503), e o verso aparecia maior que as outras cartas. Agora ele
    ocupa exatamente a mesma caixa de uma frente (mesma largura e
    altura na mesa, no roubo e no Como jogar), com o desenho inteiro
-   dentro, sem distorcer e sem aparar nada: object-fit contain, e a
-   sobra lateral de ~3% de cada lado é preenchida com o creme da
-   margem da própria imagem, como uma borda um pouco mais grossa. */
+   dentro, sem distorcer e sem aparar nada: object-fit contain.
+   v44: a sobra lateral de ~3% de cada lado era creme e parecia uma
+   borda branca, confundindo com a frente; agora o preenchimento e a
+   moldura são o azul-marinho profundo do próprio verso. */
 .carta-verso {
   display: block;
   width: min(25vw, 118px); margin: 0 auto;
   aspect-ratio: 360 / 503;
   object-fit: contain;
-  background: #f3ead8;
+  background: #0a2e4f;
+  border: 2px solid #0a2e4f;
+  box-sizing: border-box;
   border-radius: 8px;
   box-shadow: var(--sombra);
 }
