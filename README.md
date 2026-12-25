@@ -19,7 +19,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 
 ## Como jogar
 
-1. A **tela inicial** (versão 104; cores dos três botões corrigidas na versão 105 e escrita branca nos três na versão 106) tem o nome editável com o **círculo
+1. A **tela inicial** (versão 104; cores dos três botões corrigidas na versão 105, escrita branca nos três na versão 106 e ícones de “Como jogar”/“Ver o vídeo” na versão 107) tem o nome editável com o **círculo
    da cor ao lado** (tocar nele abre a fileira das 8 cores embaixo do
    campo; a borda acompanha a cor escolhida) e **três botões do mesmo
    tamanho**, um embaixo do outro: **“Continuar partida salva”**
@@ -168,8 +168,12 @@ cifrado. Precisa de **internet nos dispositivos**.
   da abertura da página), com **capítulos tocáveis**, toque à
   esquerda/direita para **voltar/avançar 10 segundos**, play/pause
   e barra de progresso; abrir/fechar não cancela a contagem de
-  finalizar. Nas telas de antes da partida, “Como jogar · Ver o
-  vídeo” aparece discreto no rodapé, junto do rodapé de versão.
+  finalizar. Nas telas de antes da partida, **“Como jogar”** (livrinho
+  aberto com interrogação) e **“Ver o vídeo”** (telinha com play)
+  aparecem como desenho singelo com o nome embaixo, lado a lado e
+  centrados embaixo dos botões principais — sem contorno de botão,
+  com destaque suficiente para perceber que ali há conteúdo, sem
+  competir com os três botões (versão 107).
 - **Arraste** a carta de cima de um descarte para a sua mão — basta
   **parte dela** entrar na área do bloco da mão e soltar, não precisa o
   dedo chegar lá (o bloco acende quando a carta já está sobre ele) — ou

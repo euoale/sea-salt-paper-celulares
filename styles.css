@@ -1368,17 +1368,30 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   .caminhos { grid-template-columns: 1fr 1fr; align-items: stretch; }
 }
 
-/* "Como jogar": linkzinho pequeno e apagado no rodapé das telas,
-   sem botão grande — acessível para quem procurar, sem chamar atenção */
-.regras-discreto { text-align: center; margin: 0; }
-.regras-link {
-  background: none; border: none; cursor: pointer;
-  color: var(--texto-suave); opacity: 0.8;
-  font-size: 0.85rem; font-weight: 500;
-  text-decoration: underline; text-underline-offset: 3px;
-  padding: 0.4rem 0.7rem;
+/* v107/item 123: "Como jogar" e "Ver o vídeo" como desenho singelo
+   + nome embaixo, lado a lado e centrados — sem contorno nem fundo
+   de botão, destaque suficiente para perceber que ali há conteúdo,
+   sem competir com os três botões principais. Área de toque
+   confortável (largura/altura mínimas) mesmo com ícone pequeno. */
+.regras-atalhos {
+  display: flex; justify-content: center; gap: 2.1rem;
+  margin: 0.15rem 0 0;
 }
-.regras-link:active { opacity: 1; }
+.regras-atalho {
+  background: none; border: none; cursor: pointer;
+  color: var(--texto); font: inherit;
+  display: flex; flex-direction: column; align-items: center;
+  gap: 0.3rem; padding: 0.35rem 0.5rem;
+  min-width: 4.5rem; min-height: 4rem;
+  font-size: 0.82rem; font-weight: 700; line-height: 1.15;
+  -webkit-tap-highlight-color: transparent;
+}
+.regras-atalho-icone { width: 34px; height: 34px; display: block; }
+.regras-atalho:active { opacity: 0.65; }
+.regras-atalho:focus-visible {
+  outline: 2px solid var(--dourado); outline-offset: 2px;
+  border-radius: 10px;
+}
 
 /* --- v30: placar com total separado e líder evidente ---
    A somatória é um número grande e separado (bloco de totais em cima,
@@ -1867,8 +1880,7 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   box-shadow: 0 6px 14px rgba(13, 42, 64, 0.4);
 }
 
-/* v88: "Como jogar · Ver o vídeo" discreto pré-partida */
-.regras-discreto-sep { opacity: 0.55; margin: 0 0.35rem; }
+/* v88: vídeo pré-partida; v107: atalhos com desenho (acima) */
 .tela-inclinada-esq { transform: rotate(-3deg); }
 .tela-inclinada-dir { transform: rotate(3deg); }
 

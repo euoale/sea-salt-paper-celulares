@@ -1278,9 +1278,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=106 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=107 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=106#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=107#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -3808,15 +3808,39 @@
     return renderGame();
   }
 
-  /* "Como jogar" bem discreto nas telas de antes da partida (inicial e
-     sala): linkzinho pequeno e apagado no rodapé, sem botão grande.
-     Na mesa (v56) ele fica oculto no nome do jogo, no cabeçalho. */
-  function regrasDiscretoHtml() {
-    return '<p class="regras-discreto"><button class="regras-link" ' +
-      'data-action="regras">Como jogar</button>' +
-      '<span class="regras-discreto-sep" aria-hidden="true">·</span>' +
-      '<button class="regras-link" data-action="ver-video">' +
-      'Ver o vídeo</button></p>';
+  /* v107/item 123: "Como jogar" e "Ver o vídeo" nas telas de antes
+     da partida (inicial e sala) viraram desenho singelo + nome
+     embaixo, lado a lado e centrados embaixo dos botões principais
+     — sem contorno nem fundo de botão (a prévia com botões
+     contornados foi rejeitada), mas com destaque suficiente para a
+     pessoa perceber que ali há conteúdo, sem competir com os três
+     botões. Livrinho aberto com interrogação dourada e telinha com
+     play rosa-coral, SVG embutido (sem emoji). Na mesa (v56) eles
+     continuam ocultos no nome do jogo, no cabeçalho (pop-up do
+     título inalterado). */
+  function regrasAtalhosHtml() {
+    var livrinho =
+      '<svg class="regras-atalho-icone" viewBox="0 0 48 48" ' +
+      'aria-hidden="true" focusable="false">' +
+      '<path d="M10 8h13v32H10z" fill="#f4ecd8" stroke="#b09a6a" ' +
+      'stroke-width="1.5"></path>' +
+      '<path d="M25 8h13v32H25z" fill="#e8dcc0" stroke="#b09a6a" ' +
+      'stroke-width="1.5"></path>' +
+      '<path d="M23 8v32" stroke="#b09a6a" stroke-width="2"></path>' +
+      '<circle cx="31.5" cy="19" r="6.5" fill="#f2c230"></circle>' +
+      '<text x="31.5" y="23.5" text-anchor="middle" font-size="11" ' +
+      'font-weight="900" fill="#1a1400">?</text></svg>';
+    var telinha =
+      '<svg class="regras-atalho-icone" viewBox="0 0 48 48" ' +
+      'aria-hidden="true" focusable="false">' +
+      '<rect x="6" y="11" width="36" height="26" rx="6" ' +
+      'fill="#123f63" stroke="#7fc8bc" stroke-width="2.5"></rect>' +
+      '<path d="M21 18l11 6-11 6z" fill="#e04a63"></path></svg>';
+    return '<div class="regras-atalhos">' +
+      '<button class="regras-atalho" data-action="regras">' +
+      livrinho + '<span>Como jogar</span></button>' +
+      '<button class="regras-atalho" data-action="ver-video">' +
+      telinha + '<span>Ver o vídeo</span></button></div>';
   }
 
   /* Quem abre o link/QR de convite cai direto aqui: só colocar o nome e
@@ -3838,7 +3862,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 106</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 107</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3914,8 +3938,8 @@
         '<button class="botao grande roxo-entrar" ' +
         'data-action="entrar-sala">Entrar com link ou QR Code</button>' +
         '</div>') +
-      '</div></section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 106</p>';
+      '</div></section>' + regrasAtalhosHtml() +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 107</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5145,8 +5169,8 @@
       '<div class="linha-info"><h1>Sala</h1>' +
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
-      '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 106</p>';
+      '</section>' + regrasAtalhosHtml() +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 107</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
