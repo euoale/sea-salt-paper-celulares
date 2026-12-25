@@ -49,7 +49,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **70**; quem estiver numa versão antiga
+   anterior. A versão atual é a **71**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -138,11 +138,11 @@ cifrado. Precisa de **internet nos dispositivos**.
   para **trocar a escolha** tocando na carta comprada ou na que foi para
   a pilha (as duas voltam para a frente). Com **7+ pontos**
   (STOP/ÚLTIMA CHANCE disponíveis, mesmo tendo dupla também), a contagem
-  de finalização é de **5 segundos** e o aviso diz que você pode usar
+  de finalização é de **15 segundos** e o aviso diz que você pode usar
   **STOP** ou **ÚLTIMA CHANCE**: tocar em qualquer parte da tela cancela
-  a contagem e volta para a escolha, sem desfazer a compra; se você não
-  declarar nem baixar dupla, a contagem volta depois de um respiro curto
-  (4 segundos) e a vez passa se não tocar de novo. Vale ao descartar a
+  a contagem e volta para a escolha, sem desfazer a compra; ela só volta
+  depois de **30 segundos** (tocar de novo renova esse tempo) e, se você
+  não declarar nem baixar dupla, a vez passa. Vale ao descartar a
   comprada, pegar do descarte e pegar a carta do caranguejo. Na última
   vez da ÚLTIMA CHANCE de outro jogador, onde declarar não é opção, nada
   muda. A última carta
@@ -155,12 +155,14 @@ cifrado. Precisa de **internet nos dispositivos**.
   passa a vez.
 - Pegou do descarte sem querer? Toque em qualquer parte da tela durante a
   contagem de 3 segundos e a carta volta para a pilha. Com dupla para
-  baixar (sem 7+) ou depois de cancelar a contagem de 5 segundos dos 7+,
+  baixar (sem 7+) ou depois de cancelar a contagem de 15 segundos dos 7+,
   antes de baixar dupla ainda dá para **arrastar a carta de volta para a
   pilha** (ou tocar em “Devolver à pilha”) e comprar de novo.
-- Depois de baixar dupla e não querer mais nada, a contagem de 3 segundos
-  finaliza sozinha; tocar nela cancela a finalização automática e abre um
-  respiro curto para decidir — se não declarar nem baixar outra dupla, a
+- Depois de baixar dupla e não querer mais nada, a contagem finaliza
+  sozinha (3 segundos, ou 15 com STOP/ÚLTIMA CHANCE disponíveis);
+  tocar nela cancela a finalização automática e abre um respiro para
+  decidir — curto no caso comum, de 30 segundos decidindo declarar,
+  renovado ao tocar de novo. Se não declarar nem baixar outra dupla, a
   contagem recomeça sozinha e a vez passa. Declarar STOP/ÚLTIMA CHANCE e
   baixar dupla não têm contagem de desfazer.
 - **Modo escuro:** botão no topo da tela; começa seguindo o sistema do
@@ -177,7 +179,7 @@ cifrado. Precisa de **internet nos dispositivos**.
   segundos** — tocando fora, cancela e dá para escolher outra ali mesmo;
   sem tocar, a carta vai para a sua mão sem mostrar aos outros, o resto
   volta na mesma ordem e a vez passa (se ficar com 7+, entra a contagem
-  de 5 segundos avisando do STOP/ÚLTIMA CHANCE; com outra dupla para
+  de 15 segundos avisando do STOP/ÚLTIMA CHANCE; com outra dupla para
   baixar e sem 7+, a vez espera a sua decisão). Não há botão “Ver” debaixo
   das pilhas.
 - **Conexão:** só uma **bolinha** no canto superior esquerdo — verde
