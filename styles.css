@@ -682,6 +682,24 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   border: 1.5px solid var(--sugestao-borda); font-weight: 600;
 }
 .sugestao-agora-nao:active { background: var(--superficie); }
+/* v132/item 150: borda da pergunta da ação pulsando UMA vez por
+   marco (10s/30s/1min, prévia aprovada); depois, silêncio — a
+   faixa aguarda a decisão sem prazo. Redesenho no meio do pulso
+   renasce com animation-delay negativo (app.js), sem recomeçar. */
+.sugestao-dupla.pulsando { animation: pergunta-pulso 0.9s ease-in-out 1; }
+@keyframes pergunta-pulso {
+  0%, 100% { border-color: var(--sugestao-borda); box-shadow: none; }
+  45% {
+    border-color: var(--dourado);
+    box-shadow: 0 0 0 3px var(--dourado), 0 0 22px 4px rgba(240, 185, 62, 0.55);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sugestao-dupla.pulsando {
+    animation: none; border-color: var(--dourado);
+    box-shadow: 0 0 0 3px var(--dourado);
+  }
+}
 
 [data-drag-ok="1"] { touch-action: none; cursor: grab; }
 .mesa-jogo, .mao-fixa, .compradas { user-select: none; -webkit-user-select: none; }

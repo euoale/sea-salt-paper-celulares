@@ -1696,7 +1696,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 131;
+  var VERSAO_ATUAL = 132;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -2119,6 +2119,13 @@
        reinicia nem apaga a animação (ver decisaoMeioHtml) */
     declararEspera: null,
     decisaoApresentacao: null,
+    /* v132/item 150: pergunta da ação (faixa Usar/Agora não)
+       esperando decisão — { key, inicio, timers, pulsados,
+       pulsoInicio, pulsandoAte, pulsoTimer, saiuEm } ou null.
+       O relógio dos pulsos (10s/30s/1min) mora aqui, fora do
+       desenho: redesenho simultâneo não apaga nem reinicia
+       pulso nem marcos (ver atualizarAcaoEspera) */
+    acaoEspera: null,
     declararPiscandoAte: 0,
     declararPiscoTimer: null,
     /* v102/item 118: efeito de dupla feito (peixe, caranguejo ou
@@ -5859,12 +5866,24 @@
     });
   }
 
+  /* v132/item 150: dupla pendente = faixa Usar/Agora não visível
+     esperando a decisão dele. Enquanto ela espera, as três
+     pílulas de decisão dos 7+ NÃO aparecem e nenhuma contagem
+     finaliza a vez (ver atualizarFinalizacao). */
+  function sugestoesDuplaPendentes(view) {
+    return duoSuggestions(view).filter(function (sg) {
+      return !ui.duoDismissed[sg.key];
+    });
+  }
+  function duplaPendente(view, myTurn) {
+    return !!(myTurn && view.turnPhase === 'action' &&
+      !view.pendingEffect && sugestoesDuplaPendentes(view).length);
+  }
+
   /* Faixa discreta (não-modal) acima da mão sugerindo usar a dupla. */
   function duoSuggestionHtml(view, myTurn) {
     if (!myTurn || view.turnPhase !== 'action' || view.pendingEffect) return '';
-    var sugestoes = duoSuggestions(view).filter(function (sg) {
-      return !ui.duoDismissed[sg.key];
-    });
+    var sugestoes = sugestoesDuplaPendentes(view);
     if (!sugestoes.length) return '';
     var itens = sugestoes.map(function (sg, indice) {
       /* v47: "Agora não" fica ao lado do "Usar" (na última sugestão,
@@ -5885,7 +5904,15 @@
         'data-cards="' + sg.cards.join(',') + '">Usar</button>' +
         agoraNao + '</span></span>';
     }).join('');
-    return '<div class="sugestao-dupla">' + itens + '</div>';
+    /* v132: pulso da borda em andamento renasce no redesenho com
+       atraso negativo pelo já decorrido — continua, não recomeça */
+    var espera = ui.acaoEspera;
+    var pulsando = !!(espera && !espera.saiuEm &&
+      Date.now() < espera.pulsandoAte);
+    return '<div class="sugestao-dupla' +
+      (pulsando ? ' pulsando" style="animation-delay:' +
+        (-(Date.now() - espera.pulsoInicio)) + 'ms' : '') +
+      '">' + itens + '</div>';
   }
 
   /* Aviso sonoro da vez: dois toques suaves + vibração curta.
@@ -6234,8 +6261,19 @@
        padrão de 3s;
        sem toque a vez passa ao zerar, tocar desfaz/cancela (respiro
        curto + botão "Finalizar jogada" nesse momento, v54/v78).
-       Dupla baixável sem 7+ segura na faixa Usar/Agora não.
-     - Com 7+ (mesmo tendo dupla): NÃO há contagem finalizando.
+     - v132/item 150 (prévia aprovada): dupla pendente (faixa
+       Usar/Agora não visível) segura TUDO, com ou sem 7+: as três
+       pílulas de decisão não aparecem enquanto ele não resolver
+       o que fazer com a ação, e nenhuma contagem (nem a de 3s,
+       nem o ciclo dos 7+) finaliza a vez. Esperando, a borda da
+       faixa pulsa UMA vez aos 10s, de novo aos 30s e de novo a
+       1min (pulso dourado de 0,9s); depois não pulsa mais e
+       aguarda a decisão sem prazo. Resolveu (Usar ou Agora não),
+       aí sim: sem 7+ entra a contagem comum; com 7+, as pílulas
+       aparecem em cascata e o ciclo de espera começa daí. Usou o
+       efeito e sobrou outra dupla, volta a esperar a nova ação
+       do mesmo jeito, com marcos novos.
+     - Com 7+ e sem dupla pendente: NÃO há contagem finalizando.
        A vez espera a decisão, com as três pílulas no MEIO da
        tela (v120/item 138, prévia aprovada): "Encerrar a
        rodada" (rosa-coral), "Mais uma vez de cada" (roxo) e
@@ -6341,7 +6379,7 @@
       var v = ui.view;
       if (v && v.phase === 'playing' && v.currentId === v.youId &&
           v.turnPhase === 'action' && !v.pendingEffect &&
-          podeDeclarar(v) &&
+          podeDeclarar(v) && !duplaPendente(v, true) &&
           mesmaChaveFinalizacao(espera.key, chaveFinalizacao(v))) {
         iniciarFinalizacao(v, true);
         render();
@@ -6458,8 +6496,11 @@
     }, DECISAO_QUADRO_TETO_MS);
   }
   function decidindoDeclarar(view, myTurn) {
+    /* v132/item 150: com a ação pendente as pílulas esperam —
+       só aparecem depois que ele resolver Usar/Agora não */
     return !!(myTurn && view.turnPhase === 'action' &&
-      !view.pendingEffect && podeDeclarar(view));
+      !view.pendingEffect && podeDeclarar(view) &&
+      !duplaPendente(view, myTurn));
   }
   function atualizarApresentacaoDecisao(view, myTurn) {
     var ap = ui.decisaoApresentacao;
@@ -6564,6 +6605,113 @@
     }
     el.style.top = Math.round(topo) + 'px';
   }
+  /* ---- v132/item 150: pulsos da pergunta da ação ----
+     Marcos a partir de quando a faixa Usar/Agora não aparece:
+     pulsa uma vez aos 10s, de novo aos 30s, de novo a 1min;
+     depois, silêncio — aguarda a decisão sem prazo. O relógio
+     mora em ui.acaoEspera, fora do desenho: redesenho
+     simultâneo (presença, faixinha, toast, resize, reordenar a
+     mão) não apaga pulso em andamento (a faixa renasce com
+     atraso negativo, ver duoSuggestionHtml) nem reinicia os
+     marcos. Empate/snapshot que some e reaplica a mesma
+     pergunta em flicker curto (<3s) continua os marcos de onde
+     estavam; ausência longa é pergunta nova, marcos do zero.
+     Marco que passa em segundo plano não pulsa atrasado ao
+     voltar (mesmo cuidado do pisco dos 7+). Movimento reduzido:
+     CSS troca o pulso por destaque dourado parado. */
+  var ACAO_ESPERA_PULSOS_MS = [10000, 30000, 60000];
+  var ACAO_PULSO_MS = 900;
+  function chaveAcaoEspera(view) {
+    var eu = null;
+    view.players.forEach(function (p) { if (p.id === view.youId) eu = p; });
+    var ordena = function (ids) {
+      return ids.slice().sort(function (a, b) { return a - b; }).join(',');
+    };
+    /* mão/mesa ordenadas: reordenar não é pergunta nova; usar o
+       efeito muda mão/mesa, então outra dupla que sobrar ganha
+       marcos novos mesmo sendo do mesmo tipo */
+    return [view.round, ui.turnSeq, ordena(view.yourHand),
+      ordena(eu ? eu.table : []),
+      sugestoesDuplaPendentes(view).map(function (sg) {
+        return sg.kind;
+      }).sort().join(',')].join('|');
+  }
+  function pulsarAcao(espera) {
+    espera.pulsoInicio = Date.now();
+    espera.pulsandoAte = espera.pulsoInicio + ACAO_PULSO_MS;
+    var el = document.querySelector('.sugestao-dupla');
+    if (el) {
+      el.classList.remove('pulsando');
+      void el.offsetWidth; // reinicia a animação
+      el.style.animationDelay = '0ms';
+      el.classList.add('pulsando');
+    }
+    if (espera.pulsoTimer) clearTimeout(espera.pulsoTimer);
+    espera.pulsoTimer = setTimeout(function () {
+      espera.pulsoTimer = null;
+      if (ui.acaoEspera !== espera) return;
+      espera.pulsandoAte = 0;
+      var e = document.querySelector('.sugestao-dupla');
+      if (e) {
+        e.classList.remove('pulsando');
+        e.style.animationDelay = '';
+      }
+    }, ACAO_PULSO_MS);
+  }
+  function agendarPulsosAcao(espera) {
+    espera.timers.forEach(function (t) { clearTimeout(t); });
+    espera.timers = [];
+    var decorrido = Date.now() - espera.inicio;
+    ACAO_ESPERA_PULSOS_MS.forEach(function (marco) {
+      if (espera.pulsados[marco]) return;
+      if (decorrido > marco + 2500) {
+        espera.pulsados[marco] = true; // passou longe: não pulsa atrasado
+        return;
+      }
+      espera.timers.push(setTimeout(function () {
+        if (ui.acaoEspera !== espera || espera.saiuEm) return;
+        espera.pulsados[marco] = true;
+        /* aba em segundo plano: pulso muito atrasado não vale */
+        if (Date.now() - espera.inicio > marco + 2500) return;
+        pulsarAcao(espera);
+      }, Math.max(0, marco - decorrido)));
+    });
+  }
+  /* true = pergunta esperando (segura pílulas e contagens) */
+  function atualizarAcaoEspera(view, myTurn) {
+    if (!duplaPendente(view, myTurn)) {
+      var antiga = ui.acaoEspera;
+      if (antiga && !antiga.saiuEm) {
+        antiga.saiuEm = Date.now();
+        antiga.timers.forEach(function (t) { clearTimeout(t); });
+        antiga.timers = [];
+      }
+      return false;
+    }
+    var chave = chaveAcaoEspera(view);
+    var espera = ui.acaoEspera;
+    if (!espera || espera.key !== chave) {
+      if (espera && espera.pulsoTimer) clearTimeout(espera.pulsoTimer);
+      espera = { key: chave, inicio: Date.now(), timers: [],
+        pulsados: {}, pulsoInicio: 0, pulsandoAte: 0,
+        pulsoTimer: null, saiuEm: 0 };
+      ui.acaoEspera = espera;
+      agendarPulsosAcao(espera);
+      return true;
+    }
+    if (espera.saiuEm) {
+      var ausencia = Date.now() - espera.saiuEm;
+      espera.saiuEm = 0;
+      if (ausencia >= DECISAO_FLICKER_MS) {
+        /* ausência longa: pergunta nova, marcos do zero */
+        espera.inicio = Date.now();
+        espera.pulsados = {};
+        espera.pulsandoAte = 0;
+      }
+      agendarPulsosAcao(espera);
+    }
+    return true;
+  }
   /* respiro curto depois de cancelar a contagem comum por toque sem
      desfazer (pós-efeito, sem pegada para desfazer): nesse estado
      aparece o botão "Finalizar jogada" (v78); sem tocar nele, a
@@ -6581,6 +6729,7 @@
       if (v && v.phase === 'playing' &&
           v.currentId === v.youId &&
           v.turnPhase === 'action' && !v.pendingEffect &&
+          !duplaPendente(v, true) &&
           !ui.finalizando && ui.finalizarCancelado === key &&
           chaveFinalizacao(v) === key) {
         ui.finalizarCancelado = null;
@@ -6639,7 +6788,7 @@
       var v = ui.view;
       if (v && v.phase === 'playing' && v.currentId === v.youId &&
           v.turnPhase === 'action' && !v.pendingEffect &&
-          podeDeclarar(v)) {
+          podeDeclarar(v) && !duplaPendente(v, true)) {
         iniciarEsperaDeclarar(v);
       }
       render();
@@ -6652,6 +6801,17 @@
     }
   }
   function atualizarFinalizacao(view, myTurn) {
+    /* v132/item 150: ação pendente segura tudo — sem pílulas,
+       sem contagem de 3s e sem ciclo dos 7+ finalizando a vez
+       enquanto ele não resolver Usar/Agora não; a borda da
+       faixa pulsa nos marcos (atualizarAcaoEspera). Resolver
+       destrava aqui mesmo no próximo desenho: sem 7+ entra a
+       contagem comum, com 7+ as pílulas e o ciclo começam daí. */
+    if (atualizarAcaoEspera(view, myTurn)) {
+      pararFinalizacao();
+      pararEsperaDeclarar();
+      return;
+    }
     /* v69: com o aviso da carta adquirida na tela (ou na fila), a
        contagem/espera só começa depois que ele fechar */
     if (rouboPegueiPendente()) {
@@ -6703,12 +6863,10 @@
       iniciarEsperaDeclarar(view);
       return;
     }
-    /* sem 7+: fluxo comum de sempre */
+    /* sem 7+: fluxo comum de sempre (dupla pendente já segurou
+       lá em cima, v132) */
     pararEsperaDeclarar();
-    var sugestaoVisivel = duoSuggestions(view).some(function (sg) {
-      return !ui.duoDismissed[sg.key];
-    });
-    if (!ui.finalizando && !sugestaoVisivel &&
+    if (!ui.finalizando &&
         ui.finalizarCancelado !== chaveFinalizacao(view)) {
       iniciarFinalizacao(view);
     }
@@ -8637,13 +8795,18 @@
         '<strong>Agora não</strong>, por exemplo) executa aquele ' +
         'botão na hora. Também dá para arrastar a carta de volta ' +
         'para a pilha, ou tocar em <strong>Devolver à pilha</strong>. ' +
-        'Com dupla para baixar e sem 7+, aparece a faixa ' +
-        '<strong>Usar</strong>/<strong>Agora não</strong>: “Agora ' +
-        'não” entra na contagem. Com <strong>7+ pontos</strong>, ' +
-        'não há contagem: aparecem no <strong>meio da tela</strong> ' +
-        'as pílulas <strong>Encerrar a rodada</strong>, <strong>Mais ' +
-        'uma vez de cada</strong> e <strong>Continuar a rodada</strong> ' +
-        '(veja “Encerrar a rodada”). Fora desse momento, ' +
+        'Com dupla para baixar, aparece a faixa ' +
+        '<strong>Usar</strong>/<strong>Agora não</strong> e ela ' +
+        '<strong>espera a sua decisão sem prazo</strong> — a borda ' +
+        'dela pulsa uma vez aos 10 segundos, de novo aos 30 e de ' +
+        'novo a 1 minuto, depois para. Enquanto a ação estiver ' +
+        'pendente, <strong>nada finaliza a vez</strong> e, mesmo ' +
+        'com <strong>7+ pontos</strong>, as pílulas de decisão ' +
+        '<strong>não aparecem ainda</strong>: elas só sobem no ' +
+        '<strong>meio da tela</strong> depois que você resolver a ' +
+        'ação (veja “Encerrar a rodada”). Sem dupla pendente e ' +
+        'com 7+, não há contagem: as pílulas aparecem direto. ' +
+        'Fora desse momento, ' +
         'não há botão de finalizar: a vez passa pela contagem.') +
       telaPassoHtml(
         '<span class="tela-compra-mesa">' +
@@ -8686,14 +8849,14 @@
         'escolha</strong>. <strong>Descartou, começa a contagem de 3 ' +
         'segundos</strong> e a vez passa sozinha — tocar fora de ' +
         'botões desfaz e as duas cartas voltam para você ' +
-        'escolher de novo. Com dupla para baixar e sem 7+, a faixa ' +
+        'escolher de novo. Com dupla para baixar, a faixa ' +
         '<strong>Usar</strong>/<strong>Agora não</strong> espera a ' +
-        'sua escolha — “Agora não” entra na contagem. Com ' +
-        '<strong>7+ pontos</strong>, não há contagem: aparecem no ' +
-        '<strong>meio da tela</strong> as pílulas <strong>Encerrar a ' +
-        'rodada</strong>, <strong>Mais uma vez de cada</strong> e ' +
-        '<strong>Continuar a rodada</strong> (veja “Encerrar a ' +
-        'rodada”).') +
+        'sua escolha <strong>sem prazo</strong> (a borda pulsa uma ' +
+        'vez aos 10 segundos, aos 30 e a 1 minuto) — enquanto ela ' +
+        'espera, nada finaliza a vez e, mesmo com <strong>7+ ' +
+        'pontos</strong>, as pílulas de decisão só aparecem no ' +
+        '<strong>meio da tela</strong> depois que você resolver a ' +
+        'ação (veja “Encerrar a rodada”).') +
       telaPassoHtml(
         '<span class="tela-dupla">' + cardImg(3, 'tela-carta') +
         '<span class="tela-dupla-sobre">' + cardImg(4, 'tela-carta') +
@@ -8718,8 +8881,12 @@
         'vez</strong> (com <strong>7+ pontos</strong>, aparecem no ' +
         'meio da tela as pílulas <strong>Encerrar a rodada</strong>, ' +
         '<strong>Mais uma vez de cada</strong> e <strong>Continuar a ' +
-        'rodada</strong>). ' +
-        '“Agora não” dispensa o aviso e também entra na contagem. Na ' +
+        'rodada</strong>). Se sobrar <strong>outra dupla</strong> ' +
+        'para baixar, a faixa volta a esperar a sua decisão sem ' +
+        'prazo — e as pílulas só aparecem depois que você resolver ' +
+        'essa ação também. ' +
+        '“Agora não” dispensa o aviso e também entra na contagem ' +
+        '(com 7+, faz as pílulas aparecerem). Na ' +
         'mão só aparecem botões que dá para usar naquele momento.') +
       telaPassoHtml(
         '<span class="tela-com-toque">' + cardImg(55, 'tela-carta') +
@@ -8758,7 +8925,8 @@
         'rodada</strong> (veja “Encerrar a rodada”). Com outra dupla ' +
         'para baixar, a faixa ' +
         '<strong>Usar</strong>/<strong>Agora não</strong> espera a ' +
-        'sua decisão, e “Agora não” entra na contagem.') +
+        'sua decisão <strong>sem prazo</strong>, e as pílulas só ' +
+        'aparecem depois que você resolver essa ação.') +
       telaPassoHtml(
         '<span class="tela-pontos">7 pts ⓘ</span>' +
         telaSetaHtml() +
@@ -8867,7 +9035,8 @@
         'vez de cada</span><span class="tela-botao-continuar">' +
         'Continuar a rodada</span></span>',
         'Encerrar a rodada',
-        'Terminando a jogada com <strong>7+ pontos</strong>, ' +
+        'Terminando a jogada com <strong>7+ pontos</strong> e ' +
+        '<strong>sem ação pendente</strong>, ' +
         '<strong>não há contagem</strong>: a vez espera a sua decisão ' +
         'e três pílulas sobem no <strong>meio da tela</strong>, entre ' +
         'a mesa e a sua mão — <strong>Encerrar a rodada</strong> ' +
@@ -8884,7 +9053,14 @@
         'espera inteira. Isso vale também depois de usar o ' +
         'efeito de uma ' +
         'dupla: feita a ação, não fica botão de finalizar ' +
-        'esperando — a jogada segue esse caminho comum. ' +
+        'esperando — a jogada segue esse caminho comum. Se você ' +
+        'tiver uma <strong>dupla para baixar</strong>, a faixa ' +
+        '<strong>Usar</strong>/<strong>Agora não</strong> vem ' +
+        '<strong>antes</strong>: enquanto ela espera a sua decisão ' +
+        '— sem prazo, a borda pulsando uma vez aos 10 segundos, ' +
+        'aos 30 e a 1 minuto — as três pílulas <strong>não ' +
+        'aparecem</strong> e nada finaliza a vez; resolveu a ação, ' +
+        'aí sim as pílulas sobem e essa espera começa. ' +
         'Fora desses momentos, não há botão de finalizar: a vez ' +
         'passa pela contagem. Enquanto a jogada não termina, a ' +
         'carta que você descartou <strong>só aparece na pilha ' +
@@ -11171,10 +11347,10 @@
         (el.getAttribute('data-keys') || '').split(';').forEach(function (k) {
           if (k) ui.duoDismissed[k] = true;
         });
-        /* "Agora não" entra na contagem comum (v54): limpa um
-           eventual cancelamento/respiro para ela começar já no
-           render. Com 7+, a espera de decisão (v82) continua como
-           está — dispensar a sugestão não reinicia o ciclo. */
+        /* "Agora não" resolve a ação (v132): limpa um eventual
+           cancelamento/respiro para o fluxo começar já no render
+           — sem 7+, a contagem comum (v54); com 7+, as pílulas
+           aparecem e o ciclo de espera (v82) começa daí. */
         if (!(ui.view && podeDeclarar(ui.view))) {
           ui.finalizarCancelado = null;
           if (ui.finalizarRespiro) {

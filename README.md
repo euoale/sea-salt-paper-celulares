@@ -78,7 +78,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **129**; quem estiver numa versão antiga
+   é a **132**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -262,12 +262,20 @@ cifrado. Precisa de **internet nos dispositivos**.
   (a carta volta para onde estava e a vez continua sua, sem som/brilho
   de vez nova). A passagem só acontece ao zerar, então os outros nunca
   veem a vez passar e voltar. **Fora do momento de decisão não há
-  botão “Finalizar jogada”**: a vez passa pela contagem. Com dupla para baixar e sem 7+, a faixa
-  **Usar**/**Agora não** segura a contagem até você resolver a escolha —
-  “Agora não” entra na contagem de 3 segundos; enquanto espera ainda dá
-  para **trocar a escolha** tocando na carta comprada ou na que foi para
-  a pilha (as duas voltam para a frente). Com **7+ pontos** (mesmo
-  tendo dupla também), **não há contagem**: a vez espera a sua decisão
+  botão “Finalizar jogada”**: a vez passa pela contagem. Com dupla para baixar, a faixa
+  **Usar**/**Agora não** segura tudo até você resolver a escolha
+  (versão 132, prévia aprovada): enquanto a ação estiver pendente,
+  **nenhuma contagem finaliza a vez** e, mesmo com **7+ pontos**, as
+  três pílulas de decisão **não aparecem ainda** — a borda da faixa
+  **pulsa uma vez aos 10 segundos, de novo aos 30 e de novo a
+  1 minuto**, depois para e aguarda a decisão **sem prazo**.
+  Resolveu (Usar ou Agora não), aí sim o fluxo anda: sem 7+, “Agora
+  não” entra na contagem de 3 segundos; com 7+, as pílulas aparecem
+  e o ciclo de espera começa daí. Usou o efeito e sobrou outra
+  dupla, volta a esperar a nova ação do mesmo jeito. Enquanto espera
+  ainda dá para **trocar a escolha** tocando na carta comprada ou na
+  que foi para a pilha (as duas voltam para a frente). Com **7+
+  pontos** e sem dupla pendente, **não há contagem**: a vez espera a sua decisão
   e três **pílulas finas sobem em cascata no meio da tela** (versão
   120, prévia aprovada), entre a mesa e a mão — **“Encerrar a
   rodada”** (rosa-coral, era STOP: termina na hora), **“Mais uma vez
@@ -302,8 +310,9 @@ cifrado. Precisa de **internet nos dispositivos**.
 - Para baixar uma dupla, **arraste uma carta sobre a outra** na mão (ou toque
   nas duas). Se você tiver uma dupla, uma faixa discreta acima da mão sugere
   usar o recurso — “Agora não” dispensa o aviso e entra na contagem que
-  passa a vez; com 7+, aparecem as pílulas de decisão no meio da
-  tela.
+  passa a vez; com 7+, faz as pílulas de decisão aparecerem no meio
+  da tela (enquanto a faixa espera, elas ficam escondidas — versão
+  132).
 - Pegou do descarte sem querer? Toque fora de botões durante a
   contagem de 3 segundos e a carta volta para a pilha. Com dupla para
   baixar (sem 7+) ou esperando a decisão dos 7+, antes de baixar dupla
@@ -316,7 +325,10 @@ cifrado. Precisa de **internet nos dispositivos**.
   contagem regressiva de 3 segundos (toque cancela/desfaz), ou a
   espera de decisão com 7+ (pílulas no meio da tela). Vale
   para efeitos encadeados e na última vez do “mais uma vez de cada”;
-  “Agora não” também entra na contagem. Barcos começam vez nova.
+  “Agora não” também entra na contagem. Se sobrar outra dupla para
+  baixar, a faixa Usar/Agora não volta a esperar sem prazo e as
+  pílulas só aparecem depois de resolver essa ação (versão 132).
+  Barcos começam vez nova.
   Encerrar a rodada, pedir mais uma vez de cada e baixar dupla não
   têm contagem de desfazer.
 - **Legenda do peixe** (versão 100): ao baixar a dupla de peixes e
@@ -428,6 +440,15 @@ cifrado. Precisa de **internet nos dispositivos**.
   precisa atualizar **uma última vez na mão** — abrir no Safari o
   endereço do jogo com `?v=131` no fim, ou apagar o ícone da tela
   de início e criá-lo de novo; da 131 em diante, atualiza sozinho.
+- **Decisão espera a ação** (versão 132, prévia aprovada): com uma
+  dupla pendente (faixa **Usar**/**Agora não** visível), as três
+  pílulas dos 7+ (**Encerrar a rodada**, **Mais uma vez de cada**,
+  **Continuar a rodada**) **não aparecem** e nenhuma contagem
+  finaliza a vez. A borda da faixa **pulsa uma vez aos 10s, de novo
+  aos 30s e de novo a 1min**; depois não pulsa mais e aguarda a
+  decisão sem prazo. Ao resolver, com 7+ as pílulas sobem em cascata
+  e o ciclo de espera começa daí; sobrando outra dupla depois do
+  efeito, espera a nova ação do mesmo jeito.
 - **Segure numa carta da pilha ou da sua mão** (também vale nas compradas
   em evidência e nas duplas baixadas) para ver ela grande na frente da
   tela, com
