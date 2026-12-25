@@ -1964,3 +1964,57 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   border-radius: 8px; box-shadow: 0 14px 30px rgba(13, 42, 64, 0.45);
 }
 .mao-rolavel .carta-botao.voando-para-mao { opacity: 0; }
+
+/* --- v104/item 120: tela inicial reorganizada — nome com círculo da
+   cor ao lado e três botões do mesmo tamanho (Continuar partida
+   salva dourado, Criar uma sala verde, Entrar numa sala roxo), cada
+   expansão abrindo embaixo do próprio botão, uma por vez. --- */
+.inicio-opcoes { display: flex; flex-direction: column; margin-top: 0.9rem; }
+.inicio-opcao { margin-top: 0; }
+.inicio-opcoes .inicio-opcao + .inicio-opcao,
+.inicio-opcoes .inicio-painel + .inicio-opcao { margin-top: 0.65rem; }
+.botao.grande.opcao-salva { background: var(--dourado); color: #1a1400; }
+.botao.grande.opcao-entrar,
+.botao.grande.roxo-entrar { background: var(--roxo); color: #fff; }
+:root[data-tema="escuro"] .botao.grande.opcao-entrar,
+:root[data-tema="escuro"] .botao.grande.roxo-entrar { color: #241040; }
+.inicio-painel {
+  display: grid; grid-template-rows: 0fr; opacity: 0;
+  visibility: hidden;
+  transition: grid-template-rows 0.38s ease, opacity 0.3s ease,
+    visibility 0s 0.38s;
+}
+.inicio-painel.aberto {
+  grid-template-rows: 1fr; opacity: 1; visibility: visible;
+  transition: grid-template-rows 0.38s ease, opacity 0.3s ease;
+}
+.inicio-painel-dentro { overflow: hidden; min-height: 0; }
+.inicio-painel-caixa {
+  border: 1.5px solid var(--borda); border-radius: 14px;
+  background: var(--superficie); padding: 0.9rem; margin-top: 0.55rem;
+}
+.caixa-salva { border-top: 4px solid var(--dourado); }
+.caixa-entrar { border-top: 4px solid var(--roxo); }
+.inicio-salva-nomes { font-weight: 700; margin: 0; }
+.inicio-salva-detalhe { margin: 0.25rem 0 0.4rem; }
+.inicio-painel-caixa .botao.grande { margin-top: 0.4rem; }
+.cores-fileira {
+  display: flex; justify-content: space-between; gap: 0.4rem;
+  padding: 0.8rem 0.2rem 0.1rem;
+}
+.cor-fileira-opcao {
+  flex: none; width: 2.35rem; height: 2.35rem; border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 1.5px rgba(23, 58, 77, 0.4),
+    0 2px 6px rgba(13, 42, 64, 0.3);
+  padding: 0; cursor: pointer; font: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+.cor-fileira-opcao:active { transform: scale(0.92); }
+.cor-fileira-opcao.atual {
+  box-shadow: 0 0 0 3px var(--cartao), 0 0 0 5.5px var(--texto);
+}
+.inicio-quem-entrou { text-align: left; margin: 0.8rem 0 0.2rem; }
+@media (prefers-reduced-motion: reduce) {
+  .inicio-painel { transition: none; }
+}

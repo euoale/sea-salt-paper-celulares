@@ -19,7 +19,18 @@ cifrado. Precisa de **internet nos dispositivos**.
 
 ## Como jogar
 
-1. Uma pessoa abre o link, escreve o nome e toca em **“Criar sala”**.
+1. A **tela inicial** (versão 104) tem o nome editável com o **círculo
+   da cor ao lado** (tocar nele abre a fileira das 8 cores embaixo do
+   campo; a borda acompanha a cor escolhida) e **três botões do mesmo
+   tamanho**, um embaixo do outro: **“Continuar partida salva”**
+   (dourado, só quando há partida salva; expande quem está na partida,
+   rodada e pontos de cada um, “Continuar esta partida” e “Apagar”),
+   **“Criar uma sala”** (verde; já cria e abre a sala) e **“Entrar
+   numa sala”** (roxo; expande o campo do código de 3 letras e o
+   botão “Entrar com link ou QR Code”). **Um expande por vez** —
+   abrir um recolhe o outro, inclusive a fileira de cores — com
+   animação suave. Uma pessoa abre o link, escreve o nome e toca em
+   **“Criar uma sala”**.
 2. Na sala aparece primeiro o **código curto da sala** (3 letras, sempre
    só letras — nunca números nem caractere especial; ex.: `KXQ`), com quem
    já entrou logo abaixo. Ao lado do código há uma
@@ -44,9 +55,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    sempre entra **naquela** sala, mesmo havendo uma partida salva de outra
    neste dispositivo — a salva só continua pelo botão **“Continuar partida
    salva”** (ou pelo código/convite dela mesma) e só é substituída depois
-   de entrar de fato na nova; código errado não apaga a salva. Havendo
-   partida salva, o bloco dela é o **primeiro da tela inicial**, no topo,
-   antes de “Criar uma sala” / “Entrar numa sala”.
+   de entrar de fato na nova; código errado não apaga a salva.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”** (com 1 só jogador, ou alguém desconectado, o botão fica
    claramente desativado, cinza). Na primeira rodada quem começa é quem criou a sala; nas
@@ -464,10 +473,12 @@ curtos para caber junto do título. A faixa embaixo
 do cabeçalho é um degradê suave dessas cores, deslizando devagar.
 
 Cada jogador tem a **própria cor**, escolhida **antes de entrar**: na
-tela inicial e na tela do convite, a bolinha da cor fica logo depois do
+tela inicial e na tela do convite, o círculo da cor fica ao lado do
 campo do nome, na mesma linha, e a borda do campo assume a cor
-escolhida; tocar na bolinha abre uma janelinha com as 8 cores (se a cor
-já estiver ocupada, a pessoa recebe uma livre, sem roubar de ninguém),
+escolhida; tocar no círculo abre as 8 cores (na tela inicial, a
+fileira expansível embaixo do campo; na do convite, uma janelinha) —
+se a cor já estiver ocupada, a pessoa recebe uma livre, sem roubar de
+ninguém —,
 e mostrada na bolinha ao lado do nome na sala, na mesa e junto do QR
 Code. Padrões: Luciane rosa, Eduardo laranja, Alexandre azul, João
 Paulo verde; os outros recebem uma cor livre.

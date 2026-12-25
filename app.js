@@ -1278,9 +1278,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=103 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=104 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=103#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=104#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2078,7 +2078,13 @@
     topoChave: null,
     topoTimer: null,
     linkCopiado: false,
-    linkManual: false
+    linkManual: false,
+    /* v104/item 120: qual expansão da tela inicial está aberta —
+       'salva' | 'entrar' | 'cores' ou null (uma por vez; abrir uma
+       recolhe a outra). inicioCodigo guarda o código digitado para
+       redesenho não apagar o que a pessoa já escreveu. */
+    inicioAberto: null,
+    inicioCodigo: ''
   };
   try {
     var corGuardada = localStorage.getItem('ssp-cor');
@@ -2168,27 +2174,76 @@
   function corParaEntrar() {
     return ui.corInicialManual ? ui.corInicial : null;
   }
-  /* Campo do nome com a bolinha da cor logo depois dele, na mesma linha:
-     acabou o nome, já tem a bolinha ali. A borda do campo é sempre na cor
-     escolhida (ou na do padrão do nome). Tocar na bolinha abre a janelinha
-     com as cores. */
+  /* Campo do nome com o círculo da cor ao lado, na mesma linha
+     (v104: círculo primeiro, nome editável logo depois). A borda do
+     campo é sempre na cor escolhida (ou na do padrão do nome). Tocar
+     no círculo abre as cores: na tela inicial, a fileira expansível
+     embaixo do campo; na tela do convite, a janelinha de sempre. */
   function campoNomeCorHtml(name, extraAttrs) {
     var atual = corInicialEfetiva(name);
     var info = playerColorInfo(atual);
     return '<div class="nome-linha">' +
-      '<input id="nome" class="entrada nome-entrada" maxlength="30" ' +
-      'aria-label="Seu nome" ' +
-      'placeholder="Escreva seu nome" value="' + esc(name || '') + '" ' +
-      'autocomplete="name"' + (extraAttrs || '') +
-      ' style="--cor-escolhida:' + info.hex + ';border-color:' +
-      info.hex + '">' +
       '<button type="button" class="cor-bolinha-inicial" ' +
       'data-action="abrir-cor-inicial" data-cor="' + atual + '" ' +
       'style="background-color:' + info.hex + '" ' +
       'aria-label="Sua cor: ' + esc(info.name) +
       '. Toque para trocar" title="Sua cor: ' + esc(info.name) +
       ' — toque para trocar"></button>' +
+      '<input id="nome" class="entrada nome-entrada" maxlength="30" ' +
+      'aria-label="Seu nome" ' +
+      'placeholder="Escreva seu nome" value="' + esc(name || '') + '" ' +
+      'autocomplete="name"' + (extraAttrs || '') +
+      ' style="--cor-escolhida:' + info.hex + ';border-color:' +
+      info.hex + '">' +
       '</div>';
+  }
+  /* v104/item 120: expansões da tela inicial — uma por vez, com
+     animação suave (grid 0fr→1fr no CSS). O painel fica no DOM
+     recolhido; alternar só troca classes, sem redesenhar a tela —
+     nome e código digitados não se perdem no toque. */
+  function inicioPainelHtml(id, conteudo) {
+    var aberto = ui.inicioAberto === id;
+    return '<div class="inicio-painel' + (aberto ? ' aberto' : '') +
+      '" data-inicio-painel="' + id + '" aria-hidden="' +
+      (aberto ? 'false' : 'true') + '"><div class="inicio-painel-dentro">' +
+      conteudo + '</div></div>';
+  }
+  function aplicarInicioAberto() {
+    document.querySelectorAll('[data-inicio-painel]').forEach(
+      function (painel) {
+        var aberto = painel.getAttribute('data-inicio-painel') ===
+          ui.inicioAberto;
+        painel.classList.toggle('aberto', aberto);
+        painel.setAttribute('aria-hidden', aberto ? 'false' : 'true');
+      });
+    document.querySelectorAll('[data-inicio-botao]').forEach(
+      function (botao) {
+        botao.setAttribute('aria-expanded',
+          botao.getAttribute('data-inicio-botao') === ui.inicioAberto
+            ? 'true' : 'false');
+      });
+  }
+  function alternarInicio(id) {
+    ui.inicioAberto = ui.inicioAberto === id ? null : id;
+    aplicarInicioAberto();
+  }
+  /* Fileira das 8 cores embaixo do nome (tela inicial): tocar numa
+     escolhe na hora — círculo e borda do campo mudam — e a fileira
+     fica aberta até tocar no círculo de novo ou abrir outra
+     expansão. */
+  function coresFileiraHtml(name) {
+    var atual = corInicialEfetiva(name);
+    var opcoes = PLAYER_COLORS.map(function (c) {
+      var ehAtual = c.id === atual;
+      return '<button type="button" class="cor-fileira-opcao' +
+        (ehAtual ? ' atual' : '') +
+        '" data-action="cor-inicial-fileira" data-cor="' + c.id +
+        '" style="background-color:' + c.hex + '" aria-label="' +
+        esc(c.name) + (ehAtual ? ' (sua cor)' : '') +
+        '" title="' + esc(c.name) + '"></button>';
+    }).join('');
+    return inicioPainelHtml('cores',
+      '<div class="cores-fileira">' + opcoes + '</div>');
   }
   /* nome digitado/trocado sem troca manual de cor: a bolinha e a borda do
      campo acompanham o padrão do nome na hora, sem redesenhar a tela */
@@ -3365,7 +3420,8 @@
      exposto: está escrito só "Link do convite" e tocar nele já copia o
      link para a área de transferência. O endereço só aparece se a cópia
      falhar no navegador, para copiar manualmente. */
-  function inviteBlockHtml() {
+  function inviteBlockHtml(opts) {
+    opts = opts || {};
     var code = ui.relay && ui.relay.roomCode;
     return (code
         ? '<div class="codigo-sala-destaque"><span>Código da sala</span>' +
@@ -3375,19 +3431,24 @@
           'data-action="atualizar-codigo" ' +
           'aria-label="Atualizar o código da sala" ' +
           'title="Atualizar o código da sala">↻</button></div></div>' +
-          '<p class="legenda">Quem for jogar pode digitar esse código na ' +
-          'tela inicial do jogo, ler o QR Code com a câmera do dispositivo ou ' +
-          'receber o link. O mesmo convite vale para todos os jogadores.</p>'
+          (opts.enxuto ? ''
+            : '<p class="legenda">Quem for jogar pode digitar esse código na ' +
+              'tela inicial do jogo, ler o QR Code com a câmera do dispositivo ou ' +
+              'receber o link. O mesmo convite vale para todos os jogadores.</p>')
         : '<p class="legenda">Quem for jogar lê o QR Code com a câmera do ' +
           'dispositivo (abre o jogo já com o convite) ou recebe o link. O mesmo ' +
           'convite vale para todos os jogadores.</p>') +
-      joinedPlayersHtml() +
+      (opts.enxuto ? '' : joinedPlayersHtml()) +
       '<div class="convite-acoes">' +
       '<button class="botao secundario" data-action="alternar-qr" ' +
       'aria-expanded="' + (ui.qrAberto ? 'true' : 'false') + '">' +
-      (ui.qrAberto ? 'Esconder QR Code' : 'Mostrar QR Code') + '</button>' +
+      (ui.qrAberto ? 'Esconder QR Code'
+        : opts.enxuto ? 'Mostrar QR Code do convite'
+        : 'Mostrar QR Code') + '</button>' +
       '<button class="botao secundario" data-action="copiar-link-convite">' +
-      (ui.linkCopiado ? 'Link copiado ✓' : 'Link do convite') + '</button>' +
+      (ui.linkCopiado ? 'Link copiado ✓'
+        : opts.enxuto ? 'Copiar link do convite' : 'Link do convite') +
+      '</button>' +
       '</div>' +
       (ui.qrAberto ? '<canvas id="qr-canvas" class="qr"></canvas>' : '') +
       (ui.linkManual
@@ -3656,7 +3717,8 @@
   function codeEntryHtml() {
     return '<div class="codigo-entrada">' +
       '<input class="entrada codigo-sala-input" maxlength="9" ' +
-      'placeholder="Inserir código" aria-label="Código da sala" ' +
+      'placeholder="Código de 3 letras" aria-label="Código da sala" ' +
+      'value="' + esc(ui.inicioCodigo || '') + '" ' +
       'autocomplete="off" autocapitalize="characters" spellcheck="false" ' +
       'enterkeyhint="go">' +
       '<button class="botao codigo-entrar" data-action="entrar-com-codigo">' +
@@ -3689,6 +3751,9 @@
     document.querySelectorAll('.codigo-sala-input').forEach(function (input) {
       input.addEventListener('keydown', function (ev) {
         if (ev.key === 'Enter') enterByCode(input.value);
+      });
+      input.addEventListener('input', function () {
+        ui.inicioCodigo = input.value;
       });
     });
   }
@@ -3773,7 +3838,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 103</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 104</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3795,43 +3860,62 @@
     var saved = savedV18 ? savedV18.state
       : savedLegacy ? savedLegacy.state : null;
     var nomeSalvo = localStorage.getItem('ssp-nome') || '';
-    var chips = chipsNomeHtml('nome-preset', nomeSalvo);
-    var continueHtml = '';
+    /* v104/item 120: tela inicial reorganizada (prévia aprovada) —
+       nome editável com o círculo da cor ao lado e três botões do
+       mesmo tamanho, um embaixo do outro: Continuar partida salva
+       (só quando há partida), Criar uma sala e Entrar numa sala.
+       Continuar e Entrar expandem embaixo do próprio botão; um
+       expande por vez (inclusive a fileira de cores). Criar já cria
+       e a sala aberta é a expansão enxuta do lobby. Sem frases
+       descritivas: só os botões. */
+    var salvaHtml = '';
     if (saved) {
-      var fase = saved.phase === 'lobby' ? 'sala aberta' :
-        saved.phase === 'playing' ? 'rodada ' + saved.round + ' em andamento' :
-        saved.phase === 'roundEnd' ? 'fim da rodada ' + saved.round : 'partida encerrada';
-      continueHtml =
-        '<div class="cartao destaque"><h2>Partida salva neste dispositivo</h2>' +
-        '<p class="legenda">' + saved.players.length + ' jogadores · ' + fase +
-        '</p>' +
-        '<button class="botao" data-action="continuar-salva">Continuar partida salva</button>' +
-        '<button class="botao fantasma" data-action="apagar-salva">Apagar</button></div>';
+      var nomes = saved.players.map(function (pl) {
+        return pl.name;
+      }).join(', ');
+      var detalhe = saved.phase === 'lobby'
+        ? 'Sala aberta · ' + nomes
+        : (saved.phase === 'matchEnd' ? 'Partida encerrada'
+            : 'Rodada ' + saved.round) + ' · ' +
+          saved.players.map(function (pl) {
+            return pl.name + ' ' + (pl.total || 0);
+          }).join(' · ');
+      salvaHtml =
+        '<button class="botao grande inicio-opcao opcao-salva" ' +
+        'data-action="alternar-inicio" data-id="salva" ' +
+        'data-inicio-botao="salva" aria-expanded="' +
+        (ui.inicioAberto === 'salva' ? 'true' : 'false') +
+        '">Continuar partida salva</button>' +
+        inicioPainelHtml('salva',
+          '<div class="inicio-painel-caixa caixa-salva">' +
+          '<p class="inicio-salva-nomes">' + esc(nomes) + '</p>' +
+          '<p class="legenda inicio-salva-detalhe">' + esc(detalhe) +
+          '</p>' +
+          '<button class="botao grande opcao-salva" ' +
+          'data-action="continuar-salva">Continuar esta partida</button>' +
+          '<button class="botao fantasma" data-action="apagar-salva">' +
+          'Apagar</button></div>');
     }
-    /* partida salva primeiro (v61): havendo salva, o bloco dela é o
-       primeiro da tela inicial, no topo, antes de Criar uma sala /
-       Entrar numa sala — celular e iPad (lá os dois caminhos ficam
-       lado a lado dentro do cartão seguinte). Sem salva, tela como
-       sempre. */
-    $app.innerHTML = continueHtml +
-      '<section class="cartao">' +
+    $app.innerHTML =
+      '<section class="cartao inicio-cartao">' +
       campoNomeCorHtml(nomeSalvo) +
-      '<div class="chips">' + chips + '</div>' +
-      /* dois caminhos, cada um no seu contorno: criar uma sala nova ou
-         entrar numa sala que já existe com o código */
-      '<div class="caminhos">' +
-      '<div class="caminho caminho-criar">' +
-      '<h2 class="caminho-titulo">Criar uma sala</h2>' +
-      '<button class="botao grande" data-action="criar-sala">Criar sala</button>' +
-      '</div>' +
-      '<div class="caminho caminho-entrar">' +
-      '<h2 class="caminho-titulo">Entrar numa sala</h2>' +
-      codeEntryHtml() +
-      '<button class="botao grande roxo-entrar" data-action="entrar-sala">' +
-      'Entrar com link ou QR Code</button>' +
-      '</div></div>' +
-      '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 103</p>';
+      coresFileiraHtml(nomeSalvo) +
+      '<div class="inicio-opcoes">' + salvaHtml +
+      '<button class="botao grande inicio-opcao opcao-criar" ' +
+      'data-action="criar-sala">Criar uma sala</button>' +
+      '<button class="botao grande inicio-opcao opcao-entrar" ' +
+      'data-action="alternar-inicio" data-id="entrar" ' +
+      'data-inicio-botao="entrar" aria-expanded="' +
+      (ui.inicioAberto === 'entrar' ? 'true' : 'false') +
+      '">Entrar numa sala</button>' +
+      inicioPainelHtml('entrar',
+        '<div class="inicio-painel-caixa caixa-entrar">' +
+        codeEntryHtml() +
+        '<button class="botao grande roxo-entrar" ' +
+        'data-action="entrar-sala">Entrar com link ou QR Code</button>' +
+        '</div>') +
+      '</div></section>' + regrasDiscretoHtml() +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 104</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5025,34 +5109,44 @@
     $app.className = 'app';
     var view = ui.view;
     var disconnected = view.players.some(function (p) { return !p.connected; });
-    var controls = '<div class="cartao destaque"><h2>Convite para a sala</h2>' +
-      (ui.relayStatus === 'conectado' ? '' :
-        '<p class="legenda">Conectando… o código já é esse; quem digitar ' +
-        'entra assim que conectar.</p>') +
-      inviteBlockHtml() + '</div>' +
-      /* o botão Convite mora no cabeçalho; aqui fica o bloco do convite */
-      (view.players.length < 4
-        ? (ui.relayStatus === 'falhou'
+    /* v104/item 120: a sala aberta é a expansão enxuta do "Criar uma
+       sala" — código de 3 letras bem grande (com a setinha ↻), quem
+       já entrou, QR Code do convite e copiar link, sem frases
+       descritivas. Jogadores entram em tempo real na lista (a
+       bolinha da própria cor troca a cor; desconectado tem
+       Reconectar/Remover como sempre) e qualquer um começa com 2+.
+       Sair cancela a sala criada por engano sem travar ninguém. */
+    var controls =
+      (ui.relayStatus === 'conectado' ? ''
+        : '<p class="legenda">Conectando… o código já é esse; quem ' +
+          'digitar entra assim que conectar.</p>') +
+      inviteBlockHtml({ enxuto: true }) +
+      '<p class="quem-entrou-titulo inicio-quem-entrou">Quem já entrou: ' +
+      view.players.length + ' de 4</p>' +
+      playersListHtml(view, { lobby: true }) +
+      (view.players.length >= 4
+        ? '<p class="legenda">Sala cheia: 4 jogadores.</p>'
+        : ui.relayStatus === 'falhou'
           ? '<button class="botao" data-action="tentar-servidor-de-novo">' +
-            'Tentar conectar de novo</button>' : '')
-        : '<p class="legenda">Sala cheia: 4 jogadores.</p>') +
+            'Tentar conectar de novo</button>' : '') +
       '<button class="botao grande" data-action="comecar-partida"' +
       (view.players.length < 2 || disconnected ? ' disabled' : '') +
       '>Começar partida</button>' +
       (view.players.length < 2
-        ? '<p class="legenda">Convide pelo menos mais um jogador para começar. ' +
-          'Qualquer um na sala pode começar.</p>' : '') +
-      (disconnected && view.players.length >= 2
-        ? '<p class="legenda">Reconecte ou remova quem está desconectado para começar.</p>' : '');
+        ? '<p class="legenda">Convide pelo menos mais um jogador para ' +
+          'começar. Qualquer um na sala pode começar.</p>'
+        : disconnected
+          ? '<p class="legenda">Reconecte ou remova quem está ' +
+            'desconectado para começar.</p>'
+          : '<p class="legenda">Meta: ' +
+            (TARGETS[view.players.length] || '—') + ' pontos.</p>');
     $app.innerHTML =
-      '<section class="cartao"><div class="linha-info"><h1>Sala</h1>' +
+      '<section class="cartao inicio-cartao">' +
+      '<div class="linha-info"><h1>Sala</h1>' +
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
-      '</div>' + relayStatusHtml() +
-      '<p class="legenda">' + view.players.length + ' de 4 jogadores. Meta: ' +
-      (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
-      playersListHtml(view, { lobby: true }) + controls +
+      '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 103</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 104</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -7347,7 +7441,8 @@
         'sala (3 letras) e quem já entrou; o QR Code só ' +
         'aparece ao tocar em “Mostrar QR Code”, e tocar em “Link do ' +
         'convite” copia o link. Quem entra pela câmera do celular cai ' +
-        'direto na tela do nome; pelo código, digita na tela inicial. ' +
+        'direto na tela do nome; pelo código, toca em “Entrar numa ' +
+        'sala” na tela inicial e digita as 3 letras. ' +
         'Se o código não funcionar, quem está na sala toca na setinha ' +
         '<strong>↻</strong> ao lado dele e gera um código novo para a ' +
         'mesma sala, sem derrubar ninguém. Qualquer um na sala pode ' +
@@ -7399,8 +7494,9 @@
         'style="background-color:#14c86e"></span>' +
         '<span class="tela-tela-brilho"></span></span>',
         'Sua cor e a sua vez',
-        'A bolinha ao lado do seu nome, já na tela de entrada, escolhe ' +
-        'sua cor antes de entrar; na sala e na janelinha ' +
+        'O círculo ao lado do seu nome, já na tela inicial, abre a ' +
+        'fileira de cores e escolhe a sua antes de entrar; na sala e ' +
+        'na janelinha ' +
         '<strong>Jogadores</strong>, toque nela para ' +
         'trocar — se escolher a cor de outra pessoa, vocês trocam, e ' +
         'nunca ficam duas iguais. Quando a ' +
@@ -8824,6 +8920,7 @@
     ui.role = null; ui.view = null; ui.myId = null; ui.state = null;
     ui.peer = null;
     ui.pendingInvite = null; ui.disconnected = false;
+    ui.inicioAberto = null; ui.inicioCodigo = '';
     ui.selected = []; ui.keepChoice = null; ui.keepChoicePos = null;
     ui.descartarPilha = null;
     /* próxima sala começa pelo código, sem QR Code de cara */
@@ -9043,7 +9140,34 @@
         break;
       }
       case 'abrir-cor-inicial':
-        openColorPickerInicial();
+        /* v104: na tela inicial o círculo abre a fileira de cores
+           embaixo do nome (uma expansão por vez); na tela do
+           convite continua a janelinha de sempre */
+        if (!ui.role && !ui.pendingInvite &&
+            document.querySelector('[data-inicio-painel="cores"]')) {
+          alternarInicio('cores');
+        } else {
+          openColorPickerInicial();
+        }
+        break;
+      case 'cor-inicial-fileira': {
+        var corFileira = el.getAttribute('data-cor');
+        if (corFileira) {
+          ui.corInicial = corFileira;
+          ui.corInicialManual = true;
+          try { localStorage.setItem('ssp-cor', corFileira); }
+          catch (e) { /* ok */ }
+          atualizarSeletorCorInicial();
+          document.querySelectorAll('.cor-fileira-opcao').forEach(
+            function (opcao) {
+              var ehAtual = opcao.getAttribute('data-cor') === corFileira;
+              opcao.classList.toggle('atual', ehAtual);
+            });
+        }
+        break;
+      }
+      case 'alternar-inicio':
+        alternarInicio(id);
         break;
       case 'cor-inicial': {
         var corEscolhida = el.getAttribute('data-cor');
@@ -9168,6 +9292,7 @@
         break;
       case 'apagar-salva':
         apagarPartidasSalvas();
+        ui.inicioAberto = null;
         renderHome();
         break;
       case 'voltar-inicio':
