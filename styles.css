@@ -444,11 +444,31 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 .mao-acoes { margin-top: 0.35rem; }
 .mao-acoes .botao { flex: 1 1 auto; }
 .sugestao-dupla {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem;
+  display: flex; flex-direction: column; gap: 0.45rem;
   background: var(--sugestao-fundo); border: 1.5px solid var(--sugestao-borda); border-radius: 12px;
   padding: 0.45rem 0.6rem; margin-bottom: 0.5rem; line-height: 1.35;
 }
-.sugestao-item { display: inline-flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+/* v47: texto à esquerda e "Usar"/"Agora não" lado a lado na mesma
+   linha, sem quebrar — o "Agora não" não cai mais para baixo. */
+.sugestao-item {
+  display: flex; align-items: center; gap: 0.45rem; flex-wrap: nowrap;
+  width: 100%;
+}
+.sugestao-texto { flex: 1 1 auto; min-width: 0; }
+.sugestao-acoes {
+  display: flex; align-items: center; gap: 0.45rem; flex-wrap: nowrap;
+  flex: none; margin-left: auto;
+}
+.sugestao-acoes .botao.pequeno {
+  min-height: 2.5rem; padding: 0.5rem 0.8rem; white-space: nowrap;
+}
+/* "Agora não" como botão de verdade, bem visível sobre o fundo da
+   faixa nos dois temas; o "Usar" continua o destaque. */
+.sugestao-agora-nao {
+  background: var(--cartao); color: var(--texto);
+  border: 1.5px solid var(--sugestao-borda); font-weight: 600;
+}
+.sugestao-agora-nao:active { background: var(--superficie); }
 
 [data-drag-ok="1"] { touch-action: none; cursor: grab; }
 .mesa-jogo, .mao-fixa, .compradas { user-select: none; -webkit-user-select: none; }

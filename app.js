@@ -1174,9 +1174,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=46 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=47 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=46#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=47#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2425,14 +2425,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 46.');
+            'recarregar a página — todos precisam estar na versão 47.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 46).' }).then(function (t) {
+                'entrar na sala (versão 47).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2774,7 +2774,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 46 — versões antigas não entram na mesma partida.' +
+              'versão 47 — versões antigas não entram na mesma partida.' +
               (savedGameV18() || savedLegacyGame()
                 ? ' Sua partida salva continua guardada neste dispositivo.'
                 : '') + '</p>' +
@@ -3310,7 +3310,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 46</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 47</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3371,7 +3371,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + continueHtml + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 46</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 47</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4601,7 +4601,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 46</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 47</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -4672,16 +4672,26 @@
       return !ui.duoDismissed[sg.key];
     });
     if (!sugestoes.length) return '';
-    var itens = sugestoes.map(function (sg) {
-      return '<span class="sugestao-item">Você tem ' + DUO_LABELS[sg.kind] +
-        ' — usar o recurso?' +
-        '<button class="botao pequeno" data-action="usar-dupla-sugerida" ' +
-        'data-cards="' + sg.cards.join(',') + '">Usar</button></span>';
+    var itens = sugestoes.map(function (sg, indice) {
+      /* v47: "Agora não" fica ao lado do "Usar" (na última sugestão,
+         dispensando todas como antes), como botão visível — não mais
+         abaixo, apagado. */
+      var agoraNao = indice === sugestoes.length - 1
+        ? '<button class="botao pequeno secundario sugestao-agora-nao" ' +
+          'data-action="dispensar-dupla" data-keys="' +
+          sugestoes.map(function (s) { return s.key; }).join(';') +
+          '">Agora não</button>'
+        : '';
+      return '<span class="sugestao-item">' +
+        '<span class="sugestao-texto">Você tem ' + DUO_LABELS[sg.kind] +
+        ' — usar o recurso?</span>' +
+        '<span class="sugestao-acoes">' +
+        '<button class="botao pequeno sugestao-usar" ' +
+        'data-action="usar-dupla-sugerida" ' +
+        'data-cards="' + sg.cards.join(',') + '">Usar</button>' +
+        agoraNao + '</span></span>';
     }).join('');
-    return '<div class="sugestao-dupla">' + itens +
-      '<button class="botao pequeno fantasma" data-action="dispensar-dupla" ' +
-      'data-keys="' + sugestoes.map(function (sg) { return sg.key; }).join(';') +
-      '">Agora não</button></div>';
+    return '<div class="sugestao-dupla">' + itens + '</div>';
   }
 
   /* Aviso sonoro da vez: dois toques suaves + vibração curta.
@@ -5384,7 +5394,7 @@
     }
 
     html += regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 46</p>' +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 47</p>' +
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
          vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';
