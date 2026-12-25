@@ -49,7 +49,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **77**; quem estiver numa versão antiga
+   anterior. A versão atual é a **78**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -141,8 +141,8 @@ cifrado. Precisa de **internet nos dispositivos**.
   nada, a vez passa sozinha; **tocar em qualquer parte da tela desfaz**
   (a carta volta para onde estava e a vez continua sua, sem som/brilho
   de vez nova). A passagem só acontece ao zerar, então os outros nunca
-  veem a vez passar e voltar. **Não há botão “Finalizar jogada”**: a vez
-  passa sempre pela contagem. Com dupla para baixar e sem 7+, a faixa
+  veem a vez passar e voltar. **Fora do momento de decisão não há
+  botão “Finalizar jogada”**: a vez passa pela contagem. Com dupla para baixar e sem 7+, a faixa
   **Usar**/**Agora não** segura a contagem até você resolver a escolha —
   “Agora não” entra na contagem de 3 segundos; enquanto espera ainda dá
   para **trocar a escolha** tocando na carta comprada ou na que foi para
@@ -152,7 +152,10 @@ cifrado. Precisa de **internet nos dispositivos**.
   **STOP** ou **ÚLTIMA CHANCE**: tocar em qualquer parte da tela cancela
   a contagem e volta para a escolha, sem desfazer a compra; ela só volta
   depois de **30 segundos** (tocar de novo renova esse tempo) e, se você
-  não declarar nem baixar dupla, a vez passa. Vale ao descartar a
+  não declarar nem baixar dupla, a vez passa. Nesse momento de decisão
+  aparece também o botão **“Finalizar jogada”**, junto dos de declarar:
+  mudou de ideia e não quer declarar, toque nele e a vez passa na hora,
+  sem esperar a contagem voltar. Vale ao descartar a
   comprada, pegar do descarte e pegar a carta do caranguejo. Na última
   vez da ÚLTIMA CHANCE de outro jogador, onde declarar não é opção, nada
   muda. A última carta
@@ -162,7 +165,8 @@ cifrado. Precisa de **internet nos dispositivos**.
 - Para baixar uma dupla, **arraste uma carta sobre a outra** na mão (ou toque
   nas duas). Se você tiver uma dupla, uma faixa discreta acima da mão sugere
   usar o recurso — “Agora não” dispensa o aviso e entra na contagem que
-  passa a vez.
+  passa a vez; tocando na contagem para decidir, aparece o botão
+  **“Finalizar jogada”** para passar a vez na hora.
 - Pegou do descarte sem querer? Toque em qualquer parte da tela durante a
   contagem de 3 segundos e a carta volta para a pilha. Com dupla para
   baixar (sem 7+) ou depois de cancelar a contagem de 10 segundos dos 7+,
@@ -172,8 +176,10 @@ cifrado. Precisa de **internet nos dispositivos**.
   sozinha (3 segundos, ou 10 com STOP/ÚLTIMA CHANCE disponíveis);
   tocar nela cancela a finalização automática e abre um respiro para
   decidir — curto no caso comum, de 30 segundos decidindo declarar,
-  renovado ao tocar de novo. Se não declarar nem baixar outra dupla, a
-  contagem recomeça sozinha e a vez passa. Declarar STOP/ÚLTIMA CHANCE e
+  renovado ao tocar de novo. Nesse respiro aparece o botão
+  **“Finalizar jogada”** junto dos de declarar, para passar a vez na
+  hora sem esperar a contagem voltar. Se não declarar nem baixar outra
+  dupla, a contagem recomeça sozinha e a vez passa. Declarar STOP/ÚLTIMA CHANCE e
   baixar dupla não têm contagem de desfazer.
 - **Modo escuro:** botão no topo da tela; começa seguindo o sistema do
   dispositivo e a escolha fica guardada naquele aparelho.
