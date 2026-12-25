@@ -1278,9 +1278,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=109 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=110 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=109#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=110#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1978,11 +1978,15 @@
     finalizarCancelado: null,
     /* v82: espera de decisão com 7+ (STOP/ÚLTIMA CHANCE/Finalizar
        visíveis, sem contagem): { key, inicio, timers } ou null;
-       aviso do topo uma vez por partida + pisco do botão Finalizar */
+       pisco do botão Finalizar. v110/item 126: aviso do topo por
+       ciclo de decisão (uma vez): aparece 10s, some, 30s depois
+       aparece de novo por 10s e não volta mais naquela vez */
     declararEspera: null,
     declararAviso: false,
-    declararAvisoTimer: null,
-    declararAvisoVistoChave: null,
+    declararAvisoCiclo: null, /* {key, etapa, timer, hideTimer,
+      ativa, prazo, restante} — etapa 0 = repetição pendente,
+      1 = já repetiu; restante preserva o tempo ao pausar */
+    declararAvisoPrimeiroDesenho: true,
     declararPiscandoAte: 0,
     declararPiscoTimer: null,
     /* v102/item 118: efeito de dupla feito (peixe, caranguejo ou
@@ -2821,12 +2825,12 @@
     } else if (cause.kind === 'snapshot' || cause.kind === 'genesis') {
       ui.jaAgiuNestaVez = false;
     }
-    /* v82: partida nova (voltar à sala ou começar) mostra de novo,
-       uma vez, o aviso de STOP/ÚLTIMA CHANCE no topo */
+    /* v110/item 126: partida nova não herda o ciclo do aviso de
+       STOP/ÚLTIMA CHANCE da partida anterior */
     if (cause.kind === 'action' && cause.action &&
         (cause.action.type === 'newMatch' ||
          cause.action.type === 'startMatch')) {
-      limparAvisoDeclararVisto();
+      limparCicloAvisoDeclarar();
     }
     var roubo = stolenFromMe(ui.state, state, ui.myId, cause) ||
       stolenByMe(ui.state, state, ui.myId, cause);
@@ -4012,7 +4016,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 109</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 110</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -4089,7 +4093,7 @@
         'data-action="entrar-sala">Entrar com link ou QR Code</button>' +
         '</div>') +
       '</div></section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 109</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 110</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5320,7 +5324,7 @@
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 109</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 110</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5716,22 +5720,28 @@
      - Com 7+ (STOP/ÚLTIMA CHANCE disponíveis, mesmo tendo dupla):
        NÃO há contagem finalizando. A vez espera a decisão, com
        STOP, ÚLTIMA CHANCE e "Finalizar jogada" visíveis. O aviso
-       "Você pode usar STOP ou ÚLTIMA CHANCE" aparece só uma vez por
-       partida, no topo da tela, por 10s. O botão Finalizar pisca
+       "Você pode usar STOP ou ÚLTIMA CHANCE" aparece no topo da
+       tela por 10s, some, 30s depois aparece de novo por 10s e
+       aí não volta mais naquela vez (v110/item 126; numa vez
+       posterior com 7+ o ciclo recomeça). O botão Finalizar pisca
        duas vezes aos 10s, depois de mais 20s e depois de mais 30s;
        segue 1 minuto de espera silenciosa (total ≈ 2 minutos) e só
        então vem a contagem padrão de 3s, que finaliza por ele.
-       Tocar nesses 3s volta à decisão e reinicia o ciclo inteiro,
-       sem repetir o aviso do topo. Baixar dupla e continuar com 7+
-       também reinicia o ciclo (sem repetir o aviso); declarar,
-       finalizar, perder os 7+ ou a vez passar cancela tudo.
+       Tocar nesses 3s volta à decisão e reinicia a espera inteira,
+       sem repetir o aviso do topo (o ciclo do aviso é da vez, não
+       da espera). Baixar dupla e continuar com 7+ também reinicia
+       a espera, sem reiniciar o ciclo do aviso; declarar,
+       finalizar, perder os 7+ ou a vez passar cancela a espera e
+       pausa o aviso (empate/snapshot que desfaz e reaplica a
+       mesma decisão retoma a repetição sem duplicar timer).
        Reordenar a mão não reinicia nada.
      - Na última vez da ÚLTIMA CHANCE de outro jogador declarar não
        é opção: vale a regra comum.
      A passagem só se concretiza/replica ao zerar (endTurn só
      então). Fechar/sair no meio: nada é enviado, a vez fica
-     esperando; ao voltar, o ciclo recomeça do zero (o aviso do
-     topo não repete se já foi visto nesta partida). */
+     esperando; ao voltar, a espera recomeça do zero e o aviso do
+     topo não ressuscita na hora — só lembra uma vez, 30s depois,
+     se ele continuar parado na decisão. */
   function podeDeclarar(view) {
     return !view.ultimaChance && view.yourPoints >= 7;
   }
@@ -5765,49 +5775,139 @@
     clearInterval(ui.finalizando.tick);
     ui.finalizando = null;
   }
-  /* ---- v82: aviso do topo, uma vez por partida ---- */
+  /* ---- v110/item 126: aviso do topo, ciclo por vez/decisão ----
+     Aparece 10s, some; 30s depois aparece de novo por 10s; aí não
+     volta mais naquela vez. A chave do ciclo é sala + jogador +
+     rodada + vez (turnSeq): baixar dupla/efeito dentro da mesma
+     vez reinicia a espera mas não o ciclo do aviso; vez posterior
+     com 7+ é ciclo novo. Redesenho não duplica timer; sair da
+     decisão pausa (empate/snapshot que desfaz e reaplica a mesma
+     decisão retoma a repetição pendente, sem reexibir na hora);
+     reconectar já decidindo não ressuscita o aviso na hora — só
+     lembra uma vez, 30s depois, se continuar parado. A pílula
+     fixa "ÚLTIMA CHANCE (nome)" é outro elemento e não muda. */
+  var AVISO_DECLARAR_DURACAO_MS = 10000;
+  var AVISO_DECLARAR_REPETICAO_MS = 30000;
   function chaveAvisoDeclarar() {
-    var sala = (ui.relay && ui.relay.topics && ui.relay.topics.room) ||
-      (ui.relay && ui.relay.secret
-        ? bytesToB64url(ui.relay.secret) : 'sem-sala');
+    var sala = (ui.relay && ui.relay.secret
+        ? bytesToB64url(ui.relay.secret)
+        : (ui.relay && ui.relay.topics && ui.relay.topics.room) ||
+          'sem-sala');
     return 'ssp-aviso-declarar-' + sala + '-' + (ui.myId || '');
   }
-  function avisoDeclararJaVisto() {
-    var chave = chaveAvisoDeclarar();
-    if (ui.declararAvisoVistoChave === chave) return true;
-    try {
-      if (localStorage.getItem(chave)) {
-        ui.declararAvisoVistoChave = chave;
-        return true;
-      }
-    } catch (e) { /* sem armazenamento: vale a memória da sessão */ }
-    return false;
+  function chaveCicloAvisoDeclarar(view) {
+    return chaveAvisoDeclarar() + '|' + view.round + '|' +
+      ui.turnSeq;
   }
-  function marcarAvisoDeclararVisto() {
-    var chave = chaveAvisoDeclarar();
-    ui.declararAvisoVistoChave = chave;
-    try { localStorage.setItem(chave, '1'); } catch (e) { /* ok */ }
+  function limparTimersCicloAvisoDeclarar(ciclo) {
+    if (!ciclo) return;
+    clearTimeout(ciclo.timer);
+    clearTimeout(ciclo.hideTimer);
+    ciclo.timer = null;
+    ciclo.hideTimer = null;
   }
-  function limparAvisoDeclararVisto() {
-    ui.declararAvisoVistoChave = null;
+  function esconderVisualAvisoDeclarar() {
+    ui.declararAviso = false;
+    var el = document.getElementById('declarar-aviso');
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+  }
+  /* saiu da decisão (declarou, finalizou, perdeu os 7+, efeito
+     pendente, vez passou): esconde e pausa o ciclo, sem apagar a
+     etapa — se a mesma decisão voltar (empate/snapshot), a
+     repetição pendente retoma sem duplicar nem reexibir na hora */
+  function pausarAvisoDeclarar() {
+    var ciclo = ui.declararAvisoCiclo;
+    if (ciclo && ciclo.ativa) {
+      /* guarda quanto falta (da exibição ou da repetição) para
+         retomar do mesmo ponto, sem reiniciar os 30s */
+      ciclo.restante = Math.max(0, (ciclo.prazo || 0) - Date.now());
+      limparTimersCicloAvisoDeclarar(ciclo);
+      ciclo.ativa = false;
+    }
+    esconderVisualAvisoDeclarar();
+  }
+  /* partida nova: ciclo velho não atravessa */
+  function limparCicloAvisoDeclarar() {
+    limparTimersCicloAvisoDeclarar(ui.declararAvisoCiclo);
+    ui.declararAvisoCiclo = null;
+    esconderVisualAvisoDeclarar();
     try { localStorage.removeItem(chaveAvisoDeclarar()); }
     catch (e) { /* ok */ }
   }
-  function esconderAvisoDeclarar() {
-    if (ui.declararAvisoTimer) clearTimeout(ui.declararAvisoTimer);
-    ui.declararAvisoTimer = null;
-    ui.declararAviso = false;
-  }
-  function mostrarAvisoDeclararSePrimeiraVez() {
-    if (ui.declararAviso || avisoDeclararJaVisto()) return;
-    marcarAvisoDeclararVisto();
+  function mostrarAvisoDeclarar(ciclo, duracaoMs) {
     ui.declararAviso = true;
-    ui.declararAvisoTimer = setTimeout(function () {
-      ui.declararAvisoTimer = null;
-      ui.declararAviso = false;
-      var el = document.getElementById('declarar-aviso');
-      if (el && el.parentNode) el.parentNode.removeChild(el);
-    }, 10000);
+    ciclo.exibindo = true;
+    ciclo.restante = null;
+    var duracao = duracaoMs != null
+      ? duracaoMs : AVISO_DECLARAR_DURACAO_MS;
+    ciclo.prazo = Date.now() + duracao;
+    clearTimeout(ciclo.hideTimer);
+    ciclo.hideTimer = setTimeout(function () {
+      ciclo.hideTimer = null;
+      if (ui.declararAvisoCiclo !== ciclo || !ciclo.ativa) return;
+      ciclo.exibindo = false;
+      esconderVisualAvisoDeclarar();
+      agendarRepeticaoAvisoDeclarar(ciclo);
+    }, duracao);
+  }
+  function agendarRepeticaoAvisoDeclarar(ciclo) {
+    clearTimeout(ciclo.timer);
+    ciclo.timer = null;
+    if (!ciclo.ativa || ciclo.etapa >= 1) return;
+    var espera = ciclo.restante != null
+      ? ciclo.restante : AVISO_DECLARAR_REPETICAO_MS;
+    ciclo.restante = null;
+    ciclo.prazo = Date.now() + espera;
+    ciclo.timer = setTimeout(function () {
+      ciclo.timer = null;
+      if (ui.declararAvisoCiclo !== ciclo || !ciclo.ativa ||
+          ciclo.etapa >= 1) return;
+      var v = ui.view;
+      var aindaDecidindo = !!(v && v.phase === 'playing' &&
+        v.currentId === v.youId && v.turnPhase === 'action' &&
+        !v.pendingEffect && podeDeclarar(v) &&
+        chaveCicloAvisoDeclarar(v) === ciclo.key);
+      if (!aindaDecidindo) {
+        /* decidiu/finalizou/perdeu os 7+ nesse meio-tempo: a
+           repetição morre aqui, sem aparecer fora da decisão */
+        ciclo.etapa = 1;
+        ciclo.ativa = false;
+        esconderVisualAvisoDeclarar();
+        return;
+      }
+      ciclo.etapa = 1; /* esta é a última exibição do ciclo */
+      mostrarAvisoDeclarar(ciclo);
+      render();
+    }, espera);
+  }
+  /* chamado ao começar (ou recomeçar) a espera de decisão */
+  function iniciarCicloAvisoDeclarar(view) {
+    var key = chaveCicloAvisoDeclarar(view);
+    var ciclo = ui.declararAvisoCiclo;
+    if (ciclo && ciclo.key === key) {
+      if (ciclo.ativa) return; /* já correndo: não duplica/reinicia */
+      ciclo.ativa = true;
+      if (ciclo.exibindo) {
+        /* pausou no meio de uma exibição: continua dela pelo
+           tempo que faltava, sem ganhar exibição nova */
+        mostrarAvisoDeclarar(ciclo, ciclo.restante);
+      } else {
+        agendarRepeticaoAvisoDeclarar(ciclo);
+      }
+      return;
+    }
+    limparTimersCicloAvisoDeclarar(ciclo);
+    ciclo = { key: key, etapa: 0, timer: null, hideTimer: null,
+      ativa: true, exibindo: false, prazo: 0, restante: null };
+    ui.declararAvisoCiclo = ciclo;
+    if (ui.declararAvisoPrimeiroDesenho) {
+      /* entrou/reconectou já decidindo: não ressuscita na hora;
+         só lembra uma vez se ficar parado (a exibição agendada é
+         a última do ciclo) */
+      agendarRepeticaoAvisoDeclarar(ciclo);
+      return;
+    }
+    mostrarAvisoDeclarar(ciclo);
   }
   function declararAvisoHtml() {
     if (!ui.declararAviso) return '';
@@ -5855,7 +5955,7 @@
     var espera = { key: chaveFinalizacao(view), inicio: Date.now(),
       timers: [] };
     ui.declararEspera = espera;
-    mostrarAvisoDeclararSePrimeiraVez();
+    iniciarCicloAvisoDeclarar(view);
     ESPERA_DECLARAR_PISCOS_MS.forEach(function (marco) {
       espera.timers.push(setTimeout(function () {
         if (ui.declararEspera !== espera) return;
@@ -5977,7 +6077,7 @@
     if (!naAcao) {
       pararFinalizacao();
       pararEsperaDeclarar();
-      esconderAvisoDeclarar();
+      pausarAvisoDeclarar();
       return;
     }
     /* v82/item 90: ação executada durante a contagem (Usar/Baixar
@@ -6019,7 +6119,7 @@
     }
     /* sem 7+: fluxo comum de sempre */
     pararEsperaDeclarar();
-    esconderAvisoDeclarar();
+    pausarAvisoDeclarar();
     var sugestaoVisivel = duoSuggestions(view).some(function (sg) {
       return !ui.duoDismissed[sg.key];
     });
@@ -6362,6 +6462,7 @@
        piscando para todos, uma vez por rodada */
     anunciarFimRodadaSeNovo(view);
     atualizarFinalizacao(view, myTurn);
+    ui.declararAvisoPrimeiroDesenho = false;
     posicionarLegendaPeixe();
     atualizarLegendaCaranguejo(view, myTurn);
 
@@ -7641,17 +7742,19 @@
         'CHANCE</strong> só aparecem junto da sua mão quando você tem ' +
         '7+ pontos, junto do botão <strong>Finalizar jogada</strong>. ' +
         'Terminando a jogada com 7+, <strong>não há contagem</strong>: ' +
-        'a vez espera a sua decisão. Na primeira vez da partida, um ' +
-        'aviso no topo lembra por <strong>10 segundos</strong> que dá ' +
-        'para usar STOP ou ÚLTIMA CHANCE — depois, nunca mais esse ' +
-        'aviso. O botão <strong>Finalizar jogada pisca duas ' +
+        'a vez espera a sua decisão. Um aviso no topo lembra por ' +
+        '<strong>10 segundos</strong> que dá para usar STOP ou ' +
+        'ÚLTIMA CHANCE, some, e <strong>30 segundos depois aparece ' +
+        'de novo</strong> por mais 10 segundos — aí não volta mais ' +
+        'naquela vez. O botão <strong>Finalizar jogada pisca duas ' +
         'vezes</strong> depois de 10 segundos esperando, de novo ' +
         'depois de mais 20 e de novo depois de mais 30; segue ' +
         '<strong>1 minuto sem mostrar nada</strong> e só então vem a ' +
         '<strong>contagem padrão de 3 segundos</strong>, que finaliza ' +
         'por você e passa a vez. Tocar nesses 3 segundos volta à ' +
         'decisão e recomeça essa espera inteira, sem repetir o aviso ' +
-        'do topo. Isso vale também depois de usar o efeito de uma ' +
+        'do topo naquela vez. Isso vale também depois de usar o ' +
+        'efeito de uma ' +
         'dupla: feita a ação, não fica botão de finalizar ' +
         'esperando — a jogada segue esse caminho comum. ' +
         'Fora desses momentos, não há botão de finalizar: a vez ' +
@@ -9841,7 +9944,7 @@
             decidindoFinalizar(ui.view))) {
           pararFinalizacao();
           pararEsperaDeclarar();
-          esconderAvisoDeclarar();
+          pausarAvisoDeclarar();
           ui.finalizarCancelado = null;
           doAction({ type: 'endTurn' });
         }

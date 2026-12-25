@@ -226,15 +226,18 @@ cifrado. Precisa de **internet nos dispositivos**.
   a pilha (as duas voltam para a frente). Com **7+ pontos**
   (STOP/ÚLTIMA CHANCE disponíveis, mesmo tendo dupla também), **não há
   contagem**: a vez espera a sua decisão, com **STOP**, **ÚLTIMA
-  CHANCE** e o botão **“Finalizar jogada”** visíveis. Na primeira vez
-  da partida, um aviso no topo lembra por **10 segundos** que dá para
-  usar STOP ou ÚLTIMA CHANCE — depois, nunca mais esse aviso. O botão
+  CHANCE** e o botão **“Finalizar jogada”** visíveis. Um aviso no
+  topo lembra por **10 segundos** que dá para usar STOP ou ÚLTIMA
+  CHANCE, some, **30 segundos depois aparece de novo** por mais 10
+  segundos — aí não volta mais naquela vez (versão 110; numa vez
+  posterior com 7+ o ciclo recomeça). O botão
   **Finalizar jogada pisca duas vezes** depois de 10 segundos
   esperando, de novo depois de mais 20 e de novo depois de mais 30;
   segue **1 minuto de espera silenciosa** (total de uns 2 minutos) e
   só então vem a **contagem padrão de 3 segundos**, que finaliza por
   você e passa a vez. Tocar nesses 3 segundos volta à decisão e
-  recomeça a espera inteira, sem repetir o aviso do topo. Vale ao descartar a
+  recomeça a espera inteira, sem repetir o aviso do topo naquela vez.
+  Vale ao descartar a
   comprada, pegar do descarte e pegar a carta do caranguejo. Na última
   vez da ÚLTIMA CHANCE de outro jogador, onde declarar não é opção, nada
   muda. A última carta
