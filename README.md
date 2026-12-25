@@ -49,22 +49,29 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **84**; quem estiver numa versão antiga
+   anterior. A versão atual é a **85**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
 ## Na mesa (versão 20)
 
 - A **mão fica sempre visível** embaixo da tela, com os pontos atuais.
-  As duplas baixadas (menores) e as cartas da mão ficam **na mesma
-  fileira**, alinhadas pela base, sem rótulo; se forem muitas cartas, a
-  fileira rola para o lado. Arrastando **para cima** a alçazinha no
+  As cartas da mão vêm primeiro e as duplas já deitadas (menores)
+  ficam **no final da mesma fileira** (versão 85), alinhadas pela
+  base, sem rótulo; se forem muitas cartas, a fileira rola para o
+  lado. Vale recolhida e expandida. Arrastando **para cima** a alçazinha no
   topo do bloco "Sua mão" — ou qualquer **área livre do bloco**
   (fundo, espaços entre as cartas), desde que não comece numa carta —,
   ele cresce acompanhando o dedo e as cartas
   se **realocam em fileiras** no espaço aberto, para ver todas de uma
   vez; arrastando para baixo (ou tocando na alça ou numa área livre)
-  recolhe à fileira única. Dá para **mudar as cartas da mão de
+  recolhe à fileira única. O teto da subida acompanha a quantidade
+  de cartas (versão 85): só até as **linhas que têm carta**, sem
+  linha vazia, e no máximo até logo abaixo do **cabeçalho do jogo**,
+  sem ultrapassá-lo — cartas demais para esse espaço rolam por
+  dentro do bloco. Vale para arrastar, tocar na alça (abre só até o
+  teto) e ajustes automáticos; girar a tela ou mudar a quantidade
+  de cartas com o bloco acima do teto novo ajusta na hora. Dá para **mudar as cartas da mão de
   posição** arrastando a carta e soltando onde a **barrinha dourada**
   mostra o encaixe (bordas, vãos e pontas; no **centro do par**,
   baixa a dupla) — só as cartas ainda na mão, as baixadas não mexem,
@@ -78,14 +85,10 @@ cifrado. Precisa de **internet nos dispositivos**.
   por cima de qualquer bloco — pode parar maior que o tamanho
   original, no tamanho ajustado que não sobreponha nada. Expandida
   sem sobrepor bloco nenhum, fica do tamanho que o jogador deixou,
-  sem descer. Na vez do jogador, a mão aberta **não bloqueia as
-  ações**: a expansão para no limite que deixa baralho e pilhas
-  visíveis (a mesa não muda de tamanho: é o bloco da mão que se
-  sobrepõe a ela) — pegar do
-  descarte, comprar do baralho, escolher/descartar a comprada,
-  baixar dupla e declarar funcionam com o bloco para cima; se a mão
-  vinha grande de fora da vez, ela se ajusta até esse limite quando
-  a vez chega. Com o dedo encostado na tela, mesmo parado, ele não
+  sem descer (e nunca acima do teto das linhas com carta/cabeçalho).
+  A mesa não muda de tamanho com a mão aberta: é o bloco da mão que
+  se sobrepõe a ela — com muitas cartas pode cobrir baralho e
+  pilhas, e arrastar para baixo volta a eles. Com o dedo encostado na tela, mesmo parado, ele não
   abaixa: os 8 segundos contam a partir de soltar o dedo, e tocar
   durante a descida interrompe. Girar/redimensionar a tela recomeça
   a espera (se passar a sobrepor, vale a mesma regra a partir daí). Tocando nos **pontos** da barra da mão

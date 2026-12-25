@@ -1235,9 +1235,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=84 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=85 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=84#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=85#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -3564,7 +3564,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 84</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 85</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3622,7 +3622,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 84</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 85</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4808,7 +4808,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 84</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 85</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5796,7 +5796,11 @@
        fileira rola na horizontal quando há muitas cartas.
        v55: arrastando a alça para cima, o bloco cresce e as cartas se
        realocam em fileiras no espaço aberto (altura guardada na
-       sessão); arrastando para baixo, volta à fileira única. */
+       sessão); arrastando para baixo, volta à fileira única.
+       v85: as cartas da mão vêm primeiro, na ordem dele, e as duplas
+       já deitadas vão para o FINAL — ele não vai mais utilizá-las
+       naquele momento, não precisam ficar em destaque. Vale na
+       fileira recolhida e no bloco expandido. */
     /* v63: escolheu uma das compradas, ela já aparece na mão de forma
        tracejada — colocada ali, mas ainda não decidida de vez. Só a
        exibição muda: pontos/declaração continuam como antes até ele
@@ -5847,14 +5851,6 @@
         (ui.maoExpandida && ui.maoAltura
           ? ' style="height:' + Math.round(ui.maoAltura) + 'px"' : '') +
         '>' +
-        (embaralhandoNaMao ? [] : myTable).map(function (id, idx) {
-          return '<button class="carta-botao baixada-botao' +
-            (idx === myTable.length - 1 && view.yourHand.length
-              ? ' ultima-baixada' : '') +
-            '" data-longpress-card="' + id + '" aria-label="' +
-            esc(cardLabel(id)) + ' (baixada; segure para ampliar)">' +
-            cardImg(id, 'mini') + '</button>';
-        }).join('') +
         view.yourHand.map(function (id, idxMao) {
             return '<button class="carta-botao' +
             (embaralhandoNaMao ? ' embaralhando-mao-carta' : '') +
@@ -5893,6 +5889,15 @@
             cardImg(tracejadaId, 'mao-carta tracejada-carta') +
             '</button>'
           : '') +
+        /* v85: deitadas por último, depois da mão (e da tracejada) */
+        (embaralhandoNaMao ? [] : myTable).map(function (id, idx) {
+          return '<button class="carta-botao baixada-botao' +
+            (idx === 0 && (view.yourHand.length || tracejadaId != null)
+              ? ' primeira-baixada' : '') +
+            '" data-longpress-card="' + id + '" aria-label="' +
+            esc(cardLabel(id)) + ' (baixada; segure para ampliar)">' +
+            cardImg(id, 'mini') + '</button>';
+        }).join('') +
         '</div>';
     } else {
       html += '<p class="legenda mao-vazia">Nenhuma carta na mão.</p>';
@@ -6037,22 +6042,13 @@
     var maoEl = $app.querySelector('.mao-fixa');
     var espacoEl = $app.querySelector('.mao-espaco');
     if (maoEl && espacoEl) espacoEl.style.height = (maoEl.offsetHeight + 8) + 'px';
-    /* v60: na vez dele, a mão expandida não pode cobrir a mesa —
-       se ela vinha grande de fora da vez, ajusta na hora até o
-       limite que deixa baralho e pilhas visíveis/alcançáveis
-       (pegar do descarte, comprar, escolher a comprada, baixar
-       dupla e declarar funcionam com o bloco para cima). Fora da
-       vez, vale a regra dos 8s: só desce se sobrepor, até liberar. */
-    if (ui.maoExpandida && myTurn && view.phase === 'playing') {
-      var elsMao = maoElementos();
-      if (elsMao.cartas && elsMao.bloco) {
-        var limMao = maoLimites(elsMao.cartas, elsMao.bloco);
-        var tetoMao = maoTetoAcoes(elsMao, limMao);
-        if (ui.maoAltura && ui.maoAltura > tetoMao + 2) {
-          aplicarMao(tetoMao > limMao.base + 2, tetoMao);
-        }
-      }
-    }
+    /* v85: bloco expandido acima do teto atual ajusta na hora, em
+       qualquer vez — mudou a quantidade de cartas (comprou, baixou
+       dupla, roubaram dele), apareceu faixa/botões ou a altura
+       guardada era de outra orientação: volta para as linhas que
+       têm carta, sem passar do cabeçalho e sem linha vazia. A
+       descida após 8s (v60) continua valendo para o resto. */
+    if (ui.maoExpandida) ajustarMaoAoTeto();
     /* v60: mão expandida sem espera correndo (ex.: voltou à mesa com
        ela aberta) ganha a espera de 8s; redesenho com espera já
        correndo não reinicia — só toque/movimento/girar a tela
@@ -6571,13 +6567,20 @@
         cardImg(50, 'tela-carta') + cardImg(52, 'tela-carta') +
         '</span>' + telaToqueHtml() + '</span>',
         'Ver todas as suas cartas',
-        'Com muitas cartas, a sua mão rola para o lado. Para ver ' +
-        'todas de uma vez, <strong>arraste para cima</strong> a ' +
+        'As cartas da sua mão vêm primeiro e as ' +
+        '<strong>duplas já deitadas ficam no final</strong>, ' +
+        'menores. Com muitas cartas, a sua mão rola para o lado. ' +
+        'Para ver todas de uma vez, <strong>arraste para cima</strong> a ' +
         'alçazinha no topo do bloco <strong>“Sua mão”</strong> — ou ' +
         'qualquer <strong>área livre do bloco</strong> (fundo, ' +
         'espaços entre as cartas), desde que não comece numa carta: ' +
         'o bloco cresce acompanhando o dedo e as cartas se ' +
         '<strong>realocam em fileiras</strong> no espaço aberto. ' +
+        'Ele só sobe o necessário para as <strong>linhas que têm ' +
+        'carta</strong> — sem linha vazia — e no máximo até logo ' +
+        'abaixo do <strong>cabeçalho do jogo</strong>, sem passar ' +
+        'dele; com cartas demais para esse espaço, as fileiras ' +
+        'rolam por dentro do bloco. ' +
         'Arraste para baixo para recolher de volta à fileira única — ' +
         'ou só <strong>toque na alça ou numa área livre</strong> ' +
         'para abrir e fechar. ' +
@@ -6591,15 +6594,11 @@
         'pegue arrastando para o lado (para cima/baixo rola as ' +
         'fileiras). A ordem que você deixar é a que vale se ' +
         'roubarem de você por posição. ' +
-        'Com a mão para cima, na sua vez, <strong>as ações continuam ' +
-        'funcionando</strong>: o bloco para no tamanho que deixa o ' +
-        '<strong>baralho e as pilhas visíveis</strong> — a mesa ' +
-        '<strong>não muda de tamanho</strong>, é o bloco da mão que ' +
-        'se sobrepõe a ela. Dá para <strong>pegar do descarte, ' +
-        'comprar do baralho, escolher/descartar a comprada, baixar ' +
-        'dupla e declarar</strong> sem recolher a mão — inclusive ' +
-        'com as <strong>cartas compradas na tela</strong>, levantando ' +
-        'a mão por cima dos blocos acima dela. ' +
+        'Com a mão para cima, a mesa <strong>não muda de ' +
+        'tamanho</strong>: é o bloco da mão que se sobrepõe a ela, ' +
+        'até o limite das linhas com carta e do cabeçalho. Com ' +
+        'muitas cartas ele pode cobrir o baralho e as pilhas — ' +
+        'arraste para baixo para voltar a eles. ' +
         'Se o bloco aberto ficar <strong>por cima de outro bloco</strong> ' +
         'e você ficar <strong>8 segundos sem tocar nem mexer na ' +
         'tela</strong>, ele <strong>abaixa devagar sozinho</strong> ' +
@@ -6871,16 +6870,22 @@
     var lim = maoLimites(els.cartas, els.bloco);
     var inicio = ui.maoAltura || els.cartas.offsetHeight || lim.base;
     var semSobrepor = maoLimiteSemSobrepor(els);
+    /* v85: acima do teto (linha vazia ou cabeçalho) desce até o
+       teto, mesmo sem sobrepor bloco nenhum */
+    var acimaDoTeto = inicio > lim.teto + 2;
     /* sem sobrepor bloco nenhum: fica do tamanho que ele deixou,
        a critério dele — não desce (v60). A folga de 2px evita
        descer por arredondamento quando está encostado no limite. */
-    if (semSobrepor != null && inicio <= semSobrepor + 2) return;
+    if (!acimaDoTeto && semSobrepor != null &&
+        inicio <= semSobrepor + 2) return;
     /* sobrepondo: desce só até deixar de sobrepor, podendo parar
        maior que o original; se nem o original cabe sem sobrepor
        (conteúdo mais alto que a tela na rolagem atual), o destino
-       é o tamanho original, recolhendo à fileira única */
+       é o tamanho original, recolhendo à fileira única. O destino
+       nunca fica acima do teto (v85). */
     var destino = semSobrepor == null
       ? lim.base : Math.max(lim.base, semSobrepor);
+    destino = Math.min(destino, lim.teto);
     if (inicio <= destino) return;
     /* desce devagar: alguns segundos, proporcional ao quanto desce */
     var duracao = Math.min(3200, 1200 + (inicio - destino) * 4);
@@ -6922,10 +6927,14 @@
      passar a sobrepor outro bloco — a espera de 8s recomeça a
      partir daí (e, se não sobrepuser mais, a descida nem começa).
      Durante a descida, o novo tamanho de tela interrompe onde está
-     e reconta, igual a um toque. */
+     e reconta, igual a um toque. v85: na nova largura/altura o
+     teto muda (linhas com carta e cabeçalho) — se o bloco ficou
+     acima dele, ajusta na hora, sem esperar os 8s. */
   function redimensionouTelaMao() {
     if (!ui.maoExpandida) return;
     if (ui.maoDescendo) pararDescidaMao();
+    ajustarMaoAoTeto();
+    if (!ui.maoExpandida) return;
     if (maoDedosNaTela() || maoDrag) { pararEsperaMao(); return; }
     agendarRecolherMao();
   }
@@ -6938,53 +6947,74 @@
       alca: $app.querySelector('.mao-alca')
     };
   }
-  /* altura de uma fileira (recolhida) e teto da área das cartas:
-     o bloco todo não passa de ~70% da tela */
+  /* Altura necessária para mostrar TODAS as cartas (mão + deitadas
+     visíveis) nas fileiras que elas ocupam na largura atual (v85):
+     mede com o bloco em modo expandido (fileiras) e altura livre,
+     e restaura tudo no mesmo instante, sem pintar no meio. Com a
+     altura explícita maior que o conteúdo, o scrollHeight contaria
+     as linhas vazias — por isso a altura sai antes de medir. */
+  function maoAlturaNecessaria(cartas, bloco) {
+    if (!cartas || !bloco || !bloco.classList) return null;
+    var tinhaExpandida = bloco.classList.contains('expandida');
+    var alturaAntes = cartas.style ? cartas.style.height : '';
+    if (!tinhaExpandida) bloco.classList.add('expandida');
+    if (cartas.style) cartas.style.height = '';
+    var precisa = cartas.scrollHeight || null;
+    if (cartas.style) cartas.style.height = alturaAntes;
+    if (!tinhaExpandida) bloco.classList.remove('expandida');
+    return precisa;
+  }
+  /* Limite do cabeçalho (v85): a maior altura da área das cartas
+     para o topo do bloco da mão parar logo abaixo do cabeçalho
+     fixo do jogo — sem ultrapassá-lo de forma alguma. */
+  function maoLimiteCabecalho(cartas, bloco) {
+    if (!bloco || !cartas || !bloco.getBoundingClientRect) return null;
+    var mao = bloco.getBoundingClientRect();
+    if (!mao || !(mao.bottom > 0)) return null;
+    var cab = document.querySelector('.cabecalho');
+    if (!cab || !cab.getBoundingClientRect) return null;
+    var r = cab.getBoundingClientRect();
+    if (!r || !(r.height > 0)) return null;
+    var resto = Math.max(0,
+      (bloco.offsetHeight || mao.height || 0) -
+      (cartas.offsetHeight || ui.maoAltura || 0));
+    return mao.bottom - r.bottom - resto;
+  }
+  /* Base (uma fileira, recolhida) e teto da expansão (v85): o teto
+     acompanha a quantidade de cartas — só sobe o necessário para
+     as linhas que têm carta (duas linhas de carta, teto de duas
+     linhas; nada de ampliar para linha vazia) e nunca passa do
+     cabeçalho. Teto = menor entre a altura das linhas com carta e
+     o espaço até logo abaixo do cabeçalho; se as linhas pedem mais
+     que o espaço, para no cabeçalho e rola por dentro. Substitui
+     os tetos antigos (~70% da tela e, na vez dele, parar antes de
+     baralho/pilhas — v60/v64): agora quem manda é a quantidade de
+     cartas, até o cabeçalho. A mesa e as cartas não mudam de
+     tamanho; o bloco se sobrepõe. Se tudo cabe numa fileira, o
+     teto é a própria base e não há o que expandir. */
   function maoLimites(cartas, bloco) {
     var primeira = cartas ? cartas.querySelector('.carta-botao') : null;
     var base = primeira && primeira.offsetHeight
       ? primeira.offsetHeight + 16 : 132;
-    var resto = bloco && cartas
-      ? Math.max(0, bloco.offsetHeight - cartas.offsetHeight) : 110;
-    var teto = Math.round((window.innerHeight || 700) * 0.7) - resto;
-    return { base: base, teto: Math.max(base + 40, teto) };
+    var precisa = maoAlturaNecessaria(cartas, bloco);
+    var cabecalho = maoLimiteCabecalho(cartas, bloco);
+    var teto = precisa == null ? base : precisa;
+    if (cabecalho != null) teto = Math.min(teto, cabecalho);
+    return { base: base, teto: Math.max(base, Math.round(teto)) };
   }
-  /* Limite protegendo só baralho/pilhas (v64): a maior altura da
-     área das cartas para o topo do bloco da mão não cobrir a
-     fileira do baralho e das pilhas (.mesa-jogo). O resto do
-     cartão da mesa — inclusive as cartas compradas, que moram
-     abaixo das pilhas — a mão pode sobrepor ao levantar. Era esse
-     o bug ao comprar: o teto usava a base do cartão inteiro da
-     mesa, que com as compradas desce até perto da mão, e o limite
-     caía abaixo do tamanho original — a mão não levantava (e, se
-     já estava levantada, o redesenho a derrubava). */
-  function maoLimiteAcoes(els) {
-    if (!els.bloco || !els.cartas ||
-        !els.bloco.getBoundingClientRect) return null;
-    var mao = els.bloco.getBoundingClientRect();
-    if (!mao || !(mao.bottom > 0)) return null;
-    var fileira = document.querySelector('.app-jogo .mesa-jogo');
-    if (!fileira || !fileira.getBoundingClientRect) return null;
-    var r = fileira.getBoundingClientRect();
-    if (!r || !(r.width > 0) || !(r.height > 0)) return null;
-    var resto = Math.max(0,
-      (els.bloco.offsetHeight || mao.height || 0) -
-      (els.cartas.offsetHeight || ui.maoAltura || 0));
-    return mao.bottom - r.bottom - resto;
-  }
-  /* Teto da expansão na vez dele (v60, corrigido na v64): para
-     antes de cobrir baralho/pilhas — eles ficam visíveis e
-     alcançáveis com o bloco para cima, sobrepondo os blocos acima
-     da mão (compradas, topo). Fora da vez, o teto é o de sempre
-     (~70% da tela) e vale a descida após 8s se sobrepor. */
-  function maoTetoAcoes(els, lim) {
-    var view = ui.view;
-    if (!view || view.phase !== 'playing' ||
-        view.currentId !== view.youId) return lim.teto;
-    var limite = maoLimiteAcoes(els);
-    if (limite == null) limite = maoLimiteSemSobrepor(els);
-    if (limite == null) return lim.teto;
-    return Math.min(lim.teto, Math.max(lim.base, limite));
+  /* Se o bloco expandido ficou acima do teto atual — girou a tela,
+     mudou a quantidade de cartas, apareceu faixa/botões que comem
+     espaço — ajusta para o teto na hora (recolhe se o teto voltou
+     a ser uma fileira só). Sem linhas vazias em nenhum caso. */
+  function ajustarMaoAoTeto() {
+    if (!ui.maoExpandida || maoDrag) return;
+    var els = maoElementos();
+    if (!els.cartas || !els.bloco) return;
+    var lim = maoLimites(els.cartas, els.bloco);
+    var altura = ui.maoAltura || els.cartas.offsetHeight || lim.base;
+    if (altura > lim.teto + 2) {
+      aplicarMao(lim.teto > lim.base + 2, lim.teto);
+    }
   }
   function aplicarMao(expandida, altura) {
     ui.maoExpandida = !!expandida;
@@ -6994,8 +7024,8 @@
       els.bloco.classList.toggle('expandida', ui.maoExpandida);
     }
     /* v63: a mesa não muda de tamanho com a mão aberta — o bloco da
-       mão se sobrepõe a ela; na vez dele o teto da expansão para
-       antes de cobrir baralho/pilhas */
+       mão se sobrepõe a ela; v85: o teto é o das linhas com carta,
+       no máximo até logo abaixo do cabeçalho */
     if (els.cartas) {
       els.cartas.style.height = ui.maoExpandida && ui.maoAltura
         ? Math.round(ui.maoAltura) + 'px' : '';
@@ -7020,13 +7050,12 @@
     if (ui.maoExpandida) { aplicarMao(false, null); return; }
     var els = maoElementos();
     if (!els.cartas) { aplicarMao(true, null); return; }
-    /* abre já em fileiras e mede quanto precisa para caber tudo,
-       sem passar do teto; se não couber, a área rola na vertical */
-    els.bloco.classList.add('expandida');
+    /* v85: toque abre só até o teto — as linhas que têm carta, no
+       máximo até o cabeçalho (se não couber tudo, rola por dentro).
+       Se tudo já cabe numa fileira, não abre: seria linha vazia. */
     var lim = maoLimites(els.cartas, els.bloco);
-    var precisa = els.cartas.scrollHeight || lim.base + 120;
-    aplicarMao(true, Math.min(Math.max(precisa, lim.base + 40),
-      maoTetoAcoes(els, lim)));
+    if (lim.teto <= lim.base + 2) return;
+    aplicarMao(true, lim.teto);
   }
   /* v59: qualquer área livre do bloco da mão — fundo, espaços entre
      cartas, "Sua mão", área dos pontos — sobe/desce o bloco igual à
@@ -7052,9 +7081,9 @@
     if (!alca && !livre) return;
     var els = maoElementos();
     if (!els.cartas) return;
+    /* v85: o arrasto para no teto das linhas com carta, sem
+       passar do cabeçalho — nem na vez dele nem fora dela */
     var lim = maoLimites(els.cartas, els.bloco);
-    /* na vez dele o arrasto para no limite que não cobre a mesa */
-    lim = { base: lim.base, teto: maoTetoAcoes(els, lim) };
     maoDrag = {
       pointerId: ev.pointerId, startX: ev.clientX, startY: ev.clientY,
       startAltura: els.cartas.offsetHeight || ui.maoAltura || lim.base,

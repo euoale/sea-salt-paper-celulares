@@ -498,7 +498,8 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 .pontos-balao-vazio, .pontos-balao-faltam {
   margin: 0.25rem 0 0; color: var(--texto-suave);
 }
-/* v35: baixadas (menores) e mão na mesma fileira, alinhadas pela base,
+/* v35: mão e baixadas (menores, no final desde a v85) na mesma
+   fileira, alinhadas pela base,
    sem rótulo; muitas cartas rolam na horizontal, sem quebrar de linha
    nem a barra crescer em altura. */
 .mao-rolavel {
@@ -522,8 +523,9 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 .mao-rolavel .carta-botao { flex: none; }
 .mao-rolavel .mao-carta { width: min(19vw, 84px); }
 .mao-fixa .mini { margin: 0; display: block; }
-/* respiro um pouco maior entre as baixadas e a mão, na mesma fileira */
-.mao-rolavel .ultima-baixada { margin-right: 0.45rem; }
+/* v85: respiro um pouco maior entre a mão e as deitadas, que agora
+   ficam no final da fileira */
+.mao-rolavel .primeira-baixada { margin-left: 0.45rem; }
 .mao-vazia { margin: 0.35rem 0 0.15rem; }
 .mao-acoes { margin-top: 0.35rem; }
 .mao-acoes .botao { flex: 1 1 auto; }
@@ -547,13 +549,15 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 }
 /* expandida: fileiras no espaço aberto, sem rolagem horizontal;
    se ainda não couber tudo, rola na vertical dentro do bloco.
-   O teto segura o bloco em ~70% da tela mesmo com altura guardada
-   de outra orientação. */
+   v85: quem manda no teto é o JS — linhas que têm carta, no máximo
+   até logo abaixo do cabeçalho; este max-height é só uma trava de
+   segurança para altura guardada de outra orientação nunca cobrir
+   o cabeçalho antes do ajuste. */
 .mao-fixa.expandida .mao-rolavel {
   flex-wrap: wrap; align-content: flex-start;
   overflow-x: hidden; overflow-y: auto;
-  max-height: calc(70vh - 7.5rem);
-  max-height: calc(70dvh - 7.5rem);
+  max-height: calc(100vh - 4.5rem);
+  max-height: calc(100dvh - 4.5rem);
   -webkit-overflow-scrolling: touch; scrollbar-width: thin;
 }
 /* expandida e fora da fase de ação, o dedo rola as fileiras na vertical */
