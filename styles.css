@@ -1059,8 +1059,9 @@ body.arrastando { overflow: hidden; }
 /* v133/item 151: nome de cada jogador na cor que ele escolheu
    (variante clareada no app.js, legível no fundo escuro) */
 .nome-jogador { font-weight: inherit; }
-/* na pílula "MAIS UMA VEZ DE CADA", o fundo é rosa-coral: o nome
-   ganha um fundinho escuro para a cor dele continuar legível */
+/* no aviso passageiro do "Mais uma vez de cada", o fundo é
+   rosa-coral: o nome ganha um fundinho escuro para a cor dele
+   continuar legível */
 .ultima-chance-aviso .nome-jogador {
   background: rgba(0, 0, 0, 0.45); border-radius: 999px;
   padding: 0.02em 0.4em;
@@ -1232,24 +1233,29 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 }
 .recente-carta-botao:active .recente-carta { transform: scale(0.94); }
 
-/* ÚLTIMA CHANCE: pop-up fixo (pílula no topo, abaixo do cabeçalho
-   grudado) sempre visível ao rolar a página, só "ÚLTIMA CHANCE (nome)";
-   não captura toque nem cobre a mão/botões. + borda em volta da tela. */
+/* v134/item 152: aviso PASSAGEIRO do "Mais uma vez de cada" —
+   pop-up em cima (abaixo do cabeçalho grudado) com "NOME decidiu
+   que esta será a última rodada", aparece por ~3s com fade e
+   some, sem ficar tampando as informações do jogo; não captura
+   toque. Só a borda em volta da tela continua enquanto durar a
+   última rodada. O atraso negativo (app.js) faz o redesenho
+   continuar a animação do ponto onde estava. */
 .ultima-chance-aviso {
   position: fixed; z-index: 15; pointer-events: none;
   top: calc(3.55rem + env(safe-area-inset-top));
   left: 50%; transform: translateX(-50%);
-  max-width: calc(100vw - 1.6rem); white-space: nowrap;
-  overflow: hidden; text-overflow: ellipsis;
+  width: max-content; max-width: calc(100vw - 1.6rem);
   background: var(--alerta); color: #fff; font-size: 1.02rem;
   line-height: 1.3; text-align: center; border-radius: 999px;
   padding: 0.45rem 1.1rem; box-shadow: var(--sombra);
-  animation: ultima-chance-pulso 1.6s ease-in-out infinite;
+  animation: ultima-chance-aviso 3s ease forwards;
 }
-.ultima-chance-aviso strong { letter-spacing: 0.03em; }
-@keyframes ultima-chance-pulso {
-  0%, 100% { filter: brightness(1); }
-  50% { filter: brightness(1.18); }
+.ultima-chance-aviso strong { letter-spacing: 0.01em; }
+@keyframes ultima-chance-aviso {
+  0% { opacity: 0; transform: translateX(-50%) translateY(-0.4rem); }
+  12% { opacity: 1; transform: translateX(-50%) translateY(0); }
+  82% { opacity: 1; }
+  100% { opacity: 0; }
 }
 .borda-ultima-chance {
   position: fixed; inset: 0; z-index: 34; pointer-events: none;

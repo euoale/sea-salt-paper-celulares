@@ -78,7 +78,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **133**; quem estiver numa versão antiga
+   é a **134**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -484,9 +484,12 @@ cifrado. Precisa de **internet nos dispositivos**.
   trocar a escolha da compra, o descarte anterior sai da faixinha na
   hora e só o novo descarte aparece. Carta comprada e mantida, roubada
   ou pega com caranguejos nunca aparece.
-- **“Mais uma vez de cada” pedido:** pop-up fixo na tela, sempre visível mesmo
-  rolando a página, só com “MAIS UMA VEZ DE CADA (nome)”, e uma **borda em
-  volta de toda a tela** enquanto durar as últimas vezes.
+- **“Mais uma vez de cada” pedido (versão 134):** um aviso passageiro em
+  cima — “NOME decidiu que esta será a última rodada”, com o nome na cor de
+  quem apertou — aparece por uns 3 segundos e some, sem ficar tampando as
+  informações do jogo; só continua a **borda em volta de toda a tela**
+  enquanto durar as últimas vezes. Quem entra ou reconecta já na última
+  rodada vê o aviso uma vez, breve, ao chegar.
 - **Placar por rodada:** no topo fica escrita a **meta da partida**
   (“Meta: 35 pts” — 40 com 2 jogadores, 35 com 3, 30 com 4), em cor
   neutra (sem o dourado do ganhando; versão 122), também no resumo
@@ -671,7 +674,7 @@ seletor e escolher a cor de outra pessoa **troca** as cores entre os
 dois. A cor fica no estado replicado, igual para todos os dispositivos.
 Desde a versão 133, o **nome de cada jogador aparece na cor que ele
 escolheu** em toda a tela (sala/convite, Jogadores, placar, faixinha da
-última ação, "MAIS UMA VEZ DE CADA (nome)", roubo, resumo da rodada,
+última ação, aviso do "mais uma vez de cada", roubo, resumo da rodada,
 pódio e avisos), além da bolinha; no fundo escuro vale uma variante
 clareada do mesmo matiz, para o nome continuar legível, e trocar de
 cor (inclusive trocando com outra pessoa) muda o nome na hora.

@@ -1712,7 +1712,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 133;
+  var VERSAO_ATUAL = 134;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -2142,6 +2142,12 @@
        desenho: redesenho simultâneo não apaga nem reinicia
        pulso nem marcos (ver atualizarAcaoEspera) */
     acaoEspera: null,
+    /* v134/item 152: aviso passageiro do "Mais uma vez de cada"
+       — { key, inicio, saiuEm, timer } ou null. O relógio mora
+       aqui, fora do desenho: redesenho simultâneo recria o
+       aviso com atraso negativo e não repete nem apaga no meio
+       (ver ultimaChanceHtml) */
+    ultimaChanceAviso: null,
     declararPiscandoAte: 0,
     declararPiscoTimer: null,
     /* v102/item 118: efeito de dupla feito (peixe, caranguejo ou
@@ -7450,6 +7456,62 @@
     } else fim();
   }
 
+  /* v134/item 152: "Mais uma vez de cada" pedido — aviso
+     passageiro em cima, "NOME decidiu que esta será a última
+     rodada" (nome na cor de quem apertou), por ~3s com fade e
+     some, sem tampar as informações do jogo; só a borda em
+     volta da tela continua enquanto durar a última rodada.
+     Uma vez por declaração: o relógio mora em
+     ui.ultimaChanceAviso, fora do desenho — redesenho
+     simultâneo recria o aviso com atraso negativo pelo já
+     decorrido (continua do ponto onde estava, sem reiniciar
+     nem apagar), e snapshot/empate que some e reaplica a
+     mesma declaração em flicker curto (<3s) não repete.
+     Quem entra/reconecta já na última rodada vê o aviso uma
+     vez, breve, ao chegar. Ausência longa e a mesma chave de
+     volta = declaração nova (desfez e pediu de novo), avisa
+     de novo. Vale também para quem apertou, igual para todos.
+     Não captura toque. Movimento reduzido: sem fade, o aviso
+     só aparece e some ao fim dos ~3s. */
+  var ULTIMA_CHANCE_AVISO_MS = 3000;
+  function ultimaChanceHtml(view) {
+    if (!view.ultimaChance || view.phase !== 'playing') {
+      var antiga = ui.ultimaChanceAviso;
+      if (antiga && !antiga.saiuEm) {
+        antiga.saiuEm = Date.now();
+        if (antiga.timer) clearTimeout(antiga.timer);
+        antiga.timer = null;
+      }
+      return '';
+    }
+    var chave = view.round + '|' + view.ultimaChance.bettorId;
+    var aviso = ui.ultimaChanceAviso;
+    var agora = Date.now();
+    if (!aviso || aviso.key !== chave) {
+      if (aviso && aviso.timer) clearTimeout(aviso.timer);
+      aviso = { key: chave, inicio: agora, saiuEm: 0, timer: null };
+      ui.ultimaChanceAviso = aviso;
+    } else if (aviso.saiuEm) {
+      var ausencia = agora - aviso.saiuEm;
+      aviso.saiuEm = 0;
+      if (ausencia >= DECISAO_FLICKER_MS) aviso.inicio = agora;
+    }
+    var decorrido = agora - aviso.inicio;
+    var html = '<div class="borda-ultima-chance" aria-hidden="true"></div>';
+    if (decorrido >= ULTIMA_CHANCE_AVISO_MS) return html;
+    if (!aviso.timer) {
+      aviso.timer = setTimeout(function () {
+        aviso.timer = null;
+        /* some de vez: redesenha sem o aviso (a borda fica) */
+        if (ui.ultimaChanceAviso === aviso && !aviso.saiuEm) render();
+      }, ULTIMA_CHANCE_AVISO_MS - decorrido);
+    }
+    return html +
+      '<div class="ultima-chance-aviso" role="alert" style="' +
+      'animation-delay:' + (-decorrido) + 'ms"><strong>' +
+      nomeIdHtml(view, view.ultimaChance.bettorId) +
+      ' decidiu que esta será a última rodada</strong></div>';
+  }
   function renderGame() {
     /* v63: a mesa NÃO muda de tamanho com a mão aberta — as cartas e
        o bloco da mesa ficam sempre do mesmo tamanho e o bloco da mão
@@ -7558,19 +7620,10 @@
     var html = finalizandoHtml() + decisaoMeioHtml(view, myTurn) +
       podioOverlayHtml(view);
 
-    /* "Mais uma vez de cada" pedido: pop-up fixo na tela (não some ao
-       rolar a página) só com "MAIS UMA VEZ DE CADA (nome)", + borda em
-       volta de toda a
-       tela enquanto durar (some ao fim da rodada, quando ultimaChance
-       volta a ser null). Não bloqueia a última vez de ninguém: pop-up e
-       borda são só desenho, sem capturar toque. */
-    if (view.ultimaChance && view.phase === 'playing') {
-      html += '<div class="borda-ultima-chance" aria-hidden="true"></div>' +
-        '<div class="ultima-chance-aviso" role="alert">' +
-        '<strong>MAIS UMA VEZ DE CADA (' +
-        nomeIdHtml(view, view.ultimaChance.bettorId) +
-        ')</strong></div>';
-    }
+    /* v134/item 152: aviso passageiro do "Mais uma vez de cada"
+       (~3s e some) + borda em volta da tela enquanto durar a
+       última rodada — ver ultimaChanceHtml. */
+    html += ultimaChanceHtml(view);
 
     /* bloco do topo em uma linha só: rodada + vez de quem (o Convite foi
        para o cabeçalho, junto do Placar; Sair continua discreto aqui).
@@ -8856,6 +8909,8 @@
       '<strong>Encerrar a rodada</strong> (o STOP do jogo físico: a ' +
       'rodada termina na hora e todos pontuam as próprias cartas) ou ' +
       'em <strong>Mais uma vez de cada</strong> (a ÚLTIMA CHANCE: ' +
+      'aparece um aviso rápido de quem decidiu, que some sozinho, ' +
+      'e fica só a borda em volta da tela; ' +
       'cada outro joga uma última vez e ' +
       'a sua mão fica protegida, ninguém rouba de você; ' +
       'se ninguém passar você — empate também ganha — você soma as ' +
