@@ -49,7 +49,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **62**; quem estiver numa versão antiga
+   anterior. A versão atual é a **63**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -80,7 +80,8 @@ cifrado. Precisa de **internet nos dispositivos**.
   sem sobrepor bloco nenhum, fica do tamanho que o jogador deixou,
   sem descer. Na vez do jogador, a mão aberta **não bloqueia as
   ações**: a expansão para no limite que deixa baralho e pilhas
-  visíveis (a mesa se ajusta, compacta e fixa no topo) — pegar do
+  visíveis (a mesa não muda de tamanho: é o bloco da mão que se
+  sobrepõe a ela) — pegar do
   descarte, comprar do baralho, escolher/descartar a comprada,
   baixar dupla e declarar funcionam com o bloco para cima; se a mão
   vinha grande de fora da vez, ela se ajusta até esse limite quando
@@ -95,7 +96,8 @@ cifrado. Precisa de **internet nos dispositivos**.
   apagada **Jogadores** no bloco da rodada abre uma **janelinha
   resumida** (cor, nome, lequezinho com a quantidade de cartas, selo
   de quem é a vez e quem está desconectado, com **Reconectar**);
-  toque fora fecha. A mesa fica com o espaço que o bloco ocupava.
+  ela some sozinha depois de alguns segundos (~4, saída suave),
+  toque fora fecha antes e tocar em **Jogadores** reabre. A mesa fica com o espaço que o bloco ocupava.
   No saguão, a lista continua no bloco da sala (com **Remover** para
   quem está desconectado).
 - Quando a **borda da tela brilha duas vezes**, é a sua vez.
@@ -118,8 +120,12 @@ cifrado. Precisa de **internet nos dispositivos**.
 - **Arraste** a carta de cima de um descarte para a sua mão, ou **toque no
   baralho** para comprar 2: as duas cartas ficam no meio da tela, com as
   pilhas e a sua mão ainda visíveis (a mesa compacta um pouco nessa hora)
-  — toque na que fica com você e a outra fica esperando um pouco acima
-  das pilhas; arraste-a até uma pilha ou toque na pilha para colocá-la.
+  — toque na que fica com você: ela já aparece na sua mão de forma
+  tracejada (colocada ali, mas ainda não decidida de vez) e a outra fica
+  esperando um pouco acima das pilhas, com o selo "Arraste para uma das
+  pilhas"; arraste-a até uma pilha ou toque na pilha para colocá-la — aí
+  o tracejado sai e a carta fica firme na mão. Tocar na tracejada ou no
+  lugar vazio desfaz a escolha; tocar na outra troca qual está tracejada.
   **Descartou a carta comprada (ou pegou do descarte), começa uma
   contagem de 3 segundos** com número e barra decrescente: sem tocar em
   nada, a vez passa sozinha; **tocar em qualquer parte da tela desfaz**

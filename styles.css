@@ -405,6 +405,18 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   box-shadow: 0 0 0 3px var(--dourado),
     0 0 14px 4px rgba(217, 154, 22, 0.55), var(--sombra);
 }
+/* v63: carta comprada escolhida já na mão, mas ainda não decidida de
+   vez — contorno tracejado dourado e leve transparência, no tamanho
+   normal da mão (recolhida ou expandida). Ao descartar a outra numa
+   pilha, ela firma: tracejado sai e entra o anel de recém-juntada. */
+.carta-botao.tracejada-botao {
+  outline: 3px dashed var(--dourado);
+  outline-offset: 2px;
+}
+.carta-botao.tracejada-botao .tracejada-carta {
+  opacity: 0.78;
+  box-shadow: none;
+}
 
 .mao-fixa {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
@@ -1435,6 +1447,11 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   border: 1.5px solid var(--borda); border-top: 4px solid var(--verde);
   border-radius: 14px; box-shadow: 0 10px 28px rgba(13, 42, 64, 0.35);
   padding: 0.5rem 0.6rem; cursor: default;
+  /* v63: some sozinha depois de ~4s, com saída suave */
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+.jogadores-popup.saindo {
+  opacity: 0; transform: translateY(-6px); pointer-events: none;
 }
 /* lista diminuta/resumida dentro do pop-up: cor, nome, lequezinho
    com a quantidade, selo de vez/desconectado e Reconectar */
@@ -1563,35 +1580,7 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 /* desenho do Como jogar: palavra Jogadores apagada no bloco da vez */
 .tela-jogadores { color: var(--texto-suave); opacity: 0.85; font-size: 0.92em; }
 
-/* --- v60: mão aberta não bloqueia as ações da vez ---
-   Com o bloco da mão arrastado para cima, a mesa se ajusta: fica
-   fixa logo abaixo do cabeçalho e compacta na medida do espaço que
-   sobra acima da mão (--mao-bloco-altura, posto pelo app), para o
-   baralho e as duas pilhas continuarem visíveis e alcançáveis —
-   tocar/arrastar da pilha, comprar do baralho e escolher/descartar
-   a comprada funcionam com a mão para cima. Baixar dupla e declarar
-   moram no próprio bloco da mão, sempre visíveis. */
-.app-jogo.mao-aberta .mesa-jogo-cartao {
-  position: sticky; top: 4.1rem; z-index: 6;
-  padding: 0.5rem 0.6rem 0.55rem;
-}
-.app-jogo.mao-aberta .mesa-jogo .pilha-carta,
-.app-jogo.mao-aberta .mesa-jogo .carta.vazia,
-.app-jogo.mao-aberta .mesa-jogo .carta-verso {
-  width: clamp(54px,
-    calc((100dvh - var(--mao-bloco-altura, 200px) - 215px) * 0.6),
-    176px);
-}
-.app-jogo.mao-aberta .compradas {
-  margin-top: 0.45rem; padding: 0.45rem 0.5rem 0.55rem;
-}
-.app-jogo.mao-aberta .compradas .grande-carta {
-  width: clamp(64px,
-    calc((100dvh - var(--mao-bloco-altura, 200px) - 310px) * 0.62),
-    148px);
-}
-.app-jogo.mao-aberta .compradas .carta-botao.esperando .grande-carta {
-  width: clamp(56px,
-    calc((100dvh - var(--mao-bloco-altura, 200px) - 310px) * 0.55),
-    124px);
-}
+/* v63: com a mão aberta a mesa NÃO compacta nem muda de tamanho —
+   cartas e bloco da mesa sempre iguais; o bloco da mão se sobrepõe.
+   Na vez dele, a expansão para antes de cobrir baralho/pilhas (teto
+   no app), para as ações de pegar cartas continuarem alcançáveis. */

@@ -1206,9 +1206,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=62 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=63 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=62#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=63#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1910,6 +1910,12 @@
        Aberto, o conteúdo se atualiza nos redesenhos (vez, cartas,
        desconectado). No saguão a lista continua no bloco da sala. */
     jogadoresAberto: false,
+    /* v63: a janelinha some sozinha depois de ~4 segundos (saída
+       suave), sem precisar tocar de novo; tocar em Jogadores reabre/
+       reinicia, toque fora fecha, e interagir dentro (dedo nela,
+       reconectar, trocar cor) segura/reinicia a contagem. */
+    jogadoresTimer: null,
+    jogadoresSaindo: false,
     /* mão expansível (v55, só interface, lembrado na sessão): arrastar
        a alça do bloco "Sua mão" para cima abre espaço e as cartas se
        realocam em fileiras; para baixo recolhe à fileira única.
@@ -2129,6 +2135,40 @@
     if (botao) botao.setAttribute('aria-expanded', String(abrir));
   }
 
+  /* janelinha dos jogadores some sozinha (v63): ~4s e sai suave */
+  function pararTimerJogadores() {
+    if (ui.jogadoresTimer) {
+      clearTimeout(ui.jogadoresTimer);
+      ui.jogadoresTimer = null;
+    }
+  }
+  function fecharJogadores(suave) {
+    pararTimerJogadores();
+    if (!ui.jogadoresAberto) { ui.jogadoresSaindo = false; return; }
+    if (!suave) {
+      ui.jogadoresAberto = false;
+      ui.jogadoresSaindo = false;
+      return;
+    }
+    ui.jogadoresSaindo = true;
+    var pop = document.querySelector('.jogadores-popup');
+    if (pop) pop.classList.add('saindo');
+    ui.jogadoresTimer = setTimeout(function () {
+      ui.jogadoresTimer = null;
+      ui.jogadoresAberto = false;
+      ui.jogadoresSaindo = false;
+      render();
+    }, 380);
+  }
+  function agendarFecharJogadores() {
+    pararTimerJogadores();
+    ui.jogadoresSaindo = false;
+    ui.jogadoresTimer = setTimeout(function () {
+      ui.jogadoresTimer = null;
+      fecharJogadores(true);
+    }, 4000);
+  }
+
   /* ---------- modal ---------- */
   function openModal(html, ehRoubo, centralizado) {
     if (ui.rouboAtual && !ehRoubo) {
@@ -2136,7 +2176,7 @@
       ui.rouboAtual = null;
     }
     ui.pontosAberto = false;
-    ui.jogadoresAberto = false;
+    fecharJogadores(false);
     fecharPopupTitulo();
     var balao = document.querySelector('.pontos-balao');
     if (balao) balao.remove();
@@ -3410,7 +3450,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 62</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 63</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3476,7 +3516,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 62</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 63</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4662,7 +4702,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 62</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 63</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5093,8 +5133,12 @@
   }
 
   function renderGame() {
-    $app.className = 'app app-jogo' +
-      (ui.maoExpandida ? ' mao-aberta' : '');
+    /* v63: a mesa NÃO muda de tamanho com a mão aberta — as cartas e
+       o bloco da mesa ficam sempre do mesmo tamanho e o bloco da mão
+       se sobrepõe a ele. Na vez dele a expansão para antes de cobrir
+       baralho/pilhas (teto abaixo), então pegar cartas continua
+       funcionando sem encolher a mesa. */
+    $app.className = 'app app-jogo';
     var view = ui.view;
     var myTurn = view.currentId === view.youId && view.phase === 'playing';
 
@@ -5232,7 +5276,8 @@
       (view.recentActions ? recentesHtml(view) : '') +
       '</div>' +
       (ui.jogadoresAberto
-        ? '<div class="jogadores-popup" role="dialog" ' +
+        ? '<div class="jogadores-popup' +
+          (ui.jogadoresSaindo ? ' saindo' : '') + '" role="dialog" ' +
           'aria-label="Jogadores">' +
           playersListHtml(view, { compacto: true }) + '</div>'
         : '') +
@@ -5443,7 +5488,15 @@
        v55: arrastando a alça para cima, o bloco cresce e as cartas se
        realocam em fileiras no espaço aberto (altura guardada na
        sessão); arrastando para baixo, volta à fileira única. */
-    if (myTable.length || view.yourHand.length) {
+    /* v63: escolheu uma das compradas, ela já aparece na mão de forma
+       tracejada — colocada ali, mas ainda não decidida de vez. Só a
+       exibição muda: pontos/declaração continuam como antes até ele
+       descartar a outra numa pilha, quando a carta firma (tracejado
+       sai, anel dourado de última carta). Trocar a escolha troca qual
+       está tracejada; tocar nela desfaz, como tocar no lugar vazio. */
+    var tracejadaId = (keepPhase && ui.keepChoice != null)
+      ? ui.keepChoice : null;
+    if (myTable.length || view.yourHand.length || tracejadaId != null) {
       var podeArrastarMao = myTurn && view.turnPhase === 'action' && !view.pendingEffect;
       /* v59: reordenar a mão arrastando vale a qualquer momento da
          rodada (mesmo fora da vez), só com as cartas ainda na mão —
@@ -5490,7 +5543,18 @@
                   ' data-drag-modo="reordenar"'
                 : '') +
             '>' + cardImg(id, 'mao-carta') + '</button>';
-      }).join('') + '</div>';
+      }).join('') +
+        (tracejadaId != null
+          ? '<button class="carta-botao tracejada-botao" ' +
+            'data-action="desfazer-escolha-fica" ' +
+            'data-longpress-card="' + tracejadaId + '" ' +
+            'aria-label="' + esc(cardLabel(tracejadaId)) +
+            ' (escolhida, ainda não decidida de vez; ' +
+            'toque para escolher de novo)">' +
+            cardImg(tracejadaId, 'mao-carta tracejada-carta') +
+            '</button>'
+          : '') +
+        '</div>';
     } else {
       html += '<p class="legenda mao-vazia">Nenhuma carta na mão.</p>';
     }
@@ -5618,10 +5682,6 @@
     var maoEl = $app.querySelector('.mao-fixa');
     var espacoEl = $app.querySelector('.mao-espaco');
     if (maoEl && espacoEl) espacoEl.style.height = (maoEl.offsetHeight + 8) + 'px';
-    if (maoEl) {
-      document.documentElement.style.setProperty('--mao-bloco-altura',
-        maoEl.offsetHeight + 'px');
-    }
     /* v60: na vez dele, a mão expandida não pode cobrir a mesa —
        se ela vinha grande de fora da vez, ajusta na hora até o
        limite que deixa baralho e pilhas visíveis/alcançáveis
@@ -6062,12 +6122,15 @@
         'Comprar do monte',
         'Toque no baralho (o barquinho): as 2 cartas aparecem no meio ' +
         'da tela, com as pilhas e a sua mão ainda visíveis. Toque na ' +
-        'que fica com você (ou arraste ela para a mão): ela sai dali e ' +
-        'o lugar dela fica <strong>vazio</strong> — aí pegue a outra e ' +
-        'arraste para uma pilha, ou toque na pilha. Se uma pilha ' +
-        'estiver vazia, o descarte vai obrigatoriamente para ela (a ' +
-        'outra fica apagada). Para trocar a escolha: toque na outra ' +
-        'carta, toque no lugar vazio, ou — já descartada — toque na ' +
+        'que fica com você (ou arraste ela para a mão): ela já aparece ' +
+        'na sua mão de forma <strong>tracejada</strong> — colocada ali, ' +
+        'mas ainda não decidida de vez — e o lugar dela nas compradas ' +
+        'fica <strong>vazio</strong>. Aí pegue a outra e arraste para ' +
+        'uma pilha, ou toque na pilha: o tracejado sai e a carta fica ' +
+        'firme na mão. Se uma pilha estiver vazia, o descarte vai ' +
+        'obrigatoriamente para ela (a outra fica apagada). Para trocar ' +
+        'a escolha: toque na outra carta, toque na tracejada ou no ' +
+        'lugar vazio, ou — já descartada — toque na ' +
         'carta que ficou na mão ou no botão <strong>Trocar a ' +
         'escolha</strong>. <strong>Descartou, começa a contagem de 3 ' +
         'segundos</strong> e a vez passa sozinha — tocar em qualquer ' +
@@ -6170,8 +6233,9 @@
         'roubarem de você por posição. ' +
         'Com a mão para cima, na sua vez, <strong>as ações continuam ' +
         'funcionando</strong>: o bloco para no tamanho que deixa o ' +
-        '<strong>baralho e as pilhas visíveis</strong> (a mesa se ' +
-        'ajusta, compacta) — dá para <strong>pegar do descarte, ' +
+        '<strong>baralho e as pilhas visíveis</strong> — a mesa ' +
+        '<strong>não muda de tamanho</strong>, é o bloco da mão que ' +
+        'se sobrepõe a ela. Dá para <strong>pegar do descarte, ' +
         'comprar do baralho, escolher/descartar a comprada, baixar ' +
         'dupla e declarar</strong> sem recolher a mão. ' +
         'Se o bloco aberto ficar <strong>por cima de outro bloco</strong> ' +
@@ -6263,7 +6327,10 @@
         'palavra apagada <strong>Jogadores</strong> nesse bloco para ' +
         'abrir a janelinha resumida — cor, nome, quantas cartas cada ' +
         'um tem, de quem é a vez e quem está desconectado (com o ' +
-        'botão <strong>Reconectar</strong>). Toque fora para fechar.') +
+        'botão <strong>Reconectar</strong>). Ela <strong>some ' +
+        'sozinha depois de alguns segundos</strong> — toque fora ' +
+        'para fechar antes, ou em <strong>Jogadores</strong> de ' +
+        'novo para ver outra vez.') +
       telaPassoHtml(
         versoCartaHtml('tela-verso') + telaSetaHtml() +
         '<span class="tela-simbolo-num">' + cartasSimboloHtml() +
@@ -6527,9 +6594,9 @@
     if (els.bloco) {
       els.bloco.classList.toggle('expandida', ui.maoExpandida);
     }
-    /* mesa se ajusta com a mão aberta (compacta e fixa no topo,
-       via CSS) para pilhas/baralho continuarem alcançáveis */
-    $app.classList.toggle('mao-aberta', ui.maoExpandida);
+    /* v63: a mesa não muda de tamanho com a mão aberta — o bloco da
+       mão se sobrepõe a ela; na vez dele o teto da expansão para
+       antes de cobrir baralho/pilhas */
     if (els.cartas) {
       els.cartas.style.height = ui.maoExpandida && ui.maoAltura
         ? Math.round(ui.maoAltura) + 'px' : '';
@@ -6541,10 +6608,6 @@
     var espaco = $app.querySelector('.mao-espaco');
     if (espaco && els.bloco) {
       espaco.style.height = (els.bloco.offsetHeight + 8) + 'px';
-    }
-    if (els.bloco) {
-      document.documentElement.style.setProperty('--mao-bloco-altura',
-        els.bloco.offsetHeight + 'px');
     }
     /* v60: recolhida, nada de espera/descida; expandida (fora da
        descida), a espera de 8s corre — arrastando a alça ou com o
@@ -6561,7 +6624,6 @@
     /* abre já em fileiras e mede quanto precisa para caber tudo,
        sem passar do teto; se não couber, a área rola na vertical */
     els.bloco.classList.add('expandida');
-    $app.classList.add('mao-aberta');
     var lim = maoLimites(els.cartas, els.bloco);
     var precisa = els.cartas.scrollHeight || lim.base + 120;
     aplicarMao(true, Math.min(Math.max(precisa, lim.base + 40),
@@ -7154,13 +7216,30 @@
   }
   document.addEventListener('pointerup', fimToqueLivreContagem, true);
   document.addEventListener('pointercancel', fimToqueLivreContagem, true);
+  /* v63: dedo dentro da janelinha dos jogadores segura a contagem
+     de sumir; ao soltar, os ~4 segundos recomeçam */
+  document.addEventListener('pointerdown', function (ev) {
+    if (ui.jogadoresAberto && ev.target.closest &&
+        ev.target.closest('.jogadores-popup')) {
+      pararTimerJogadores();
+      ui.jogadoresSaindo = false;
+      var pop = document.querySelector('.jogadores-popup');
+      if (pop) pop.classList.remove('saindo');
+    }
+  });
+  document.addEventListener('pointerup', function (ev) {
+    if (ui.jogadoresAberto && ev.target.closest &&
+        ev.target.closest('.jogadores-popup')) {
+      agendarFecharJogadores();
+    }
+  });
   document.addEventListener('keydown', function (ev) {
     if (ev.key === 'Escape' && $modal.classList.contains('aberto')) {
       closeModal();
     } else if (ev.key === 'Escape') {
       fecharPopupTitulo();
       if (ui.jogadoresAberto || ui.pontosAberto) {
-        ui.jogadoresAberto = false;
+        fecharJogadores(false);
         ui.pontosAberto = false;
         render();
       }
@@ -7201,8 +7280,13 @@
     if (ui.jogadoresAberto && ev.target.closest &&
         !ev.target.closest('.jogadores-popup') &&
         !ev.target.closest('[data-action="alternar-jogadores"]')) {
-      ui.jogadoresAberto = false;
+      fecharJogadores(false);
       render();
+    }
+    /* v63: interagir dentro da janelinha reinicia os ~4s */
+    if (ui.jogadoresAberto && ev.target.closest &&
+        ev.target.closest('.jogadores-popup')) {
+      agendarFecharJogadores();
     }
     var el = ev.target.closest('[data-action]');
     /* soltar depois de segurar não pega a carta, mas tocar na fileira da
@@ -7311,7 +7395,12 @@
       }
       case 'alternar-topo': alternarTopoPopup(); break;
       case 'alternar-jogadores':
-        ui.jogadoresAberto = !ui.jogadoresAberto;
+        if (ui.jogadoresAberto && !ui.jogadoresSaindo) {
+          fecharJogadores(false);
+        } else {
+          ui.jogadoresAberto = true;
+          agendarFecharJogadores();
+        }
         render();
         break;
       case 'alternar-mao': alternarMao(); break;
