@@ -1235,9 +1235,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=79 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=80 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=79#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=80#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -3550,7 +3550,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 79</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 80</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3581,11 +3581,9 @@
       continueHtml =
         '<div class="cartao destaque"><h2>Partida salva neste dispositivo</h2>' +
         '<p class="legenda">' + saved.players.length + ' jogadores · ' + fase +
-        '. Todos os dispositivos guardam a partida: ao continuar, você ' +
-        'sincroniza com quem estiver na sala, e quem faltar entra de novo ' +
-        'pelo mesmo código ou convite.' + '</p>' +
+        '</p>' +
         '<button class="botao" data-action="continuar-salva">Continuar partida salva</button>' +
-        '<button class="botao fantasma" data-action="apagar-salva">Apagar partida salva</button></div>';
+        '<button class="botao fantasma" data-action="apagar-salva">Apagar</button></div>';
     }
     /* partida salva primeiro (v61): havendo salva, o bloco dela é o
        primeiro da tela inicial, no topo, antes de Criar uma sala /
@@ -3595,8 +3593,6 @@
     $app.innerHTML = continueHtml +
       '<section class="cartao">' +
       '<h1>Sea Salt &amp; Paper</h1>' +
-      '<p class="legenda">Jogo entre dispositivos: quem convida mostra o código ' +
-      'da sala ou o QR Code, e os outros entram pelo nome.</p>' +
       campoNomeCorHtml(nomeSalvo) +
       '<div class="chips">' + chips + '</div>' +
       /* dois caminhos, cada um no seu contorno: criar uma sala nova ou
@@ -3613,7 +3609,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 79</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 80</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4799,7 +4795,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 79</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 80</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
