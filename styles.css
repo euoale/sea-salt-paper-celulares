@@ -96,7 +96,11 @@ body {
   color: #fff;
   padding: calc(0.7rem + env(safe-area-inset-top)) 1rem 0.7rem;
   display: flex; align-items: baseline; gap: 0.5rem;
-  position: sticky; top: 0; z-index: 5;
+  /* v68: cabeçalho sempre na frente — grudado no topo e acima de
+     todos os blocos ao rolar (rodada 15, contagem 16, mão 10);
+     só os modais de verdade (20) ficam acima dele. Fundo opaco
+     (degradê fechado) para o texto de trás não vazar. */
+  position: sticky; top: 0; z-index: 18;
 }
 .cabecalho-titulo {
   font-weight: 700; font-size: 1.15rem;
