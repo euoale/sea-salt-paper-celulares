@@ -1397,7 +1397,9 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   display: flex; flex-direction: column; align-items: center; gap: 0.25rem;
   flex: none;
 }
-.roubo-posicao-botao { position: relative; display: block; }
+.roubo-posicao-botao {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
 .verso-tela-cheia {
   width: 100%; border-radius: 12px;
   box-shadow: 0 10px 28px rgba(13, 42, 64, 0.35);
@@ -1416,15 +1418,13 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   font-weight: 800; font-size: 0.85rem; color: var(--azul-escuro);
   background: var(--azul-claro); border-radius: 999px; padding: 0.08rem 0.55rem;
 }
-/* número grande sobre a parte de baixo da carta, sem cobrir o
-   desenho todo (fonte calculada pelo tamanho da carta, no app.js) */
+/* v93: número pequeno EMBAIXO da carta, fora dela, centralizado
+   (fonte com teto de 16px, calculada no app.js). Faz parte do
+   botão: tocar no número também escolhe a posição. */
 .roubo-posicao-numero {
-  position: absolute; left: 50%; bottom: 0.45em;
-  transform: translateX(-50%); pointer-events: none;
   background: var(--dourado-fundo); color: var(--dourado-texto);
-  border: 2px solid var(--dourado);
-  line-height: 1; padding: 0.18em 0.55em;
-  box-shadow: 0 2px 8px rgba(13, 42, 64, 0.35);
+  border: 1.5px solid var(--dourado);
+  line-height: 1.15; padding: 0.12em 0.55em;
 }
 .verso-botao:active .carta-verso { filter: brightness(1.15); }
 @media (min-width: 700px) and (min-height: 600px) {
@@ -1557,15 +1557,17 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 /* v92: desenho do roubo dentro de uma "telinha" — as cartas do
    oponente ocupam a tela toda ao escolher a posição */
 .tela-roubo-tela {
-  display: inline-flex; padding: 0.85rem 0.55rem 0.95rem;
+  display: inline-flex; padding: 0.85rem 0.55rem 0.55rem;
   background: var(--fundo); border: 2.5px solid var(--azul-escuro);
   border-radius: 12px;
 }
 .tela-versos { display: inline-flex; gap: 0.45rem; }
-.tela-verso-num { position: relative; display: inline-flex; }
+.tela-verso-num {
+  display: inline-flex; flex-direction: column; align-items: center;
+}
 .tela-verso-num b {
-  position: absolute; left: 50%; bottom: -0.55rem;
-  transform: translateX(-50%); color: var(--azul-escuro); font-size: 0.85rem;
+  margin-top: 0.15rem; color: var(--azul-escuro); font-size: 0.8rem;
+  line-height: 1.15;
 }
 .tela-verso-tocado .tela-verso { outline: 3px solid var(--dourado); outline-offset: 1px; }
 .tela-encerrar { display: inline-flex; flex-direction: column; gap: 0.45rem; }

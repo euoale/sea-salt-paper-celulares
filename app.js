@@ -1237,9 +1237,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=92 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=93 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=92#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=93#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -3648,7 +3648,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 92</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 93</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3706,7 +3706,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 92</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 93</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4814,11 +4814,14 @@
       + 'NY0to4ZX2r0scaGozOfuj110TuJLngToxh1+MGx/21IX3ni44ZYxbxnbzQRlVgSrLQZgXayKufdj4vONSkyfKY/UDqFlRMMDcR2m'
       + '2NSewPHamZIlfYtkFGUuIayJkbCCY5WMnzB1WgaA1AFxWQZqcZogT5xJc8a6AhkiCfs84mUvbGVLrn4hVAVo7IZnglfyKj2oKGvX'
       + 'o8Gyv8CW4I3T14CxdR3kBVMwFfESDe2oPmjTaAIUBHUBpQHhAMWtnOsDf9ug6NOG4sDX8BeYDmAA';
-  /* v92: grade da escolha da posição do roubo em tela cheia — o
-     maior tamanho de carta que cabe na tela inteira sem rolar,
+  /* v92/v93: grade da escolha da posição do roubo em tela cheia —
+     o maior tamanho de carta que cabe na tela inteira sem rolar,
      testando todas as quantidades de colunas (largura E altura
      mandam; empate fica com a grade com menos lugares vazios).
-     Desconta título, respiros laterais e área segura aproximada. */
+     Desconta título, respiros laterais, área segura aproximada e,
+     desde a v93, a faixa do número pequeno EMBAIXO de cada carta
+     (fora dela): cada fileira ocupa carta + faixa do número. */
+  var ROUBO_NUMERO_FAIXA = 30; // respiro 4 + selo de até ~26
   function rouboTelaCheiaLayout(quantidade, larguraTela, alturaTela) {
     var n = Math.max(1, quantidade | 0);
     var gap = larguraTela >= 700 ? 16 : 10;
@@ -4829,7 +4832,8 @@
       var fileiras = Math.ceil(n / colunas);
       var largura = Math.min(
         (disponivelL - gap * (colunas - 1)) / colunas,
-        ((disponivelA - gap * (fileiras - 1)) / fileiras) * (360 / 503));
+        Math.max(40, (disponivelA - gap * (fileiras - 1)) / fileiras -
+          ROUBO_NUMERO_FAIXA) * (360 / 503));
       var vazios = colunas * fileiras - n;
       if (!melhor || largura > melhor.larguraBruta + 2 ||
           (largura >= melhor.larguraBruta - 2 && vazios < melhor.vazios)) {
@@ -4839,6 +4843,10 @@
     }
     melhor.larguraCarta = Math.floor(melhor.larguraBruta);
     melhor.alturaCarta = Math.floor(melhor.larguraCarta * 503 / 360);
+    melhor.faixaNumero = ROUBO_NUMERO_FAIXA;
+    /* v93: número discreto, com teto — não vira gigante no iPad */
+    melhor.fonteNumero = Math.max(13, Math.min(16,
+      Math.round(melhor.larguraCarta * 0.09)));
     return melhor;
   }
   function versoCartaHtml(extraClass) {
@@ -4919,7 +4927,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 92</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 93</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -6040,11 +6048,12 @@
            toda — nesse momento mesa/baralho/mão não importam; o que
            importa é enxergar plenamente as posições para escolher.
            Overlay fixo sobre tudo (abaixo só dos modais), cartas o
-           maior possível sem rolar, número grande em cada uma. */
+           maior possível sem rolar. v93: número de posição bem
+           menor e EMBAIXO de cada carta, fora dela (dentro do
+           botão: tocar no número também escolhe). */
         var layoutRoubo = rouboTelaCheiaLayout(pe.targetHandCount,
           window.innerWidth || 390, window.innerHeight || 844);
-        var fonteNumero = Math.max(20, Math.min(54,
-          Math.round(layoutRoubo.larguraCarta * 0.18)));
+        var fonteNumero = layoutRoubo.fonteNumero;
         var versos = '';
         for (var vi = 0; vi < pe.targetHandCount; vi++) {
           versos += '<button class="carta-botao verso-botao ' +
@@ -6967,8 +6976,9 @@
         'cartas para trocar ou no botão <strong>🔀 Embaralhar</strong> ' +
         'no bloco da mão dele — e confirma em ' +
         '“Pronto, pode pegar”. Aí as cartas dele aparecem viradas ' +
-        '<strong>ocupando a tela toda</strong>, bem grandes e ' +
-        'numeradas, nas posições exatas que ele deixou — a mesa some ' +
+        '<strong>ocupando a tela toda</strong>, bem grandes, com o ' +
+        'número da posição pequeno embaixo de cada uma, nas ' +
+        'posições exatas que ele deixou — a mesa some ' +
         'nesse momento, é só escolher: toque numa posição e você ' +
         'pega aquela carta de verdade. Escolhido o oponente, não dá ' +
         'para cancelar o roubo. Ao pegar, um aviso só seu mostra ' +

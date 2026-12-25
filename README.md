@@ -316,8 +316,10 @@ cifrado. Precisa de **internet nos dispositivos**.
     pegar”; aí as cartas dele
     aparecem viradas para
     você **ocupando a tela toda** (versão 92: mesa/baralho/mão somem
-    nesse momento), o maior possível sem rolar e com o número grande
-    em cada uma, nas **posições exatas** que ele deixou, e você toca
+    nesse momento), o maior possível sem rolar e com o número da
+    posição pequeno **embaixo de cada carta** (versão 93, fora dela;
+    tocar no número também escolhe), nas **posições exatas** que ele
+    deixou, e você toca
     numa posição para pegar aquela carta de verdade. Ao pegar, você recebe
     um pop-up só na sua tela mostrando qual carta adquiriu (some
     sozinho em alguns segundos ou tocando nele; a contagem de
