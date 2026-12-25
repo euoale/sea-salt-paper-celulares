@@ -870,3 +870,75 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   padding: 0.4rem 0.7rem;
 }
 .regras-link:active { opacity: 1; }
+
+/* --- v30: placar com total separado e líder evidente ---
+   A somatória é um número grande e separado (bloco de totais em cima,
+   linha Total embaixo da tabela), sem parênteses; quem está ganhando
+   tem coroa, selo e destaque dourado + a cor dele. */
+.placar-resumo {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 0.6rem; margin-bottom: 0.8rem;
+}
+.placar-jogador {
+  border: 1.5px solid var(--borda); border-left: 5px solid var(--cor-jogador, var(--borda));
+  border-radius: 12px; background: var(--superficie);
+  padding: 0.55rem 0.7rem 0.65rem; text-align: center;
+}
+.placar-jogador.lider {
+  border-color: var(--dourado); border-left-color: var(--cor-jogador, var(--dourado));
+  background: var(--dourado-fundo);
+  box-shadow: 0 0 0 2px var(--dourado), var(--sombra);
+}
+.placar-jogador-nome {
+  display: flex; align-items: center; justify-content: center;
+  gap: 0.35rem; flex-wrap: wrap;
+}
+.placar-coroa { font-size: 1.05rem; line-height: 1; }
+.selo.ganhando {
+  background: var(--dourado); color: #3a2a00;
+}
+.placar-total-numero {
+  font-size: 2.1rem; font-weight: 800; line-height: 1.1;
+  color: var(--azul-escuro); margin-top: 0.15rem;
+}
+.placar-jogador.lider .placar-total-numero { color: var(--dourado-texto); }
+.placar-total-rotulo {
+  display: block; font-size: 0.72rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.05em; color: var(--texto-suave);
+}
+.placar th.lider { background: var(--dourado-fundo); color: var(--dourado-texto); }
+.placar tfoot .linha-total td {
+  border-top: 2.5px solid var(--borda); border-bottom: none;
+  font-weight: 700; color: var(--azul-escuro); background: var(--superficie);
+}
+.placar tfoot .total-numero { font-size: 1.35rem; font-weight: 800; }
+.placar tfoot .total-numero.lider {
+  background: var(--dourado-fundo); color: var(--dourado-texto);
+}
+
+/* --- v30: roubo do tubarão em fases ---
+   Escolher o oponente (com a quantidade de cartas), alvo embaralhando
+   com posições numeradas, e versos nas posições para pegar. */
+.roubar-alvo-botao .cor-bolinha { margin-right: 0.45rem; }
+.embaralhar-mao, .versos-mao {
+  display: flex; flex-wrap: wrap; justify-content: center;
+  gap: 0.55rem; margin: 0.4rem 0 0.2rem;
+}
+.embaralhar-carta, .verso-botao {
+  display: flex; flex-direction: column; align-items: center; gap: 0.25rem;
+}
+.embaralhar-carta .mao-carta { width: min(19vw, 84px); }
+.embaralhar-carta.selecionada .carta {
+  outline: 3.5px solid var(--alerta); outline-offset: 1px;
+  transform: translateY(-6px);
+}
+.posicao-rotulo {
+  font-weight: 800; font-size: 0.85rem; color: var(--azul-escuro);
+  background: var(--azul-claro); border-radius: 999px; padding: 0.08rem 0.55rem;
+}
+.verso-pequeno { width: min(19vw, 84px); }
+.verso-botao:active .carta-verso { filter: brightness(1.15); }
+@media (min-width: 700px) and (min-height: 600px) {
+  .embaralhar-carta .mao-carta, .verso-pequeno { width: min(13vw, 108px); }
+  .placar-total-numero { font-size: 2.4rem; }
+}

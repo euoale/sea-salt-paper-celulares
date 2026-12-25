@@ -33,7 +33,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **29**; quem estiver numa versão antiga
+   anterior. A versão atual é a **30**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -82,9 +82,13 @@ cifrado. Precisa de **internet nos dispositivos**.
   ou pega com caranguejos nunca aparece.
 - **ÚLTIMA CHANCE declarada:** aviso bem visível no topo da mesa e uma
   **borda em volta de toda a tela** enquanto durar as últimas vezes.
-- **Placar por rodada:** tocar numa rodada abre de novo o **resumo de
-  cada jogador** naquela rodada (cartas, pontos item a item, bônus),
-  do jeito que foi mostrado quando ela terminou.
+- **Placar por rodada:** a somatória de cada jogador é um **número
+  grande e separado** (bloco de totais em cima e linha **Total** embaixo
+  da tabela, sem parênteses) e quem está **ganhando** fica evidente com
+  coroa, selo e destaque (empate destaca os empatados). Nas linhas, só
+  os pontos ganhos naquela rodada; tocar numa rodada abre de novo o
+  **resumo de cada jogador** (cartas, pontos item a item, bônus), do
+  jeito que foi mostrado quando ela terminou.
 - **Sair:** botão discreto no topo da sala e da mesa, igual para todos.
   Quem sai volta à tela inicial e **os outros continuam conectados e
   jogando** — inclusive quem criou a sala. Ainda na sala, sair tira o nome
@@ -117,7 +121,12 @@ cifrado. Precisa de **internet nos dispositivos**.
   - **Barcos:** jogue outra vez em seguida — a nova vez começa na hora
     de baixar a dupla, sem apertar “Finalizar jogada”.
   - **Peixes:** compre 1 carta do baralho.
-  - **Tubarão + nadador:** roube uma carta da mão de outro jogador.
+  - **Tubarão + nadador:** escolha o oponente vendo quantas cartas cada
+    um tem; ele recebe um aviso sonoro e **embaralha a própria mão**
+    trocando as posições (arrastando, tocando em duas cartas ou no botão
+    Embaralhar) e confirma; aí as cartas dele aparecem viradas para
+    você, nas **posições exatas** que ele deixou, e você toca numa
+    posição para pegar aquela carta de verdade.
 - Com **7+ pontos** você pode encerrar: **STOP** (todos pontuam as próprias
   cartas) ou **ÚLTIMA CHANCE** (cada outro joga uma última vez; se ninguém
   passar você — empate ainda ganha a aposta — você soma as cartas e o

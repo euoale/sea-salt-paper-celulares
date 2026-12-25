@@ -207,7 +207,10 @@
       nextId: 2,
       deck: [], discards: [[], []],
       current: 0, turnPhase: 'draw', // draw | keep | action
-      pendingDraw: [], pendingEffect: null, // {kind:'crab'|'shark', playerId}
+      pendingDraw: [],
+      /* {kind:'crab', playerId} ou roubo em fases:
+         {kind:'shark', playerId, phase:'target'|'shuffle'|'pick', targetId} */
+      pendingEffect: null,
       lastDraw: null, // {playerId, kind:'discard', pile, cardId} p/ desfazer
       round: 1, target: null, lastEnderId: null,
       ultimaChance: null, // {bettorId, remaining:[playerIds]}
@@ -546,15 +549,31 @@
 
     /* ---- ações de jogo: só na vez do jogador ---- */
     if (state.phase !== 'playing') return err('Não há rodada em andamento.');
-    if (state.players[state.current].id !== playerId) return err('Não é a sua vez.');
 
-    if (state.pendingEffect) {
-      if (state.pendingEffect.playerId !== playerId) return err('Aguarde o efeito da dupla.');
-      if (state.pendingEffect.kind === 'crab' && action.type !== 'crabPick') {
-        return err('Escolha uma carta de um descarte (efeito dos caranguejos).');
+    /* Roubo em andamento (fases de embaralhar/escolher a posição): quem
+       age não é necessariamente o jogador da vez — o alvo embaralha a
+       própria mão fora da vez dele, e quem roubou espera. Só as ações do
+       roubo passam aqui; cada uma valida quem pode fazê-la. */
+    var pe = state.pendingEffect;
+    if (pe && pe.kind === 'shark' && pe.phase && pe.phase !== 'target') {
+      if (['sharkShuffle', 'sharkReady', 'sharkSteal', 'sharkCancel']
+          .indexOf(action.type) === -1) {
+        return err(pe.phase === 'shuffle'
+          ? 'Aguarde o jogador escolhido embaralhar a mão dele.'
+          : 'Escolha a posição da carta para roubar.');
       }
-      if (state.pendingEffect.kind === 'shark' && action.type !== 'sharkPick') {
-        return err('Escolha de quem roubar uma carta (tubarão + nadador).');
+    } else {
+      if (state.players[state.current].id !== playerId) {
+        return err('Não é a sua vez.');
+      }
+      if (pe) {
+        if (pe.playerId !== playerId) return err('Aguarde o efeito da dupla.');
+        if (pe.kind === 'crab' && action.type !== 'crabPick') {
+          return err('Escolha uma carta de um descarte (efeito dos caranguejos).');
+        }
+        if (pe.kind === 'shark' && action.type !== 'sharkTarget') {
+          return err('Escolha de quem roubar uma carta (tubarão + nadador).');
+        }
       }
     }
 
@@ -711,7 +730,8 @@
           recent(state, player, 'baixou tubarão + nadador', cards.slice());
           log(state, player.name + ' baixou tubarão + nadador.');
           if (sharkTargets(state, playerId).length > 0) {
-            state.pendingEffect = { kind: 'shark', playerId: playerId };
+            state.pendingEffect = { kind: 'shark', playerId: playerId,
+              phase: 'target', targetId: null };
           } else {
             log(state, 'Ninguém tem carta para roubar.');
           }
@@ -737,22 +757,92 @@
         checkMermaids(state, player);
         return OK;
       }
-      case 'sharkPick': {
-        if (!state.pendingEffect || state.pendingEffect.kind !== 'shark') {
-          return err('Nenhum efeito de tubarão pendente.');
+      case 'sharkTarget': {
+        /* fase 1: quem baixou a dupla escolhe o oponente (vendo quantas
+           cartas cada um tem). O escolhido é avisado e embaralha a mão. */
+        if (!pe || pe.kind !== 'shark' || pe.phase !== 'target' ||
+            pe.playerId !== playerId) {
+          return err('Nenhum roubo esperando a escolha do oponente.');
         }
-        var target = findPlayer(state, action.targetId);
-        if (!target || sharkTargets(state, playerId).indexOf(target.id) === -1) {
+        var alvo = findPlayer(state, action.targetId);
+        if (!alvo || sharkTargets(state, playerId).indexOf(alvo.id) === -1) {
           return err('Não dá para roubar desse jogador.');
         }
-        i = Math.floor(rand(state) * target.hand.length);
-        cardId = target.hand.splice(i, 1)[0];
+        pe.targetId = alvo.id;
+        pe.phase = 'shuffle';
+        state.lastDraw = null;
+        recent(state, player, 'vai roubar uma carta de ' + alvo.name);
+        log(state, player.name + ' vai roubar uma carta de ' + alvo.name +
+          ': ' + alvo.name + ' embaralha a mão dele.');
+        return OK;
+      }
+      case 'sharkShuffle': {
+        /* fase 2: só o alvo rearranja a própria mão (arrastar/trocar ou
+           botão Embaralhar na tela dele). A ordem nova tem que ser as
+           mesmas cartas, só permutadas — as posições são reais. */
+        if (!pe || pe.kind !== 'shark' || pe.phase !== 'shuffle' ||
+            pe.targetId !== playerId) {
+          return err('Não é você quem embaralha agora.');
+        }
+        var ordem = action.order;
+        if (!Array.isArray(ordem) || ordem.length !== player.hand.length ||
+            ordem.slice().sort(function (a, b) { return a - b; }).join(',') !==
+            player.hand.slice().sort(function (a, b) { return a - b; })
+              .join(',')) {
+          return err('Embaralhar só troca as posições das suas cartas.');
+        }
+        player.hand = ordem.slice();
+        recent(state, player, 'está embaralhando a mão');
+        return OK;
+      }
+      case 'sharkReady': {
+        /* o alvo confirma: a ordem final é a que ele deixou */
+        if (!pe || pe.kind !== 'shark' || pe.phase !== 'shuffle' ||
+            pe.targetId !== playerId) {
+          return err('Não é você quem confirma o embaralhar agora.');
+        }
+        pe.phase = 'pick';
+        recent(state, player, 'embaralhou a mão — pode pegar');
+        log(state, player.name + ' embaralhou a mão e confirmou.');
+        return OK;
+      }
+      case 'sharkSteal': {
+        /* fase 3: quem roubou escolhe uma POSIÇÃO (cartas viradas, nas
+           posições exatas que o alvo deixou) e pega aquela carta. */
+        if (!pe || pe.kind !== 'shark' || pe.phase !== 'pick' ||
+            pe.playerId !== playerId) {
+          return err('Nenhum roubo esperando a escolha da posição.');
+        }
+        var vitima = findPlayer(state, pe.targetId);
+        var pos = action.index;
+        if (!vitima || typeof pos !== 'number' || pos % 1 !== 0 ||
+            pos < 0 || pos >= vitima.hand.length) {
+          return err('Escolha uma posição válida da mão dele.');
+        }
+        cardId = vitima.hand.splice(pos, 1)[0];
         player.hand.push(cardId);
         state.pendingEffect = null;
         state.lastDraw = null;
-        recent(state, player, 'roubou uma carta de ' + target.name);
-        log(state, player.name + ' roubou uma carta de ' + target.name + '.');
+        /* carta roubada é escondida: a faixinha não mostra qual foi */
+        recent(state, player, 'roubou uma carta de ' + vitima.name);
+        log(state, player.name + ' roubou uma carta de ' + vitima.name + '.');
         checkMermaids(state, player);
+        return OK;
+      }
+      case 'sharkCancel': {
+        /* saída enquanto espera o alvo embaralhar (ex.: ele saiu de vez):
+           quem roubou desiste do efeito; a dupla continua baixada */
+        if (!pe || pe.kind !== 'shark' || pe.phase !== 'shuffle' ||
+            pe.playerId !== playerId) {
+          return err('Não dá para cancelar o roubo agora.');
+        }
+        var alvoCancel = findPlayer(state, pe.targetId);
+        state.pendingEffect = null;
+        state.lastDraw = null;
+        recent(state, player, 'desistiu de roubar' +
+          (alvoCancel ? ' de ' + alvoCancel.name : ''));
+        log(state, player.name + ' desistiu de roubar' +
+          (alvoCancel ? ' de ' + alvoCancel.name : '') + '.');
         return OK;
       }
       case 'declareStop':
@@ -885,8 +975,20 @@
       pendingEffect: state.pendingEffect ? {
         kind: state.pendingEffect.kind,
         playerId: state.pendingEffect.playerId,
+        /* roubo em fases: a tela de cada um depende da fase e de quem é
+           (quem rouba / alvo / os outros). targetHandCount é só a
+           quantidade, para desenhar os versos nas posições — nenhuma
+           carta da mão do alvo vai para a visão de quem rouba. */
+        phase: state.pendingEffect.phase || null,
+        targetId: state.pendingEffect.targetId || null,
+        targetHandCount: (state.pendingEffect.kind === 'shark' &&
+            state.pendingEffect.targetId &&
+            findPlayer(state, state.pendingEffect.targetId))
+          ? findPlayer(state, state.pendingEffect.targetId).hand.length : 0,
         targets: (state.pendingEffect.kind === 'shark' &&
-                  state.pendingEffect.playerId === playerId)
+                  state.pendingEffect.playerId === playerId &&
+                  (!state.pendingEffect.phase ||
+                   state.pendingEffect.phase === 'target'))
           ? sharkTargets(state, playerId) : []
       } : null,
       ultimaChance: state.ultimaChance ? {
@@ -976,9 +1078,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=29 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=30 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=29#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=30#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1153,7 +1255,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo estado +
    * mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var PROTO = 20; // 20: cor antes de entrar, resumo no history, carta pública no recentActions, regra da ÚLTIMA CHANCE
+  var PROTO = 21; // 21: roubo do tubarão em fases (escolher alvo, alvo embaralha, pegar pela posição)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
     var copy = cloneJson(state);
@@ -1177,6 +1279,16 @@
     copy.players.forEach(function (p) {
       delete p.isHost; delete p.connected; delete p.guestToken;
     });
+    /* salva antiga: roubo pendente sem fases volta para a escolha do
+       oponente; fase de embaralhar/pegar sem alvo válido também */
+    if (copy.pendingEffect && copy.pendingEffect.kind === 'shark') {
+      var peOld = copy.pendingEffect;
+      if (!peOld.phase) { peOld.phase = 'target'; peOld.targetId = null; }
+      if (peOld.phase !== 'target' &&
+          !copy.players.some(function (p) { return p.id === peOld.targetId; })) {
+        peOld.phase = 'target'; peOld.targetId = null;
+      }
+    }
     ensurePlayerColors(copy); // snapshot/salva antiga já sai com cores
     return copy;
   }
@@ -1496,7 +1608,12 @@
     /* pilha escolhida para consultar no efeito caranguejo (só interface,
        não replicado): só ela abre inteira; a outra continua só com o
        topo visível, como manda a regra */
-    crabPile: null
+    crabPile: null,
+    /* roubo: posição tocada para trocar ao embaralhar (só interface) e
+       chave do aviso sonoro já tocado para o alvo não repetir a cada
+       redesenho */
+    sharkSwapSel: null,
+    sharkAlertKey: null
   };
   try {
     var corGuardada = localStorage.getItem('ssp-cor');
@@ -2013,14 +2130,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 29.');
+            'recarregar a página — todos precisam estar na versão 30.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 29).' }).then(function (t) {
+                'entrar na sala (versão 30).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2261,7 +2378,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 29 — versões antigas não entram na mesma partida.</p>' +
+              'versão 30 — versões antigas não entram na mesma partida.</p>' +
               '<button class="botao" data-action="voltar-inicio">Voltar ao início</button>');
             void joining;
           }
@@ -2651,7 +2768,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 29</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 30</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -2712,7 +2829,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + continueHtml + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 29</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 30</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -2784,7 +2901,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 29</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 30</p>';
     showQr(inviteLink());
   }
 
@@ -2798,14 +2915,42 @@
         esc(playerName(view, view.ultimaChance.bettorId)) + ': faltam ' +
         view.ultimaChance.remaining.length + ' última(s) vez(es).';
     }
+    /* Roubo em andamento interessa a todos: quem rouba, o alvo (que age
+       fora da vez dele ao embaralhar) e os outros que esperam. */
+    if (view.pendingEffect && view.pendingEffect.kind === 'shark') {
+      var peI = view.pendingEffect;
+      var ladrao = esc(playerName(view, peI.playerId));
+      var alvoI = peI.targetId ? esc(playerName(view, peI.targetId)) : '';
+      if (peI.phase === 'shuffle') {
+        if (view.youId === peI.targetId) {
+          return '<strong>' + ladrao + ' vai roubar uma carta sua!</strong> ' +
+            'Embaralhe sua mão trocando as posições e confirme.';
+        }
+        if (view.youId === peI.playerId) {
+          return 'Aguardando <strong>' + alvoI + '</strong> embaralhar ' +
+            'as cartas dele…';
+        }
+        return ladrao + ' vai roubar uma carta de ' + alvoI +
+          ', que está embaralhando a mão.';
+      }
+      if (peI.phase === 'pick') {
+        if (view.youId === peI.playerId) {
+          return 'Toque numa posição para pegar aquela carta de ' + alvoI + '.';
+        }
+        return ladrao + ' vai pegar uma carta da mão embaralhada de ' +
+          alvoI + '.';
+      }
+      if (view.youId === peI.playerId) {
+        return 'Tubarão + nadador: escolha de quem roubar uma carta.';
+      }
+      return ladrao + ' está escolhendo de quem roubar uma carta.';
+    }
     /* "Vez de X" já está na linha da rodada, no topo; aqui só instrução
        de quem joga (o aviso da ÚLTIMA CHANCE é o banner/borda) */
     if (!myTurn) return '';
     if (view.pendingEffect) {
-      return view.pendingEffect.kind === 'crab'
-        ? 'Dupla de caranguejos: segure numa pilha e toque em “Consultar ' +
-          'esta pilha” — só ela abre para você escolher a carta, sem mostrar.'
-        : 'Tubarão + nadador: escolha de quem roubar uma carta.';
+      return 'Dupla de caranguejos: segure numa pilha e toque em “Consultar ' +
+        'esta pilha” — só ela abre para você escolher a carta, sem mostrar.';
     }
     if (view.turnPhase === 'draw') {
       return 'Sua vez: arraste a carta de cima de um descarte para sua mão ' +
@@ -2914,6 +3059,33 @@
     } catch (e) { /* som é bônus; o brilho continua */ }
   }
 
+  /* Aviso sonoro do roubo para o alvo: três toques graves e vibração
+     longa, bem diferente do aviso da vez. Mesmo limite do outro som:
+     o navegador só libera áudio depois de um toque na página, e com a
+     tela apagada/outro app a página não toca — aí vale ao voltar. */
+  function playSharkAlert() {
+    try {
+      if (navigator.vibrate) navigator.vibrate([220, 90, 220, 90, 320]);
+    } catch (e) { /* sem vibração */ }
+    try {
+      unlockAudio();
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      var t0 = audioCtx.currentTime + 0.02;
+      [233.1, 196, 233.1].forEach(function (freq, i) {
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        var start = t0 + i * 0.3;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.22, start + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.42);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(start); osc.stop(start + 0.48);
+      });
+    } catch (e) { /* som é bônus; o aviso na tela continua */ }
+  }
+
   /* Borda da tela brilha duas vezes quando a vez chega ao jogador. */
   /* Faixinha da última ação: uma única entrada, referente só à ação mais
      recente. Quando a carta dela foi pública (descarte visível, topo pego
@@ -2976,6 +3148,23 @@
     /* fora do meu efeito caranguejo, nenhuma pilha fica "consultável" */
     if (!(myTurn && view.pendingEffect &&
         view.pendingEffect.kind === 'crab')) ui.crabPile = null;
+
+    /* sou o alvo do roubo e é hora de embaralhar: aviso sonoro uma vez
+       por roubo (a chave zera quando a fase sai do embaralhar) */
+    var peAviso = view.pendingEffect;
+    var souAlvoEmbaralhar = !!(peAviso && peAviso.kind === 'shark' &&
+      peAviso.phase === 'shuffle' && peAviso.targetId === view.youId &&
+      view.phase === 'playing');
+    if (souAlvoEmbaralhar) {
+      var chaveAviso = peAviso.playerId + '|' + view.round;
+      if (ui.sharkAlertKey !== chaveAviso) {
+        ui.sharkAlertKey = chaveAviso;
+        playSharkAlert();
+      }
+    } else {
+      ui.sharkAlertKey = null;
+      ui.sharkSwapSel = null;
+    }
 
     var html = '';
 
@@ -3097,13 +3286,86 @@
     }
     html += '</section>';
 
-    /* efeito tubarão: escolha discreta na mesa */
-    if (myTurn && view.pendingEffect && view.pendingEffect.kind === 'shark') {
-      html += '<section class="cartao destaque tubarao-cartao"><h2>Roubar uma carta de…</h2>' +
-        '<div class="acoes">' + view.pendingEffect.targets.map(function (id) {
-          return '<button class="botao" data-action="roubar" data-id="' + id + '">' +
-            esc(playerName(view, id)) + '</button>';
-        }).join('') + '</div></section>';
+    /* efeito tubarão em fases, como na mesa física:
+       1) quem roubou escolhe o oponente vendo quantas cartas cada um tem;
+       2) o alvo embaralha a própria mão (arrastar/tocar para trocar de
+          posição ou botão Embaralhar) e confirma — quem roubou espera;
+       3) quem roubou vê os versos nas posições exatas deixadas e toca
+          numa posição para pegar aquela carta de verdade. */
+    if (view.pendingEffect && view.pendingEffect.kind === 'shark' &&
+        view.phase === 'playing') {
+      var pe = view.pendingEffect;
+      var nomeLadrao = esc(playerName(view, pe.playerId));
+      var nomeAlvo = pe.targetId ? esc(playerName(view, pe.targetId)) : '';
+      if (pe.phase === 'target' && view.youId === pe.playerId) {
+        html += '<section class="cartao destaque tubarao-cartao">' +
+          '<h2>Roubar uma carta de…</h2>' +
+          '<p class="legenda">Escolha o oponente. Ele embaralha a mão ' +
+          'dele e você pega uma carta pela posição.</p>' +
+          '<div class="acoes">' + pe.targets.map(function (id) {
+            var alvoP = view.players.filter(function (x) {
+              return x.id === id;
+            })[0];
+            return '<button class="botao roubar-alvo-botao" ' +
+              'data-action="roubar-alvo" data-id="' + id + '">' +
+              '<span class="cor-bolinha mini" style="background-color:' +
+              playerColorInfo(alvoP.color).hex + '"></span>' +
+              esc(alvoP.name) + ' · ' + alvoP.handCount +
+              (alvoP.handCount === 1 ? ' carta' : ' cartas') + '</button>';
+          }).join('') + '</div></section>';
+      } else if (pe.phase === 'shuffle' && view.youId === pe.targetId) {
+        html += '<section class="cartao destaque tubarao-cartao ' +
+          'embaralhar-cartao"><h2>🦈 ' + nomeLadrao +
+          ' vai roubar uma carta sua!</h2>' +
+          '<p class="legenda">Embaralhe sua mão: arraste uma carta sobre ' +
+          'outra para trocar de posição, toque em duas para trocar, ou ' +
+          'toque em <strong>Embaralhar</strong>. As posições são reais: ' +
+          nomeLadrao + ' vai pegar a carta da posição que escolher. ' +
+          'Quando terminar, confirme.</p>' +
+          '<div class="embaralhar-mao">' + view.yourHand.map(
+            function (id, idx) {
+              return '<button class="carta-botao embaralhar-carta' +
+                (ui.sharkSwapSel === idx ? ' selecionada' : '') +
+                '" data-action="embaralhar-tocar" data-index="' + idx +
+                '" data-drag="embaralhar" data-drag-ok="1" data-id="' + idx +
+                '" data-drop="posicao" data-posicao="' + idx +
+                '" aria-label="Posição ' + (idx + 1) + ': ' +
+                esc(cardLabel(id)) + '">' +
+                cardImg(id, 'mao-carta') +
+                '<span class="posicao-rotulo">' + (idx + 1) + 'ª</span>' +
+                '</button>';
+            }).join('') + '</div>' +
+          '<div class="acoes">' +
+          '<button class="botao secundario" data-action="embaralhar-botao">' +
+          '🔀 Embaralhar</button>' +
+          '<button class="botao" data-action="embaralhar-pronto">' +
+          'Pronto, pode pegar</button></div></section>';
+      } else if (pe.phase === 'shuffle' && view.youId === pe.playerId) {
+        html += '<section class="cartao destaque tubarao-cartao">' +
+          '<h2>Aguardando ' + nomeAlvo + ' embaralhar…</h2>' +
+          '<p class="legenda">' + nomeAlvo + ' está trocando as cartas ' +
+          'de posição. Quando ele confirmar, as cartas aparecem viradas ' +
+          'para você escolher a posição.</p>' +
+          '<button class="botao pequeno fantasma" ' +
+          'data-action="roubar-cancelar">Cancelar o roubo</button>' +
+          '</section>';
+      } else if (pe.phase === 'pick' && view.youId === pe.playerId) {
+        var versos = '';
+        for (var vi = 0; vi < pe.targetHandCount; vi++) {
+          versos += '<button class="carta-botao verso-botao" ' +
+            'data-action="roubar-posicao" data-index="' + vi +
+            '" aria-label="Pegar a carta da posição ' + (vi + 1) + '">' +
+            '<span class="carta-verso verso-pequeno">' +
+            '<span class="verso-titulo">Sea Salt<br>&amp; Paper</span>' +
+            '</span><span class="posicao-rotulo">' + (vi + 1) +
+            'ª</span></button>';
+        }
+        html += '<section class="cartao destaque tubarao-cartao">' +
+          '<h2>Pegue uma carta de ' + nomeAlvo + '</h2>' +
+          '<p class="legenda">As cartas estão viradas, nas posições que ' +
+          nomeAlvo + ' deixou. Toque numa posição para pegar aquela ' +
+          'carta.</p><div class="versos-mao">' + versos + '</div></section>';
+      }
     }
 
     /* ---------- mão sempre visível (fixa embaixo) ---------- */
@@ -3176,15 +3438,49 @@
       playersListHtml(view, {}) + '</section>';
 
     /* placar por rodada não aparece por padrão: o botão "Placar" do
-       cabeçalho, ao lado do modo claro/escuro, mostra e esconde */
+       cabeçalho, ao lado do modo claro/escuro, mostra e esconde.
+       Apresentação: a somatória de cada jogador é um número separado e
+       bem visível (bloco de totais em cima + linha Total embaixo da
+       tabela), sem parênteses; quem está ganhando fica evidente com
+       coroa, selo e destaque na cor dele (empate destaca os empatados).
+       Nas linhas, só os pontos ganhos naquela rodada. */
     if (view.history.length && ui.placarAberto) {
-      html += '<div class="placar-bloco">';
-      if (ui.placarAberto) {
-        html += '<section class="cartao placar-cartao"><h2>Placar por rodada</h2><div class="tabela-wrap">' +
+      var maiorTotal = Math.max.apply(null,
+        view.players.map(function (p) { return p.total; }));
+      var lideres = maiorTotal > 0 ? view.players.filter(function (p) {
+        return p.total === maiorTotal;
+      }) : [];
+      var ehLider = function (p) {
+        return lideres.some(function (l) { return l.id === p.id; });
+      };
+      var seloLider = lideres.length > 1 ? 'empate na frente' : 'ganhando';
+      var ordenados = view.players.slice().sort(function (a, b) {
+        return b.total - a.total;
+      });
+      html += '<div class="placar-bloco">' +
+        '<section class="cartao placar-cartao"><h2>Placar por rodada</h2>' +
+        '<div class="placar-resumo">' + ordenados.map(function (p) {
+          var lider = ehLider(p);
+          return '<div class="placar-jogador' + (lider ? ' lider' : '') +
+            '" style="--cor-jogador:' + playerColorInfo(p.color).hex + '">' +
+            '<div class="placar-jogador-nome">' +
+            '<span class="cor-bolinha mini" style="background-color:' +
+            playerColorInfo(p.color).hex + '"></span>' +
+            (lider ? '<span class="placar-coroa" aria-hidden="true">👑</span>' : '') +
+            '<strong>' + esc(p.name) + '</strong>' +
+            (lider ? '<span class="selo ganhando">' + seloLider + '</span>' : '') +
+            '</div>' +
+            '<div class="placar-total-numero">' + p.total +
+            '<span class="placar-total-rotulo">pontos no total</span></div>' +
+            '</div>';
+        }).join('') + '</div>' +
+        '<div class="tabela-wrap">' +
         '<table class="placar"><thead><tr><th>Rodada</th>' +
         view.players.map(function (p) {
-          return '<th><span class="cor-bolinha mini" style="background-color:' +
-            playerColorInfo(p.color).hex + '"></span> ' + esc(p.name) + '</th>';
+          return '<th' + (ehLider(p) ? ' class="lider"' : '') +
+            '><span class="cor-bolinha mini" style="background-color:' +
+            playerColorInfo(p.color).hex + '"></span> ' +
+            (ehLider(p) ? '👑 ' : '') + esc(p.name) + '</th>';
         }).join('') +
         '</tr></thead><tbody>' +
         view.history.map(function (h, hi) {
@@ -3192,19 +3488,24 @@
             'data-id="' + hi + '" title="Toque para rever o resumo da rodada ' +
             h.round + '"><td>' + h.round + '</td>' +
             view.players.map(function (p) {
-              var s = h.scores.filter(function (x) { return x.playerId === p.id; })[0];
-              return '<td>+' + (s ? s.gained : 0) + ' <span class="total">(' +
-                (s ? s.total : 0) + ')</span></td>';
+              var sc = h.scores.filter(function (x) {
+                return x.playerId === p.id;
+              })[0];
+              return '<td>+' + (sc ? sc.gained : 0) + '</td>';
             }).join('') + '</tr>';
-        }).join('') + '</tbody></table></div>' +
-        '<p class="legenda">Toque numa rodada para rever o resumo de ' +
-        'cada jogador.</p></section>';
-      }
-      html += '</div>';
+        }).join('') + '</tbody>' +
+        '<tfoot><tr class="linha-total"><td>Total</td>' +
+        view.players.map(function (p) {
+          return '<td class="total-numero' + (ehLider(p) ? ' lider' : '') +
+            '">' + p.total + '</td>';
+        }).join('') + '</tr></tfoot></table></div>' +
+        '<p class="legenda">Cada linha é o que a pessoa ganhou naquela ' +
+        'rodada; o <strong>Total</strong> é a somatória. Toque numa rodada ' +
+        'para rever o resumo de cada jogador.</p></section></div>';
     }
 
     html += regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 29</p>' +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 30</p>' +
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
          vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';
@@ -3301,9 +3602,11 @@
       case 'peixe':
         return 'Peixe — dupla: compre 1 carta do baralho.';
       case 'tubarao':
-        return 'Tubarão — com um nadador: roube uma carta da mão de outro jogador.';
+        return 'Tubarão — com um nadador: escolha um oponente, ele embaralha ' +
+          'a mão e você pega uma carta pela posição.';
       case 'nadador':
-        return 'Nadador — com um tubarão: roube uma carta da mão de outro jogador.';
+        return 'Nadador — com um tubarão: escolha um oponente, ele embaralha ' +
+          'a mão e você pega uma carta pela posição.';
       case 'concha':
         return 'Concha — coleção: 2 valem 2, 3 valem 4, 4 valem 6, 5 valem 8, 6 valem 10 pontos.';
       case 'polvo':
@@ -3421,8 +3724,13 @@
       'Caranguejos escolhem um descarte, consultam só ele sem embaralhar ' +
       'e pegam qualquer carta, sem mostrar aos outros (o resto volta na ' +
       'mesma ordem); barcos dão outra vez na hora, sem apertar Finalizar ' +
-      'jogada; peixes compram 1 carta; tubarão + nadador ' +
-      'rouba uma carta da mão de outro jogador.</p>' +
+      'jogada; peixes compram 1 carta; tubarão + nadador rouba assim: ' +
+      'você escolhe o oponente vendo quantas cartas cada um tem, ele ' +
+      'recebe o aviso e embaralha a mão dele trocando as posições ' +
+      '(arrastando, tocando em duas cartas ou no botão Embaralhar) e ' +
+      'confirma; aí as cartas dele aparecem viradas para você, nas ' +
+      'posições exatas que ele deixou, e você toca numa posição para ' +
+      'pegar aquela carta de verdade.</p>' +
       '<p><strong>Pontos:</strong> coleções de conchas, polvos, pinguins e marinheiros; ' +
       'farol, cardume, colônia de pinguins e capitão multiplicam; cada sereia vale 1 ' +
       'ponto por carta da sua cor mais numerosa (cor diferente para cada sereia).</p>' +
@@ -3447,6 +3755,18 @@
   }
 
 
+  /* Troca duas posições da mão ao embaralhar para o roubo: a ordem nova
+     vai replicada, então todos guardam as mesmas posições reais. */
+  function trocarPosicoesEmbaralhar(i, j) {
+    var view = ui.view;
+    if (!view || i == null || j == null || i === j) return;
+    var ordem = view.yourHand.slice();
+    if (i < 0 || j < 0 || i >= ordem.length || j >= ordem.length) return;
+    var tmp = ordem[i]; ordem[i] = ordem[j]; ordem[j] = tmp;
+    ui.sharkSwapSel = null;
+    doAction({ type: 'sharkShuffle', order: ordem });
+  }
+
   /* ---------- arrastar cartas na mesa (Pointer Events) ---------- */
   var dragState = null;
 
@@ -3454,6 +3774,7 @@
     if (!alvo || !ui.view) return false;
     var view = ui.view;
     var tipo = alvo.getAttribute('data-drop');
+    if (drag.kind === 'embaralhar') return tipo === 'posicao';
     if (drag.kind === 'descarte') return tipo === 'mao';
     if (drag.kind === 'comprada') {
       if (tipo === 'mao') return true;
@@ -3528,6 +3849,9 @@
     } else if (drag.kind === 'mao' && tipo === 'carta') {
       doAction({ type: 'playDuo',
         cards: [drag.id, Number(alvo.getAttribute('data-carta'))] });
+    } else if (drag.kind === 'embaralhar' && tipo === 'posicao') {
+      trocarPosicoesEmbaralhar(drag.id,
+        Number(alvo.getAttribute('data-posicao')));
     }
   }
 
@@ -3941,8 +4265,43 @@
         closeModal();
         doAction({ type: 'crabPick', pile: Number(pile), cardId: Number(id) });
         break;
-      case 'roubar':
-        doAction({ type: 'sharkPick', targetId: id });
+      case 'roubar-alvo':
+        doAction({ type: 'sharkTarget', targetId: id });
+        break;
+      case 'embaralhar-tocar': {
+        var posTocar = Number(el.getAttribute('data-index'));
+        if (ui.sharkSwapSel == null) {
+          ui.sharkSwapSel = posTocar;
+          render();
+        } else if (ui.sharkSwapSel === posTocar) {
+          ui.sharkSwapSel = null;
+          render();
+        } else {
+          trocarPosicoesEmbaralhar(ui.sharkSwapSel, posTocar);
+        }
+        break;
+      }
+      case 'embaralhar-botao': {
+        var ordemNova = ui.view ? ui.view.yourHand.slice() : [];
+        for (var bi = ordemNova.length - 1; bi > 0; bi--) {
+          var bj = Math.floor(Math.random() * (bi + 1));
+          var btmp = ordemNova[bi];
+          ordemNova[bi] = ordemNova[bj]; ordemNova[bj] = btmp;
+        }
+        ui.sharkSwapSel = null;
+        doAction({ type: 'sharkShuffle', order: ordemNova });
+        break;
+      }
+      case 'embaralhar-pronto':
+        ui.sharkSwapSel = null;
+        doAction({ type: 'sharkReady' });
+        break;
+      case 'roubar-posicao':
+        doAction({ type: 'sharkSteal',
+          index: Number(el.getAttribute('data-index')) });
+        break;
+      case 'roubar-cancelar':
+        doAction({ type: 'sharkCancel' });
         break;
       case 'devolver-pilha': doAction({ type: 'undoDraw' }); break;
       case 'finalizar-jogada': doAction({ type: 'endTurn' }); break;
