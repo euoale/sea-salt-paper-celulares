@@ -39,6 +39,9 @@ cifrado. Precisa de **internet nos dispositivos**.
    (só o nome; os nomes predefinidos continuam entrando direto).
    Tocar num botão cinza por falta de nome (versão 129) mostra o
    aviso bem visível e foca o campo do nome, sem executar a ação —
+   desde a versão 130 a frase **“Preencha seu nome para entrar”**
+   brilha piscando uma vez (pulso dourado de 0,8s) e o campo ganha
+   borda dourada junto;
    no ícone da tela do iPhone o nome salvo do Safari não vem junto
    (armazenamento separado), e o botão cinza parecia quebrado.
    O botão **“Entrar”** do código também fica desabilitado, cinza,
@@ -408,6 +411,11 @@ cifrado. Precisa de **internet nos dispositivos**.
   nome, sem executar a ação. Faltando nome e código juntos, o
   aviso é o do nome; só sem código completo o **“Entrar”** segue
   desabilitado sem aviso de nome.
+- **Frase do nome brilha** (versão 130): tocar nesses botões cinza
+  faz **“Preencha seu nome para entrar”** brilhar piscando uma vez
+  só (0,8s, dourado) com o campo do nome focado e de borda
+  dourada; tocar de novo pisca de novo. Sem toast duplicando a
+  frase (ele só continua com modal aberto).
 - **Segure numa carta da pilha ou da sua mão** (também vale nas compradas
   em evidência e nas duplas baixadas) para ver ela grande na frente da
   tela, com

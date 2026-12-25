@@ -2293,6 +2293,37 @@ button.dupla-descida:focus-visible {
   margin: 0.45rem 0 0;
 }
 .aviso-nome[hidden] { display: none; }
+/* v130/item 148: tocar no botão cinza por falta de nome faz a frase
+   brilhar piscando UMA vez só — pulso dourado luminoso de 0,8s com
+   glow e leve aumento (prévia aprovada), campo do nome com borda
+   dourada junto. Movimento reduzido: destaque dourado parado. */
+.aviso-nome { transform-origin: left center; }
+.aviso-nome.brilhando {
+  animation: aviso-nome-brilho 0.8s ease-in-out 1;
+}
+@keyframes aviso-nome-brilho {
+  0%, 100% {
+    color: var(--alerta-texto); transform: scale(1);
+    text-shadow: none;
+  }
+  50% {
+    color: #ffd84d; transform: scale(1.05);
+    text-shadow: 0 0 6px rgba(242, 194, 48, 0.95),
+      0 0 16px rgba(242, 194, 48, 0.75),
+      0 0 30px rgba(242, 194, 48, 0.45);
+  }
+}
+.nome-entrada.nome-destacado {
+  border-color: #f2c230 !important;
+  box-shadow: 0 0 0 3px rgba(242, 194, 48, 0.35),
+    0 0 18px rgba(242, 194, 48, 0.45);
+}
+@media (prefers-reduced-motion: reduce) {
+  .aviso-nome.brilhando {
+    animation: none; color: #ffd84d;
+    text-shadow: 0 0 10px rgba(242, 194, 48, 0.8);
+  }
+}
 .inicio-painel {
   display: grid; grid-template-rows: 0fr; opacity: 0;
   visibility: hidden;

@@ -1432,9 +1432,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=129 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=130 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=129#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=130#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2469,8 +2469,24 @@
   function nomePreenchido(nome) {
     return !!String(nome != null ? nome : myName()).trim();
   }
+  /* v130/item 148: ao tocar no botão cinza por falta de nome, a
+     frase BRILHA piscando UMA vez só (pulso dourado de 0,8s, prévia
+     aprovada) e o campo do nome ganha borda dourada junto. O
+     relógio do brilho mora fora da renderização: redesenho
+     simultâneo recria a frase já brilhando, com atraso negativo
+     pelo já decorrido — continua do ponto onde estava, sem apagar
+     no meio nem reiniciar. Tocar de novo pisca de novo uma vez. */
+  var avisoNomeBrilho = { inicio: 0, timer: null };
+  function avisoNomeBrilhando() {
+    return avisoNomeBrilho.inicio &&
+      Date.now() - avisoNomeBrilho.inicio < 850;
+  }
   function avisoNomeHtml(id, nome) {
-    return '<p class="aviso-nome" id="' + id + '" role="status"' +
+    var brilho = !nomePreenchido(nome) && avisoNomeBrilhando();
+    return '<p class="aviso-nome' + (brilho ? ' brilhando' : '') +
+      '" id="' + id + '" role="status"' +
+      (brilho ? ' style="animation-delay:' +
+        (-(Date.now() - avisoNomeBrilho.inicio)) + 'ms"' : '') +
       (nomePreenchido(nome) ? ' hidden' : '') +
       '>Preencha seu nome para entrar</p>';
   }
@@ -2478,14 +2494,35 @@
     return ' data-exige-nome aria-describedby="' + avisoId + '"' +
       (nomePreenchido(nome) ? '' : ' aria-disabled="true"');
   }
-  /* v129/item 147: tocar no botão cinza por falta de nome mostra o
-     aviso bem visível (toast do jogo) e leva ao campo do nome,
+  /* v129/item 147 + v130/item 148: tocar no botão cinza por falta
+     de nome faz a frase brilhar uma vez (o toast saiu: duplicava a
+     mesma frase) e leva ao campo do nome com borda dourada,
      rolando até ele se preciso e já focando para digitar. */
   function avisarFaltaNome() {
-    toast('Preencha seu nome para entrar');
     atualizarBotoesNome();
+    avisoNomeBrilho.inicio = Date.now();
+    document.querySelectorAll('.aviso-nome').forEach(function (aviso) {
+      aviso.hidden = false;
+      aviso.classList.remove('brilhando');
+      aviso.style.animationDelay = '';
+      void aviso.offsetWidth; /* reinicia o pulso a cada toque */
+      aviso.classList.add('brilhando');
+    });
+    if (avisoNomeBrilho.timer) clearTimeout(avisoNomeBrilho.timer);
+    avisoNomeBrilho.timer = setTimeout(function () {
+      avisoNomeBrilho.inicio = 0;
+      avisoNomeBrilho.timer = null;
+      document.querySelectorAll('.aviso-nome.brilhando').forEach(
+        function (aviso) {
+          aviso.classList.remove('brilhando');
+          aviso.style.animationDelay = '';
+        });
+      document.querySelectorAll('.nome-entrada.nome-destacado').forEach(
+        function (campo) { campo.classList.remove('nome-destacado'); });
+    }, 850);
     var campoNome = document.getElementById('nome');
     if (!campoNome) return;
+    campoNome.classList.add('nome-destacado');
     if (campoNome.scrollIntoView) {
       try {
         campoNome.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -2522,7 +2559,19 @@
         }
       });
     document.querySelectorAll('.aviso-nome').forEach(
-      function (aviso) { aviso.hidden = ok; });
+      function (aviso) {
+        aviso.hidden = ok;
+        if (ok) aviso.classList.remove('brilhando');
+      });
+    if (ok) {
+      avisoNomeBrilho.inicio = 0;
+      if (avisoNomeBrilho.timer) {
+        clearTimeout(avisoNomeBrilho.timer);
+        avisoNomeBrilho.timer = null;
+      }
+      document.querySelectorAll('.nome-entrada.nome-destacado').forEach(
+        function (campo) { campo.classList.remove('nome-destacado'); });
+    }
   }
   /* Cor que o seletor mostra para o nome atual: a escolhida manualmente,
      ou o padrão do nome (Luciane rosa, Eduardo laranja, Alexandre azul,
@@ -2552,7 +2601,9 @@
       'aria-label="Sua cor: ' + esc(info.name) +
       '. Toque para trocar" title="Sua cor: ' + esc(info.name) +
       ' — toque para trocar"></button>' +
-      '<input id="nome" class="entrada nome-entrada" maxlength="30" ' +
+      '<input id="nome" class="entrada nome-entrada' +
+      (avisoNomeBrilhando() && !nomePreenchido(name)
+        ? ' nome-destacado' : '') + '" maxlength="30" ' +
       'aria-label="Seu nome" ' +
       'placeholder="Escreva seu nome" value="' + esc(name || '') + '" ' +
       'autocomplete="name"' + (extraAttrs || '') +
@@ -4286,7 +4337,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 129</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 130</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -4372,7 +4423,7 @@
         '>Ler QR Code</button>' +
         '</div>') +
       '</div></section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 129</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 130</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5676,7 +5727,7 @@
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 129</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 130</p>';
     if (ui.qrAberto) showQr(inviteQrText());
   }
 
