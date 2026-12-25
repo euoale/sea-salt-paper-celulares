@@ -70,7 +70,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **125**; quem estiver numa versão antiga
+   é a **126**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -383,10 +383,9 @@ cifrado. Precisa de **internet nos dispositivos**.
   quando as cartas ocupam duas linhas ou mais na largura atual; com uma
   linha só ele some, para ninguém achar que dá para abrir o que já está
   todo à vista. O espaço dele fica reservado, então o bloco não pula.
-- **Modo escuro:** botão no topo da tela; o jogo **abre no escuro por
-  padrão** (versão 125), independente do sistema do dispositivo — só
-  abre no claro quem já escolheu claro no botão, e a escolha fica
-  guardada naquele aparelho.
+- **Só modo escuro** (versão 126): o modo claro e o botão de tema
+  foram excluídos — o jogo é sempre escuro, independente do sistema
+  do dispositivo e de qualquer escolha antiga guardada.
 - **Segure numa carta da pilha ou da sua mão** (também vale nas compradas
   em evidência e nas duplas baixadas) para ver ela grande na frente da
   tela, com
@@ -584,10 +583,9 @@ cifrado. Precisa de **internet nos dispositivos**.
 
 A paleta da tela vem das cartas do jogo — azul-escuro e azul-claro,
 amarelo, verde, roxo, rosa, laranja e o branco das sereias — sobre
-papel/areia no modo claro e azul-marinho profundo no modo escuro. O azul
-segue a cor principal; dourado marca vez e destaque, verde o conectado,
-rosa-coral o alerta/STOP. Modo claro/escuro: botão no cabeçalho, escolha
-guardada em cada aparelho (sem escolha, abre no escuro — versão 125).
+azul-marinho profundo: só modo escuro (versão 126; o modo claro e o
+botão de tema foram excluídos). O azul segue a cor principal; dourado
+marca vez e destaque, verde o conectado, rosa-coral o alerta/STOP.
 No cabeçalho
 ficam também os botões **Convite** (na sala e na mesa; abre QR Code,
 código e quem já entrou) e **Placar** (mostra/esconde o placar por

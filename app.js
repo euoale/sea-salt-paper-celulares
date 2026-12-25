@@ -1432,9 +1432,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=125 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=126 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=125#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=126#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2026,36 +2026,16 @@
   if (typeof document === 'undefined') return; // Node (testes): sem interface
 
   /* ================= Interface (navegador) ================= */
-  /* ---------- tema claro/escuro (lembrado neste celular) ---------- */
-  function temaAtual() {
-    /* v125/item 143: sem marca nenhuma, o padrão é escuro */
-    return document.documentElement.getAttribute('data-tema') === 'claro'
-      ? 'claro' : 'escuro';
-  }
-  /* tela estreita: cabeçalho com Convite + Placar + tema só cabe com
+  /* v126/item 144: só modo escuro — o modo claro e o botão de tema
+     foram excluídos; preferência clara guardada de versões antigas
+     (ssp-tema) é ignorada e limpa. */
+  try { localStorage.removeItem('ssp-tema'); } catch (e) { /* ok */ }
+  /* tela estreita: cabeçalho com Convite + Placar só cabe com
      textos curtos nos botões */
   function telaEstreita() {
     return !!(window.matchMedia &&
       window.matchMedia('(max-width: 560px)').matches);
   }
-  function aplicarTema(tema, guardar) {
-    document.documentElement.setAttribute('data-tema', tema);
-    var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', tema === 'escuro' ? '#08263f' : '#0f4c7c');
-    var btn = document.getElementById('tema-botao');
-    if (btn) {
-      btn.textContent = telaEstreita()
-        ? (tema === 'escuro' ? 'Claro' : 'Escuro')
-        : (tema === 'escuro' ? 'Modo claro' : 'Modo escuro');
-    }
-    if (guardar) {
-      try { localStorage.setItem('ssp-tema', tema); } catch (e) { /* ok */ }
-    }
-  }
-  /* o script inline do index.html já definiu o tema antes de pintar
-     (v125/item 143: escuro por padrão, sem seguir o sistema; a escolha
-     manual guardada é respeitada); aqui só sincroniza o botão */
-  aplicarTema(temaAtual(), false);
 
   var $app = document.getElementById('app');
   var $modal = document.getElementById('modal');
@@ -4150,7 +4130,7 @@
   }
 
   /* ---------- telas ---------- */
-  /* botão Convite no cabeçalho, junto do Placar e do modo claro/escuro:
+  /* botão Convite no cabeçalho, junto do Placar:
      aparece na sala e na mesa (quem está numa sala pode convidar) e abre
      o mesmo modal de sempre (QR/código/quem já entrou) */
   function atualizarBotaoConvite() {
@@ -4158,7 +4138,7 @@
     if (!btn) return;
     btn.classList.toggle('oculta', !(ui.role && ui.view));
   }
-  /* botão Placar no cabeçalho, ao lado do modo claro/escuro: aparece
+  /* botão Placar no cabeçalho: aparece
      durante toda a partida (v118/item 136: é nele que fica o botão
      de encerrar a partida, mesmo antes da primeira rodada acabar) */
   function atualizarBotaoPlacar() {
@@ -4168,7 +4148,7 @@
     btn.classList.toggle('oculta', !mostrar);
     btn.classList.toggle('ativo', !!ui.placarAberto);
     /* em tela estreita o texto fica curto ("Placar" + destaque) para o
-       cabeçalho caber com Convite e tema */
+       cabeçalho caber com o Convite */
     btn.textContent = ui.placarAberto && !telaEstreita()
       ? 'Esconder placar' : 'Placar';
     btn.setAttribute('aria-expanded', ui.placarAberto ? 'true' : 'false');
@@ -4178,7 +4158,6 @@
      cartas recalcularem o maior tamanho na nova orientação */
   var rouboResizeTimer = null;
   window.addEventListener('resize', function () {
-    aplicarTema(temaAtual(), false);
     atualizarBotaoPlacar();
     posicionarDecisao();
     if (document.querySelector('.roubo-tela-cheia')) {
@@ -4272,7 +4251,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 125</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 126</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -4359,13 +4338,13 @@
         '>Entrar com link ou QR Code</button>' +
         '</div>') +
       '</div></section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 125</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 126</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
 
   /* Símbolo de cartas na mão: três cartinhas juntinhas em leque, SVG
-     embutido (sem imagem externa), na cor do texto dos dois temas. */
+     embutido (sem imagem externa), na cor do texto. */
   function cartasSimboloHtml() {
     return '<svg class="cartas-simbolo" viewBox="0 0 38 28" ' +
       'aria-hidden="true" focusable="false">' +
@@ -5663,7 +5642,7 @@
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 125</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 126</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -6239,7 +6218,7 @@
        (chave da decisão + instante em que a apresentação
        começou), fora do desenho. Redesenho simultâneo —
        faixinha, presença, cor/reordenação de outro jogador,
-       contagem, toast, tema, resize, mão subindo — redesenha
+       contagem, toast, resize, mão subindo — redesenha
        as pílulas com animation-delay NEGATIVO pelo tempo já
        decorrido: a cascata continua do ponto em que estava,
        sem reiniciar, sem apagar e sem pular para o fim.
@@ -7688,7 +7667,7 @@
        por padrão — a mesa ganha o espaço que o bloco ocupava */
 
     /* placar por rodada não aparece por padrão: o botão "Placar" do
-       cabeçalho, ao lado do modo claro/escuro, mostra e esconde.
+       cabeçalho mostra e esconde.
        Apresentação: a somatória de cada jogador é um número separado e
        bem visível (bloco de totais em cima + linha Total embaixo da
        tabela), sem parênteses; quem está ganhando fica evidente com
@@ -10615,9 +10594,6 @@
     var id = el.getAttribute('data-id');
     var pile = el.getAttribute('data-pile');
     switch (action) {
-      case 'alternar-tema':
-        aplicarTema(temaAtual() === 'escuro' ? 'claro' : 'escuro', true);
-        break;
       case 'nome-preset': {
         var input = document.getElementById('nome');
         if (input) {
