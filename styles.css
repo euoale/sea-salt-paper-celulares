@@ -1083,7 +1083,7 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   border: 3px solid var(--dourado); border-radius: 18px;
   padding: 0.5rem 1rem 0.65rem; box-shadow: var(--sombra);
 }
-/* v52/v67/v71: contagem de 15s com STOP/ÚLTIMA CHANCE disponíveis (7+) —
+/* v52/v67/v71/v74: contagem de 10s com STOP/ÚLTIMA CHANCE disponíveis (7+) —
    só aqui a borda fica vermelha, num tom ligeiramente vermelho (fundo
    com leve tom rosado); a contagem comum tem a borda dourada, mesma
    cor da borda do bloco da mão */
