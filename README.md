@@ -37,7 +37,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **35**; quem estiver numa versão antiga
+   anterior. A versão atual é a **36**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -46,7 +46,9 @@ cifrado. Precisa de **internet nos dispositivos**.
 - A **mão fica sempre visível** embaixo da tela, com os pontos atuais.
   As duplas baixadas (menores) e as cartas da mão ficam **na mesma
   fileira**, alinhadas pela base, sem rótulo; se forem muitas cartas, a
-  fileira rola para o lado.
+  fileira rola para o lado. Tocando nos **pontos** da barra da mão
+  ("2 pts · faltam 5 p/ encerrar ⓘ") abre um pop-up com o resumo de
+  **onde vêm os seus pontos** atuais, item a item.
 - Quando a **borda da tela brilha duas vezes**, é a sua vez.
 - **Arraste** a carta de cima de um descarte para a sua mão, ou **toque no
   baralho** para comprar 2: as duas cartas ficam em evidência na frente da

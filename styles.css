@@ -205,9 +205,7 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 .selo.alerta { background: var(--selo-alerta-fundo); color: var(--alerta-texto); }
 .selo.vez { background: var(--selo-vez-fundo); color: var(--selo-vez-texto); }
 
-.detalhes { margin-top: 0.7rem; }
-.detalhes summary { cursor: pointer; color: var(--azul-escuro); font-weight: 600; }
-.detalhes ul, .itens { margin: 0.4rem 0 0; padding-left: 1.2rem; line-height: 1.5; }
+.itens { margin: 0.4rem 0 0; padding-left: 1.2rem; line-height: 1.5; }
 .resultado-jogador { border-top: 1px solid var(--borda); padding: 0.7rem 0; }
 .resultado-jogador:first-of-type { border-top: none; }
 
@@ -347,7 +345,17 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 .mao-topo {
   display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem;
 }
-.mao-pontos { color: var(--azul-escuro); font-weight: 600; font-size: 0.92rem; }
+/* v36: pontos da barra da mão tocáveis (abrem o resumo de onde vêm);
+   indicação discreta — sublinhado pontilhado e ⓘ — sem virar botão
+   chamativo; alvo de toque confortável pelo padding */
+.mao-pontos {
+  color: var(--azul-escuro); font-weight: 600; font-size: 0.92rem;
+  background: none; border: none; font-family: inherit; cursor: pointer;
+  padding: 0.45rem 0.3rem; margin: -0.45rem -0.3rem;
+  text-decoration: underline dotted; text-underline-offset: 3px;
+  -webkit-tap-highlight-color: transparent;
+}
+.mao-pontos:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; border-radius: 6px; }
 /* v35: baixadas (menores) e mão na mesma fileira, alinhadas pela base,
    sem rótulo; muitas cartas rolam na horizontal, sem quebrar de linha
    nem a barra crescer em altura. */
@@ -563,7 +571,6 @@ body.arrastando { overflow: hidden; }
       "topo topo"
       "resultado resultado"
       "mesa jogadores"
-      "mesa pontos"
       "mesa placar"
       "tubarao placar"
       "espaco espaco"
@@ -579,7 +586,6 @@ body.arrastando { overflow: hidden; }
   .app-jogo > .mesa-jogo-cartao { grid-area: mesa; }
   .app-jogo > .tubarao-cartao { grid-area: tubarao; }
   .app-jogo > .jogadores-cartao { grid-area: jogadores; }
-  .app-jogo > .pontos-cartao { grid-area: pontos; }
   .app-jogo > .placar-bloco { grid-area: placar; }
   .app-jogo > .mao-espaco { grid-area: espaco; }
   .app-jogo > .regras-discreto { grid-area: regras; }
@@ -644,7 +650,6 @@ body.arrastando { overflow: hidden; }
 .mesa-jogo-cartao { border-top-color: var(--dourado); }
 .jogadores-cartao { border-top-color: var(--verde); }
 .placar-cartao { border-top-color: var(--roxo); }
-.pontos-cartao { border-top-color: var(--laranja); }
 .resultado-cartao { border-top-color: var(--dourado); }
 .tubarao-cartao { border-top-color: var(--alerta); }
 h1, h2 { color: var(--azul-escuro); }

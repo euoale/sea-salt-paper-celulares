@@ -1085,9 +1085,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=35 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=36 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=35#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=36#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1644,7 +1644,11 @@
        chave do aviso sonoro já tocado para o alvo não repetir a cada
        redesenho */
     sharkSwapSel: null,
-    sharkAlertKey: null
+    sharkAlertKey: null,
+    /* pop-up "de onde vêm seus pontos" aberto (só interface): tocar nos
+       pontos da barra da mão abre; se os pontos mudarem com ele aberto,
+       o conteúdo se atualiza no redesenho */
+    pontosAberto: false
   };
   try {
     var corGuardada = localStorage.getItem('ssp-cor');
@@ -1819,6 +1823,7 @@
   }
   function closeModal() {
     ui.conviteAberto = false;
+    ui.pontosAberto = false;
     stopScanner();
     $modal.classList.remove('aberto');
     $modal.innerHTML = '';
@@ -2161,14 +2166,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 35.');
+            'recarregar a página — todos precisam estar na versão 36.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 35).' }).then(function (t) {
+                'entrar na sala (versão 36).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2424,7 +2429,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 35 — versões antigas não entram na mesma partida.' +
+              'versão 36 — versões antigas não entram na mesma partida.' +
               (savedGameV18() || savedLegacyGame()
                 ? ' Sua partida salva continua guardada neste dispositivo.'
                 : '') + '</p>' +
@@ -2806,6 +2811,11 @@
     if (ui.conviteAberto && $modal.classList.contains('aberto')) {
       openInviteModal();
     }
+    /* resumo dos pontos aberto: acompanha a mão se os pontos mudarem */
+    if (ui.pontosAberto && $modal.classList.contains('aberto') &&
+        ui.role && ui.view && ui.view.phase !== 'lobby') {
+      openPointsModal();
+    }
     if (!ui.role || !ui.view) return renderHome();
     if (ui.view.phase === 'lobby') return renderLobby();
     return renderGame();
@@ -2839,7 +2849,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 35</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 36</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -2900,7 +2910,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + continueHtml + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 35</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 36</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -2985,7 +2995,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 35</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 36</p>';
     showQr(inviteLink());
   }
 
@@ -3452,10 +3462,15 @@
     html += '<section class="mao-fixa" data-drop="mao">' +
       duoSuggestionHtml(view, myTurn) +
       '<div class="mao-topo"><strong>Sua mão</strong>' +
-      '<span class="mao-pontos">' + view.yourPoints + ' pts' +
+      /* v36: os pontos são tocáveis — abrem o resumo de onde eles vêm
+         (o bloco expansível que ficava na mesa saiu, liberando espaço) */
+      '<button class="mao-pontos" data-action="ver-pontos" ' +
+      'title="Toque para ver de onde vêm seus pontos" ' +
+      'aria-label="Seus pontos: toque para ver de onde vêm">' +
+      view.yourPoints + ' pts' +
       (view.phase === 'playing'
         ? (faltam ? ' · faltam ' + faltam + ' p/ encerrar' : ' · já pode encerrar')
-        : '') + '</span></div>';
+        : '') + ' <span aria-hidden="true">ⓘ</span></button></div>';
     /* v35: baixadas e mão numa fileira só, alinhadas pela base, sem
        rótulo "Baixadas:" — as baixadas menores já se distinguem. A
        fileira rola na horizontal quando há muitas cartas; a barra não
@@ -3505,14 +3520,6 @@
         '</div>';
     }
     html += '</section>';
-
-    if (view.yourBreakdown.length) {
-      html += '<section class="cartao pontos-cartao"><details class="detalhes">' +
-        '<summary>De onde vêm seus pontos (' + view.yourPoints + ')</summary><ul>' +
-        view.yourBreakdown.map(function (item) {
-          return '<li>' + esc(item.label) + ': <strong>+' + item.points + '</strong></li>';
-        }).join('') + '</ul></details></section>';
-    }
 
     /* jogadores, placar, registro */
     html += '<section class="cartao jogadores-cartao"><h2>Jogadores</h2>' +
@@ -3603,7 +3610,7 @@
     }
 
     html += regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 35</p>' +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 36</p>' +
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
          vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';
@@ -3739,6 +3746,34 @@
         }).join('') + '</ul>';
     }
     openModal('<h2>Rodada ' + h.round + '</h2>' + corpo +
+      '<button class="botao" data-action="fechar-modal">Fechar</button>');
+  }
+
+  /* Resumo dos pontos atuais: abre tocando nos pontos da barra da mão
+     ("2 pts · faltam 5 p/ encerrar ⓘ"), na vez dele ou fora dela.
+     Fecha tocando fora, no Fechar ou Esc; se os pontos mudarem com ele
+     aberto, o render() chama de novo e o conteúdo acompanha. */
+  function openPointsModal() {
+    var view = ui.view;
+    if (!view) return;
+    ui.pontosAberto = true;
+    var faltam = Math.max(0, 7 - view.yourPoints);
+    var corpo = view.yourBreakdown.length
+      ? '<ul class="itens">' + view.yourBreakdown.map(function (item) {
+          return '<li>' + esc(item.label) + ': <strong>+' + item.points +
+            '</strong></li>';
+        }).join('') + '</ul>'
+      : '<p class="legenda">Nenhum ponto ainda — as cartas da sua mão ' +
+        'e as duplas baixadas ainda não somam.</p>';
+    openModal('<h2>De onde vêm seus pontos (' + view.yourPoints + ')</h2>' +
+      corpo +
+      (view.phase === 'playing'
+        ? '<p class="legenda">' + (faltam
+            ? 'Faltam <strong>' + faltam + '</strong> ponto' +
+              (faltam === 1 ? '' : 's') + ' para poder encerrar a rodada.'
+            : 'Você já pode encerrar a rodada (STOP ou ÚLTIMA CHANCE).') +
+          '</p>'
+        : '') +
       '<button class="botao" data-action="fechar-modal">Fechar</button>');
   }
 
@@ -4357,6 +4392,9 @@
         break;
       case 'ver-rodada':
         openRoundSummary(Number(id));
+        break;
+      case 'ver-pontos':
+        openPointsModal();
         break;
       case 'escolher-fica':
         ui.keepChoice = Number(id);
