@@ -1237,9 +1237,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=88 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=89 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=88#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=89#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1880,6 +1880,13 @@
     pendingInvite: null, // convite vindo do link (#entrar=...)
     selected: [],        // cartas da mão selecionadas p/ dupla
     keepChoice: null,    // carta comprada escolhida para ficar
+    /* v89: pilha tocada antes de escolher (caminho por toque do
+       descarte direto): a próxima carta comprada tocada vai para
+       essa pilha e a outra entra na mão sozinha. Só interface. */
+    descartarPilha: null,
+    /* v89: posição da carta que ficou, para ela voar até a mão ao
+       descartar a outra direto (só interface) */
+    cartaFicaVoo: null,
     scanner: null,
     wakeLock: null,
     disconnected: false,
@@ -2520,6 +2527,7 @@
     if (!result.ok) { toast(result.error); return; }
     ui.selected = [];
     ui.keepChoice = null;
+    ui.descartarPilha = null;
     refreshView();
     render();
   }
@@ -3629,7 +3637,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 88</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 89</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3687,7 +3695,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 88</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 89</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4873,7 +4881,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 88</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 89</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5603,6 +5611,70 @@
     setTimeout(limparClonesCompra, 520);
   }
 
+  /* v89: ao descartar uma comprada direto (arrasto ou toque na
+     pilha antes), a outra voa da posição flutuante até o lugar dela
+     na mão — curto, sem travar; o anel dourado de recém-juntada já
+     marca a carta ao pousar. Movimento reduzido: sem voo. */
+  function guardarVooCartaFica(cardId) {
+    ui.cartaFicaVoo = null;
+    if (window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var botoes = document.querySelectorAll(
+      '.compradas .carta-botao[data-action="escolher-fica"]');
+    for (var i = 0; i < botoes.length; i++) {
+      if (Number(botoes[i].getAttribute('data-id')) !== cardId) continue;
+      var r = botoes[i].getBoundingClientRect();
+      var img = botoes[i].querySelector('img');
+      ui.cartaFicaVoo = { id: cardId, left: r.left, top: r.top,
+        width: botoes[i].offsetWidth, height: botoes[i].offsetHeight,
+        centroX: r.left + r.width / 2, centroY: r.top + r.height / 2,
+        src: img ? img.src : null, at: Date.now(),
+        giro: botoes[i].classList.contains('comprada-dir') ? 3 : -3 };
+      return;
+    }
+  }
+  function animarCartaFicaSeRecente(view) {
+    var voo = ui.cartaFicaVoo;
+    if (!voo) return;
+    ui.cartaFicaVoo = null;
+    if (Date.now() - voo.at > 2000 || !voo.src) return;
+    if (view.yourHand.indexOf(voo.id) === -1) return;
+    var destino = document.querySelector(
+      '.mao-rolavel .carta-botao[data-carta="' + voo.id + '"]');
+    if (!destino) return;
+    var r = destino.getBoundingClientRect();
+    var clone = document.createElement('img');
+    clone.src = voo.src;
+    clone.alt = '';
+    clone.className = 'carta-fica-voo';
+    clone.style.left = (voo.centroX - voo.width / 2) + 'px';
+    clone.style.top = (voo.centroY - voo.height / 2) + 'px';
+    clone.style.width = voo.width + 'px';
+    clone.style.height = voo.height + 'px';
+    document.body.appendChild(clone);
+    destino.classList.add('voando-para-mao');
+    var dx = (r.left + r.width / 2) - voo.centroX;
+    var dy = (r.top + r.height / 2) - voo.centroY;
+    var escala = Math.max(0.3, Math.min(1,
+      destino.offsetWidth / Math.max(1, voo.width)));
+    var fim = function () {
+      if (clone.parentNode) clone.parentNode.removeChild(clone);
+      destino.classList.remove('voando-para-mao');
+    };
+    if (clone.animate) {
+      var anim = clone.animate([
+        { transform: 'translate(0,0) scale(1) rotate(' +
+            (voo.giro || 0) + 'deg)', opacity: 1 },
+        { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' +
+            escala + ') rotate(0deg)', opacity: 1 }
+      ], { duration: 340, easing: 'cubic-bezier(.2,.9,.3,1)',
+           fill: 'forwards' });
+      if (anim && anim.finished && anim.finished.then) {
+        anim.finished.then(fim, fim);
+      } else setTimeout(fim, 380);
+    } else fim();
+  }
+
   function renderGame() {
     /* v63: a mesa NÃO muda de tamanho com a mão aberta — as cartas e
        o bloco da mesa ficam sempre do mesmo tamanho e o bloco da mão
@@ -5793,11 +5865,19 @@
       var proibida = keepPhase && empty0 !== empty1 && cards.length !== 0;
       /* esperando colocação: tocar na pilha permitida coloca a carta */
       var esperando = keepPhase && ui.keepChoice != null && !proibida;
+      /* v89: sem escolha prévia, tocar numa pilha permitida mira o
+         descarte nela — a próxima comprada tocada é descartada ali
+         e a outra entra na mão sozinha (equivalente por toque do
+         arrastar direto para a pilha). Pilha proibida (a outra está
+         vazia) não mira nem aceita. */
+      var mirar = keepPhase && ui.keepChoice == null && !proibida;
+      var mirando = mirar && ui.descartarPilha === pile;
       /* carta descartada da compra do monte: tocar nela reabre a escolha */
       var topoTroca = !!(view.canRedoKeep && view.canRedoKeep.pile === pile &&
         top === view.canRedoKeep.discardedId);
       html += '<div class="pilha pilha-zona' + (proibida ? ' proibida' : '') +
         (esperando ? ' esperando-alvo' : '') +
+        (mirando ? ' mirando-descarte' : '') +
         '" data-drop="pilha" data-pile="' + pile + '">' +
         pilhaQuantidadeHtml(cards.length,
           cards.length === 1 ? 'carta nesta pilha' : 'cartas nesta pilha') +
@@ -5805,14 +5885,16 @@
           ? '<button class="carta-botao pilha-topo' +
             (topoTroca ? ' trocar-escolha' : '') +
             '" data-action="' +
-            (esperando ? 'confirmar-fica' : topoTroca ? 'trocar-escolha' : 'pegar-descarte') +
+            (esperando ? 'confirmar-fica' : mirar ? 'mirar-descarte'
+              : topoTroca ? 'trocar-escolha' : 'pegar-descarte') +
             '" data-pile="' + pile + '" data-longpress-pile="' + pile + '"' +
             (podePegar ? ' data-drag="descarte" data-drag-ok="1"' : '') +
             ' aria-label="' + esc(cardLabel(top)) +
             ' (segure para ampliar)">' + cardImg(top, 'pilha-carta') + '</button>'
-          : esperando
-            ? '<button class="carta-botao" data-action="confirmar-fica" ' +
-              'data-pile="' + pile + '"><span class="carta vazia">vazia</span></button>'
+          : (esperando || mirar)
+            ? '<button class="carta-botao" data-action="' +
+              (esperando ? 'confirmar-fica' : 'mirar-descarte') +
+              '" data-pile="' + pile + '"><span class="carta vazia">vazia</span></button>'
             : '<div class="carta vazia">vazia</div>') +
         '</div>';
     });
@@ -5828,6 +5910,8 @@
       var esperandoId = (view.pendingDraw.length > 1 && ui.keepChoice != null)
         ? view.pendingDraw.filter(function (id) { return id !== ui.keepChoice; })[0]
         : null;
+      var mirandoDescarte = view.pendingDraw.length > 1 &&
+        ui.keepChoice == null && ui.descartarPilha != null;
       html += '<div class="compradas" role="group" ' +
         'aria-label="Cartas compradas: escolha a que fica com você">' +
         '<div class="compradas-cartas">' +
@@ -5847,11 +5931,14 @@
           }
           return '<button class="carta-botao' + lado +
             (id === esperandoId ? ' esperando' : '') +
+            (mirandoDescarte ? ' esperando descartar-direto' : '') +
             '" data-action="escolher-fica" data-id="' + id +
             '" data-drag="comprada" data-drag-ok="1" data-longpress-card="' +
             id + '">' +
             cardImg(id, 'grande-carta') +
-            (id === esperandoId
+            (mirandoDescarte
+              ? '<span class="esperando-selo">Toque para descartar aqui</span>'
+              : id === esperandoId
               /* v73: com uma pilha vazia (destino obrigatório), o selo
                  aponta para a área dela, não para "uma das pilhas" */
               ? '<span class="esperando-selo">' +
@@ -6211,6 +6298,7 @@
        descida após 8s (v60) continua valendo para o resto. */
     /* v87: animação da compra (só a própria, recém-comprada) */
     animarCompraSeRecente(view);
+    animarCartaFicaSeRecente(view);
     if (ui.maoExpandida) ajustarMaoAoTeto();
     /* v60: mão expandida sem espera correndo (ex.: voltou à mesa com
        ela aberta) ganha a espera de 8s; redesenho com espera já
@@ -6643,8 +6731,11 @@
         'lado da outra e ligeiramente inclinadas, sem bloco em ' +
         'volta — elas ficam ali até você decidir, e puxar a sua ' +
         'mão para cima cobre as duas sem elas voltarem ao baralho. ' +
-        'Toque na ' +
-        'que fica com você (ou arraste ela para a mão): ela já aparece ' +
+        '<strong>Arraste uma delas direto para uma pilha</strong> e ' +
+        'pronto: a outra entra na sua mão sozinha, sem precisar ' +
+        'escolher antes — ou toque numa pilha e depois na carta que ' +
+        'quer descartar nela. Também dá para tocar na ' +
+        'que fica com você (ou arrastar ela para a mão): ela já aparece ' +
         'na sua mão de forma <strong>tracejada</strong> — colocada ali, ' +
         'mas ainda não decidida de vez — e o lugar dela nas compradas ' +
         'fica <strong>vazio</strong>. Aí pegue a outra e arraste para ' +
@@ -7691,6 +7782,33 @@
       top: y - h / 2, bottom: y + h / 2 };
   }
   function alvoArrasto(drag, x, y) {
+    /* v89: arrastar uma comprada direto para a pilha vale assim que
+       QUALQUER parte da carta arrastada ocupa a área da pilha (igual
+       ao pegar do descarte para a mão, v72) — soltar descarta ela e
+       a outra entra na mão sozinha. Entre pilhas sobrepostas vale a
+       de maior sobreposição; pilha proibida (a outra vazia) nunca é
+       alvo, mesmo sobreposta. */
+    if (drag.kind === 'comprada' && ui.view &&
+        ui.view.pendingDraw.length > 1) {
+      var sobDedo = alvoSobDedo(x, y);
+      if (sobDedo && dropValido(drag, sobDedo)) return sobDedo;
+      var carta = retanguloArrasto(drag, x, y);
+      var melhor = null, melhorArea = 0;
+      document.querySelectorAll('[data-drop="pilha"]').forEach(
+        function (pilhaEl) {
+          if (!dropValido(drag, pilhaEl)) return;
+          var pr = pilhaEl.getBoundingClientRect();
+          var ox = Math.min(carta.right, pr.right) -
+            Math.max(carta.left, pr.left);
+          var oy = Math.min(carta.bottom, pr.bottom) -
+            Math.max(carta.top, pr.top);
+          if (ox > 0 && oy > 0 && ox * oy > melhorArea) {
+            melhorArea = ox * oy;
+            melhor = pilhaEl;
+          }
+        });
+      if (melhor) return melhor;
+    }
     if (drag.kind === 'descarte') {
       var mao = document.querySelector('[data-drop="mao"]');
       if (mao && dropValido(drag, mao)) {
@@ -7878,10 +7996,14 @@
         doAction({ type: 'keepCard', cardId: drag.id, pile: 0 });
       } else {
         ui.keepChoice = drag.id;
+        ui.descartarPilha = null;
         render();
       }
     } else if (drag.kind === 'comprada' && tipo === 'pilha') {
+      /* v89: descartou direto, sem escolher antes — a outra é a da
+         mão e entra sozinha (mesma ação keepCard de sempre) */
       var fica = view.pendingDraw.filter(function (id) { return id !== drag.id; })[0];
+      if (ui.keepChoice == null) guardarVooCartaFica(fica);
       doAction({ type: 'keepCard', cardId: fica,
         pile: Number(alvo.getAttribute('data-pile')) });
     }
@@ -8090,7 +8212,7 @@
     ui.role = null; ui.view = null; ui.myId = null; ui.state = null;
     ui.peer = null;
     ui.pendingInvite = null; ui.disconnected = false;
-    ui.selected = []; ui.keepChoice = null;
+    ui.selected = []; ui.keepChoice = null; ui.descartarPilha = null;
     /* próxima sala começa pelo código, sem QR Code de cara */
     ui.qrAberto = false; ui.linkCopiado = false; ui.linkManual = false;
     if (ui.topoTimer) clearTimeout(ui.topoTimer);
@@ -8561,13 +8683,37 @@
         ui.pontosAberto = false;
         render();
         break;
-      case 'escolher-fica':
-        ui.keepChoice = Number(id);
+      case 'mirar-descarte': {
+        /* v89: tocou numa pilha antes de escolher — mira o descarte
+           nela (tocar de novo desmira; tocar na outra troca a mira).
+           A próxima comprada tocada vai para essa pilha e a outra
+           entra na mão sozinha. */
+        var pilhaMira = Number(pile);
+        ui.descartarPilha = ui.descartarPilha === pilhaMira
+          ? null : pilhaMira;
         render();
         break;
+      }
+      case 'escolher-fica': {
+        var tocadaId = Number(id);
+        if (ui.descartarPilha != null && ui.view &&
+            ui.view.pendingDraw.length > 1 &&
+            ui.view.pendingDraw.indexOf(tocadaId) !== -1) {
+          var ficaToque = ui.view.pendingDraw.filter(
+            function (x) { return x !== tocadaId; })[0];
+          guardarVooCartaFica(ficaToque);
+          doAction({ type: 'keepCard', cardId: ficaToque,
+            pile: ui.descartarPilha });
+          break;
+        }
+        ui.keepChoice = tocadaId;
+        render();
+        break;
+      }
       case 'desfazer-escolha-fica':
         /* tocou no lugar vazio: as duas cartas voltam para escolher */
         ui.keepChoice = null;
+        ui.descartarPilha = null;
         render();
         break;
       case 'confirmar-fica': {

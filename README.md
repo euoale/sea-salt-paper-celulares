@@ -50,7 +50,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    partida”** (com 1 só jogador, ou alguém desconectado, o botão fica
    claramente desativado, cinza). Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **88**; quem estiver numa versão antiga
+   anterior. A versão atual é a **89**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -151,7 +151,11 @@ cifrado. Precisa de **internet nos dispositivos**.
   **toque no baralho** para comprar 2: as duas cartas descem e ficam
   flutuando na frente das outras, lado a lado e ligeiramente
   inclinadas, sem bloco em volta (a mesa não muda de tamanho)
-  — toque na que fica com você: ela já aparece na sua mão de forma
+  — **arraste uma delas direto para uma pilha** e a outra entra na
+  sua mão sozinha, sem escolher antes (versão 89; vale qualquer
+  parte da carta sobre a pilha ao soltar); por toque, toque numa
+  pilha e depois na carta que quer descartar nela. Também dá para
+  tocar na que fica com você: ela já aparece na sua mão de forma
   tracejada (colocada ali, mas ainda não decidida de vez) e a outra fica
   esperando um pouco acima das pilhas, com o selo "Arraste para uma das
   pilhas" — se uma pilha estiver vazia (destino obrigatório), o selo diz

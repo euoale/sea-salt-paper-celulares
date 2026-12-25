@@ -1758,3 +1758,18 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 @media (min-width: 700px) and (min-height: 600px) {
   .video-palco { width: min(100%, 480px, 62dvh); }
 }
+
+/* v89: descarte direto da comprada — pilha mirando por toque e a
+   carta que fica voando até a mão */
+.pilha-zona.mirando-descarte {
+  outline: 3px solid var(--dourado); outline-offset: -2px;
+  border-radius: 12px;
+}
+.compradas .carta-botao.descartar-direto .grande-carta {
+  outline: 3px dashed var(--dourado); outline-offset: 2px;
+}
+.carta-fica-voo {
+  position: fixed; z-index: 12; pointer-events: none;
+  border-radius: 8px; box-shadow: 0 14px 30px rgba(13, 42, 64, 0.45);
+}
+.mao-rolavel .carta-botao.voando-para-mao { opacity: 0; }
