@@ -695,7 +695,10 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 body.arrastando { overflow: hidden; }
 .arrastando-origem { opacity: 0.35; }
 .carta-fantasma {
-  position: fixed; z-index: 40; width: 92px; pointer-events: none;
+  /* v103: nasce em 0,0 e quem posiciona é o transform
+     (translate3d no app.js) — fluidez sem repintar a sombra */
+  position: fixed; left: 0; top: 0; z-index: 40; width: 92px;
+  pointer-events: none; will-change: transform;
   transform: translate(-50%, -50%) scale(1.06) rotate(-2deg);
   border-radius: 8px; box-shadow: 0 10px 28px rgba(13, 42, 64, 0.45);
 }

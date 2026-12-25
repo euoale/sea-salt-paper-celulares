@@ -1278,9 +1278,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=102 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=103 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=102#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=103#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -3773,7 +3773,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 102</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 103</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3831,7 +3831,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 102</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 103</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5052,7 +5052,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 102</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 103</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -6431,10 +6431,14 @@
       /* v59: reordenar a mão arrastando vale a qualquer momento da
          rodada (mesmo fora da vez), só com as cartas ainda na mão —
          as baixadas não têm arrasto. Fora da fase de ação o arrasto
-         é só de reordenar e nasce "pegando" a carta: segurar e
-         arrastar para o lado já reordena, recolhida ou expandida
-         (v101/item 117); rolar a fileira recolhida é pela área
-         livre, e as fileiras expandidas rolam para cima/baixo.
+         é só de reordenar, com trava de direção (v103/item 119,
+         meio-termo escolhido por ele): na fileira recolhida, os
+         primeiros ~11px decidem — bem para o lado rola a fileira
+         (sobre a carta inclusive), começando levemente para cima
+         ou para baixo pega a carta e aí mover para o lado reordena
+         livre; na mão expandida, para o lado pega e para
+         cima/baixo rola as fileiras, como já era. Embaralhando no
+         roubo, reordenar continua direto (data-drag-embaralhando).
          A vítima do
          roubo reordena pela mão enquanto
          embaralha (v66 — é o embaralhar manual dela); depois de
@@ -6469,7 +6473,9 @@
               ? ' data-drag="mao" data-drag-ok="1"'
               : podeReordenar
                 ? ' data-drag="mao" data-drag-ok="1"' +
-                  ' data-drag-modo="reordenar"'
+                  ' data-drag-modo="reordenar"' +
+                  (embaralhandoNaMao
+                    ? ' data-drag-embaralhando="1"' : '')
                 : '') +
             '>' + cardImg(id, 'mao-carta') +
             (embaralhandoNaMao
@@ -7241,11 +7247,14 @@
         'dourada</strong> mostrar o encaixe — nas bordas, nos vãos ' +
         'ou nas pontas; no centro do par, baixa a dupla. Só as ' +
         'cartas ainda na mão mexem: as <strong>baixadas não</strong>. ' +
-        'Segure a carta e <strong>arraste para o lado</strong> para ' +
-        'trocar de posição, na fileira recolhida ou na mão aberta; ' +
-        'para rolar a fileira recolhida, arraste pelos espaços ' +
-        'entre as cartas, e na mão aberta para cima/baixo rola as ' +
-        'fileiras. A ordem que você deixar é a que vale se ' +
+        'Para trocar de posição na fileira recolhida, comece o ' +
+        'arrasto <strong>levemente para cima ou para baixo</strong> ' +
+        'para pegar a carta e aí mova para o lado; arrastar ' +
+        '<strong>bem para o lado</strong> rola a fileira para ' +
+        'espiar as cartas escondidas, sem trocar nada de lugar. ' +
+        'Na mão aberta, arrastar para o lado pega a carta e para ' +
+        'cima/baixo rola as fileiras. A ordem que você deixar é a ' +
+        'que vale se ' +
         'roubarem de você por posição. ' +
         'Com a mão para cima, a mesa <strong>não muda de ' +
         'tamanho</strong>: é o bloco da mão que se sobrepõe a ela, ' +
@@ -8339,13 +8348,15 @@
      como hoje; soltar nas bordas, nos vãos entre cartas ou nas
      pontas reordena — a barrinha dourada mostra onde vai encaixar.
      Fora da fase de ação (modo 'reordenar') não há dupla para baixar
-     e o gesto nasce pegando a carta: segurar e arrastar para o lado
-     já reordena, na fileira recolhida e na mão expandida
-     (v101/item 117 — antes, recolhida, o horizontal rolava a
-     fileira e era preciso arrastar para baixo antes); rolar a
-     fileira recolhida continua pela área livre/espaços, e as
-     fileiras expandidas rolam para cima/baixo. As baixadas não têm
-     arrasto e não mexem. */
+     e vale a trava de direção (v103/item 119): recolhida, os
+     primeiros ~11px decidem — horizontal dominante rola a fileira
+     sobre a carta mesmo (o swipe de espiada não reordena sem
+     querer), vertical dominante (para cima ou para baixo) pega a
+     carta e aí o movimento para o lado reordena livre; expandida,
+     horizontal pega e vertical rola as fileiras, como já era.
+     Embaralhando no roubo, qualquer direção pega direto. Rolar a
+     fileira recolhida pela área livre/espaços continua valendo.
+     As baixadas não têm arrasto e não mexem. */
   function botoesMao() {
     return Array.prototype.slice.call(
       document.querySelectorAll('.mao-rolavel .carta-botao[data-carta]'));
@@ -8617,6 +8628,7 @@
     dragState = {
       kind: el.getAttribute('data-drag'),
       modo: el.getAttribute('data-drag-modo'),
+      embaralhando: el.getAttribute('data-drag-embaralhando') === '1',
       id: el.getAttribute('data-id') != null ? Number(el.getAttribute('data-id')) : null,
       pile: el.getAttribute('data-pile') != null ? Number(el.getAttribute('data-pile')) : null,
       origem: el,
@@ -8638,16 +8650,24 @@
     var dx = ev.clientX - dragState.startX;
     var dy = ev.clientY - dragState.startY;
     if (!dragState.ativo) {
-      if (dx * dx + dy * dy < 64) return; // ainda é toque
-      /* v59 + v101/item 117, fora da fase de ação: segurar a carta
-         e arrastar PARA O LADO já pega para reordenar — na fileira
-         recolhida também, sem precisar arrastar para baixo antes
-         (era o defeito: o horizontal recolhido virava rolagem da
-         fileira). Rolar a fileira recolhida continua pela área
-         livre/espaços entre cartas (v59); na mão expandida, para
-         cima/baixo continua rolando as fileiras e para o lado pega. */
+      /* v103/item 119 (meio-termo escolhido por ele): fora da fase
+         de ação, na fileira recolhida os primeiros ~11px do gesto
+         decidem — horizontal dominante rola a fileira (sobre a
+         carta inclusive, sem reordenar sem querer), vertical
+         dominante (para baixo OU para cima) pega a carta, e aí
+         mover para o lado reordena livre com a barrinha. Na mão
+         expandida continua como já era (lado pega, cima/baixo
+         rola as fileiras, decisão aos 8px); na fase de ação e
+         embaralhando no roubo, qualquer direção pega direto. */
+      var travaRecolhida = dragState.modo === 'reordenar' &&
+        !dragState.embaralhando && !ui.maoExpandida;
+      if (dx * dx + dy * dy < (travaRecolhida ? 121 : 64)) {
+        return; // ainda é toque / direção não decidida
+      }
       if (dragState.modo === 'reordenar' && !dragState.rolando) {
-        var pegou = !ui.maoExpandida || Math.abs(dx) > Math.abs(dy);
+        var pegou = dragState.embaralhando ? true
+          : ui.maoExpandida ? Math.abs(dx) > Math.abs(dy)
+          : Math.abs(dy) >= Math.abs(dx);
         if (!pegou) dragState.rolando = true;
       }
       if (dragState.rolando) {
@@ -8684,8 +8704,14 @@
     dragState.lastX = ev.clientX;
     dragState.lastY = ev.clientY;
     if (dragState.ghost) {
-      dragState.ghost.style.left = ev.clientX + 'px';
-      dragState.ghost.style.top = ev.clientY + 'px';
+      /* v103: fantasma movido por transform (translate3d), não por
+         left/top — left/top repinta a sombra grande a cada frame;
+         transform só recomponha na GPU e acompanha o dedo sem
+         atraso. Mesma aparência: centrado, escala e inclinação
+         de sempre. */
+      dragState.ghost.style.transform = 'translate3d(' +
+        ev.clientX + 'px,' + ev.clientY + 'px,0) ' +
+        'translate(-50%,-50%) scale(1.06) rotate(-2deg)';
     }
     var alvo = alvoArrasto(dragState, ev.clientX, ev.clientY);
     document.querySelectorAll('.alvo-hover').forEach(function (el) {

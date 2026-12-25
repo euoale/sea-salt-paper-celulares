@@ -79,10 +79,18 @@ cifrado. Precisa de **internet nos dispositivos**.
   baixa a dupla) — só as cartas ainda na mão, as baixadas não mexem,
   e a ordem deixada é a que vale no roubo por posição (replicada;
   protocolo 25, todos recarregam para a versão 59). Segurar a carta
-  e **arrastar para o lado** já troca de posição, na fileira
-  recolhida e na mão aberta (versão 101); rolar a fileira recolhida
-  é pelos espaços/área livre, e na mão aberta para cima/baixo rola
-  as fileiras. Expandida **por cima de outro
+  e arrastar troca de posição com **trava de direção** (versão
+  103, meio-termo escolhido por ele após análise do conflito com o
+  scroll lateral): na fileira recolhida, os primeiros ~11px do
+  gesto decidem — bem para o lado **rola a fileira** sobre a carta
+  mesmo (espiar as escondidas sem reordenar sem querer),
+  começando levemente para cima ou para baixo **pega a carta** e
+  aí mover para o lado reordena livre; na mão aberta, para o lado
+  pega e para cima/baixo rola as fileiras, como já era; na fase
+  de ação e embaralhando no roubo, qualquer direção pega direto.
+  Rolar a fileira recolhida pelos espaços/área livre continua
+  valendo. O fantasma do arrasto se move por `transform`
+  (translate3d), sem repintar a sombra a cada frame. Expandida **por cima de outro
   bloco**, se ficar **8 segundos sem nenhum toque/movimento na
   tela**, o bloco **abaixa devagar sozinho** só até deixar de ficar
   por cima de qualquer bloco — pode parar maior que o tamanho
