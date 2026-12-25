@@ -1174,9 +1174,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=48 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=49 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=48#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=49#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1837,6 +1837,11 @@
        não replicado): só ela abre inteira; a outra continua só com o
        topo visível, como manda a regra */
     crabPile: null,
+    /* carta tocada no painel do caranguejo + contagem de 3s (v49, só
+       interface): tocar fora cancela a seleção e o painel fica aberto
+       para escolher outra; ao zerar, crabPick + fim da vez (se não
+       houver escolha real). Nada é replicado antes de zerar. */
+    crabSel: null,
     /* contagem de 3s para desfazer antes de finalizar (v42, só na minha
        tela): { endsAt, timer, tick, undo, key } ou null; chave da
        contagem cancelada por toque quando não há o que desfazer */
@@ -2051,6 +2056,7 @@
     $modal.classList.add('aberto');
   }
   function closeModal() {
+    pararCrabSel();
     ui.conviteAberto = false;
     ui.pontosAberto = false;
     ui.rouboAtual = null;
@@ -2425,14 +2431,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 48.');
+            'recarregar a página — todos precisam estar na versão 49.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 48).' }).then(function (t) {
+                'entrar na sala (versão 49).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2774,7 +2780,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 48 — versões antigas não entram na mesma partida.' +
+              'versão 49 — versões antigas não entram na mesma partida.' +
               (savedGameV18() || savedLegacyGame()
                 ? ' Sua partida salva continua guardada neste dispositivo.'
                 : '') + '</p>' +
@@ -3310,7 +3316,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 48</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 49</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3371,7 +3377,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + continueHtml + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 48</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 49</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4575,7 +4581,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 48</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 49</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -4602,7 +4608,10 @@
     }
     if (view.currentId === view.youId && view.pendingEffect &&
         view.pendingEffect.kind === 'crab') {
-      return '🦀 Caranguejos: segure numa pilha para consultar.';
+      return ui.crabPile == null
+        ? '🦀 Caranguejos: segure numa pilha para ver as cartas dela.'
+        : '🦀 Caranguejos: segure na pilha ' + (ui.crabPile + 1) +
+          ' para escolher a carta.';
     }
     return '';
   }
@@ -4963,7 +4972,10 @@
 
     /* fora do meu efeito caranguejo, nenhuma pilha fica "consultável" */
     if (!(myTurn && view.pendingEffect &&
-        view.pendingEffect.kind === 'crab')) ui.crabPile = null;
+        view.pendingEffect.kind === 'crab')) {
+      ui.crabPile = null;
+      pararCrabSel();
+    }
 
     /* sou o alvo do roubo e é hora de embaralhar: aviso sonoro uma vez
        por roubo (a chave zera quando a fase sai do embaralhar) */
@@ -5368,7 +5380,7 @@
     }
 
     html += regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 48</p>' +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 49</p>' +
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
          vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';
@@ -5588,12 +5600,59 @@
       '</div>');
   }
 
-  /* Segurar numa pilha: só a carta do topo ampliada, com nome e ação —
-     não é permitido olhar as pilhas de descarte. Exceção, a dupla de
-     caranguejos: o jogador escolhe UMA pilha ("Consultar esta pilha") e
-     só então vê as cartas dela, em fileira tocável, para pegar uma sem
-     mostrar; a outra pilha continua só com o topo visível. Fechar sem
-     pegar e segurar de novo reabre a mesma pilha escolhida. */
+  /* Segurar numa pilha (v49): fora do caranguejo, só a carta do topo
+     ampliada, com nome e ação — não é permitido olhar as pilhas de
+     descarte. No efeito dos caranguejos, segurar numa pilha já a
+     escolhe e abre de imediato o painel com TODAS as cartas dela
+     juntas (sem passo "Consultar esta pilha"); a outra pilha fica
+     bloqueada, só com o topo visível. Tocar numa carta do painel
+     forma a contagem de 3 segundos: tocar fora cancela a seleção e
+     o painel continua aberto para escolher outra; sem toque, ao
+     zerar a carta vai para a mão (secreta, resto na mesma ordem) e
+     a vez passa — salvo escolha real restante (7+ declarar ou outra
+     dupla baixável), aí a vez espera a decisão dele. A seleção é só
+     nesta tela: nada é replicado antes de a contagem zerar. */
+  function pararCrabSel() {
+    if (!ui.crabSel) return;
+    clearTimeout(ui.crabSel.timer);
+    clearInterval(ui.crabSel.tick);
+    ui.crabSel = null;
+  }
+  function selecionarCrab(pile, cardId) {
+    pararCrabSel();
+    var sel = { pile: pile, cardId: cardId, endsAt: Date.now() + 3000,
+      timer: null, tick: null };
+    ui.crabSel = sel;
+    sel.tick = setInterval(function () {
+      var resta = Math.max(0, sel.endsAt - Date.now());
+      var num = document.getElementById('crab-numero');
+      if (num) num.textContent = String(Math.ceil(resta / 1000));
+      var barra = document.getElementById('crab-barra');
+      if (barra) barra.style.width = (resta / 30) + '%';
+    }, 100);
+    sel.timer = setTimeout(function () {
+      if (ui.crabSel !== sel) return;
+      pararCrabSel();
+      var view = ui.view;
+      if (!view || view.phase !== 'playing' ||
+          view.currentId !== view.youId || !view.pendingEffect ||
+          view.pendingEffect.kind !== 'crab' ||
+          view.discards[sel.pile].indexOf(sel.cardId) === -1) {
+        closeModal();
+        render();
+        return;
+      }
+      closeModal();
+      doAction({ type: 'crabPick', pile: sel.pile, cardId: sel.cardId });
+      var v = ui.view;
+      if (v && v.phase === 'playing' && v.currentId === v.youId &&
+          v.turnPhase === 'action' && !v.pendingEffect &&
+          !escolhaReal(v)) {
+        doAction({ type: 'endTurn' });
+      }
+    }, 3000);
+    openPileZoom(pile);
+  }
   function openPileZoom(pile, cardId) {
     var view = ui.view;
     if (!view) return;
@@ -5602,40 +5661,49 @@
     var top = cards[cards.length - 1];
     var crabMine = view.currentId === view.youId && view.pendingEffect &&
       view.pendingEffect.kind === 'crab' && view.phase === 'playing';
-    var consultando = crabMine && ui.crabPile === pile;
-    var shown = consultando && cards.indexOf(cardId) !== -1 ? cardId : top;
-    var fileira = consultando ? cards.slice().reverse().map(function (id, idx) {
-      return '<button class="carta-botao pilha-fileira-carta' +
-        (id === shown ? ' selecionada' : '') +
-        '" data-action="ampliar-carta-pilha" data-pile="' + pile +
-        '" data-id="' + id + '" aria-label="' + esc(cardLabel(id)) +
-        (idx === 0 ? ' (topo)' : '') + '">' +
-        cardImg(id, 'mini-carta') + '</button>';
-    }).join('') : '';
-    var acao = '';
-    if (consultando) {
-      acao = '<button class="botao grande" data-action="pegar-crab" data-pile="' +
-        pile + '" data-id="' + shown + '">Pegar esta carta</button>' +
-        (cards.length > 1
-          ? '<p class="legenda pilha-fileira-titulo">Pilha ' + (pile + 1) +
-            ' · ' + cards.length + ' cartas — toque numa carta para ampliar. ' +
-            'O resto volta na mesma ordem e ninguém vê qual você pegou:</p>' +
-            '<div class="pilha-fileira">' + fileira + '</div>'
-          : '');
-    } else if (crabMine && ui.crabPile == null) {
-      acao = '<p class="legenda">Dupla de caranguejos: você pode consultar ' +
-        'uma pilha só, sem embaralhar, e pegar uma carta sem mostrar. ' +
-        'Escolhida a pilha, a outra continua fechada.</p>' +
-        '<button class="botao grande" data-action="consultar-pilha" ' +
-        'data-pile="' + pile + '">Consultar esta pilha</button>';
-    } else if (crabMine) {
-      acao = '<p class="legenda">Você já escolheu consultar a pilha ' +
-        (ui.crabPile + 1) + '; esta continua só com o topo visível.</p>';
+    if (crabMine && ui.crabPile == null) ui.crabPile = pile;
+    if (crabMine && ui.crabPile === pile) {
+      var sel = ui.crabSel && ui.crabSel.pile === pile ? ui.crabSel : null;
+      var grade = cards.slice().reverse().map(function (id, idx) {
+        return '<button class="carta-botao crab-carta' +
+          (sel && sel.cardId === id ? ' selecionada' : '') +
+          '" data-action="crab-escolher" data-pile="' + pile +
+          '" data-id="' + id + '" aria-label="' + esc(cardLabel(id)) +
+          (idx === 0 ? ' (topo)' : '') + '">' +
+          cardImg(id, 'mini-carta') +
+          (idx === 0 ? '<span class="crab-topo">topo</span>' : '') +
+          '</button>';
+      }).join('');
+      var contagem = sel
+        ? '<div class="crab-contagem" role="alert" aria-live="polite">' +
+          '<span class="finalizando-numero" id="crab-numero">' +
+          Math.ceil(Math.max(0, sel.endsAt - Date.now()) / 1000) +
+          '</span><span class="finalizando-texto">Pegando esta carta…<br>' +
+          'toque fora para cancelar</span>' +
+          '<span class="finalizando-trilho"><span class="finalizando-barra" ' +
+          'id="crab-barra" style="width:' +
+          (Math.max(0, sel.endsAt - Date.now()) / 30) +
+          '%"></span></span></div>'
+        : '';
+      openModal('<div class="crab-painel" data-action="crab-cancelar">' +
+        '<h2>🦀 Pilha ' + (pile + 1) + ' · ' + cards.length +
+        (cards.length === 1 ? ' carta' : ' cartas') + '</h2>' +
+        '<p class="legenda">Toque na carta que você quer pegar — ' +
+        'ninguém vê qual foi, e o resto volta na mesma ordem. ' +
+        'A outra pilha continua fechada.</p>' +
+        contagem +
+        '<div class="crab-grade">' + grade + '</div>' +
+        '</div>');
+      return;
     }
+    var acao = crabMine
+      ? '<p class="legenda">Você já escolheu a pilha ' +
+        (ui.crabPile + 1) + '; esta continua só com o topo visível.</p>'
+      : '';
     openModal('<div class="carta-ampliada" data-action="fechar-modal">' +
-      cardImg(shown, 'ampliada-carta') +
-      '<p class="carta-ampliada-nome">' + esc(cardLabel(shown)) + '</p>' +
-      '<p class="carta-ampliada-acao">' + esc(cardActionText(shown)) + '</p>' +
+      cardImg(top, 'ampliada-carta') +
+      '<p class="carta-ampliada-nome">' + esc(cardLabel(top)) + '</p>' +
+      '<p class="carta-ampliada-acao">' + esc(cardActionText(top)) + '</p>' +
       acao +
       '</div>');
   }
@@ -5687,9 +5755,10 @@
       'o efeito e, com 7+ pontos, declare o fim da rodada.</p>' +
       '<p><strong>As pilhas de descarte não podem ser olhadas:</strong> ' +
       'só a carta do topo é visível. A única exceção é a dupla de ' +
-      'caranguejos: escolha <strong>uma</strong> pilha, consulte só ela ' +
-      'sem embaralhar e pegue qualquer carta, sem mostrar aos outros; ' +
-      'o resto volta na mesma ordem e a outra pilha continua fechada.</p>' +
+      'caranguejos: segure numa pilha e ela abre inteira só para ' +
+      'você, sem embaralhar; pegue qualquer carta, sem mostrar aos ' +
+      'outros — o resto volta na mesma ordem e a outra pilha ' +
+      'continua fechada.</p>' +
       '<p><strong>Duplas</strong> valem 1 ponto cada, baixadas ou não: ' +
       'caranguejos consultam um descarte (acima); barcos dão outra vez ' +
       'na hora; peixes compram 1 carta; tubarão + nadador rouba uma ' +
@@ -5754,8 +5823,20 @@
         'Ampliar uma carta',
         'Pressione e segure numa carta da pilha ou da sua mão para ver ' +
         'ela grande, com o nome e o que a dupla dela faz. Toque na tela ' +
-        'para fechar. É segurando na pilha que, com a dupla de ' +
-        'caranguejos, você toca em “Consultar esta pilha”.') +
+        'para fechar.') +
+      telaPassoHtml(
+        '<span class="tela-crab">' + cardImg(24, 'tela-carta') +
+        cardImg(18, 'tela-carta tela-crab-escolhida') +
+        cardImg(43, 'tela-carta') + telaToqueHtml() + '</span>',
+        'Caranguejos: pegar do descarte',
+        'Baixou a dupla de caranguejos, <strong>segure numa ' +
+        'pilha</strong>: ela já abre mostrando <strong>todas as ' +
+        'cartas dela juntas</strong>, e a outra pilha fica fechada. ' +
+        'Toque na carta que você quer: forma a <strong>contagem de ' +
+        '3 segundos</strong> — tocando fora, cancela e você escolhe ' +
+        'outra ali mesmo; sem tocar, a carta vai para a sua mão sem ' +
+        'ninguém ver qual foi e a vez passa. Com outra dupla para ' +
+        'baixar ou 7+ para encerrar, a vez espera a sua decisão.') +
       telaPassoHtml(
         '<span class="tela-pontos">7 pts · pode encerrar ⓘ</span>' +
         telaSetaHtml() +
@@ -6060,6 +6141,7 @@
   }
   function voltarAoInicio() {
     pararFinalizacao(); // sair no meio da contagem: nada é enviado
+    pararCrabSel();
     cancelCodeLookup();
     stopRelay();
     ui.role = null; ui.view = null; ui.myId = null; ui.state = null;
@@ -6142,7 +6224,14 @@
       if (st) toast(st.texto, 1500);
       return;
     }
-    if (ev.target === $modal) { closeModal(); return; }
+    if (ev.target === $modal) {
+      if (ui.crabSel) {
+        var pilhaSel = ui.crabSel.pile;
+        pararCrabSel();
+        openPileZoom(pilhaSel);
+      } else closeModal();
+      return;
+    }
     if (Date.now() < ui.suppressClickUntil) return;
     if (ui.pontosAberto && ev.target.closest &&
         !ev.target.closest('.pontos-balao') &&
@@ -6366,9 +6455,6 @@
         }
         break;
       case 'comprar-duas': doAction({ type: 'drawTwo' }); break;
-      case 'ampliar-carta-pilha':
-        openPileZoom(Number(pile), Number(id));
-        break;
       case 'ampliar-recente': {
         /* miniatura da faixinha: carta grande + o que aconteceu */
         var cartaRecente = Number(id);
@@ -6455,14 +6541,18 @@
         });
         render();
         break;
-      case 'consultar-pilha':
-        /* escolhe a única pilha que o caranguejo pode consultar */
-        ui.crabPile = Number(pile);
-        openPileZoom(ui.crabPile);
+      case 'crab-escolher':
+        /* tocou numa carta do painel: forma a contagem de 3s */
+        selecionarCrab(Number(pile), Number(id));
         break;
-      case 'pegar-crab':
-        closeModal();
-        doAction({ type: 'crabPick', pile: Number(pile), cardId: Number(id) });
+      case 'crab-cancelar':
+        /* tocou fora da carta: cancela a seleção e o painel fica
+           aberto para escolher outra; sem seleção, fecha o painel */
+        if (ui.crabSel) {
+          var pilhaCancela = ui.crabSel.pile;
+          pararCrabSel();
+          openPileZoom(pilhaCancela);
+        } else closeModal();
         break;
       case 'roubar-alvo':
         doAction({ type: 'sharkTarget', targetId: id });

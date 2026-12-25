@@ -47,7 +47,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **48**; quem estiver numa versão antiga
+   anterior. A versão atual é a **49**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -109,11 +109,14 @@ cifrado. Precisa de **internet nos dispositivos**.
   tela, com
   o nome (tipo e cor) e o que a dupla dela faz. **Não pode olhar as
   pilhas de descarte: só a carta do topo é visível.** A exceção é a dupla
-  de caranguejos: segure numa pilha e toque em “Consultar esta pilha” —
-  só aquela pilha abre inteira, em fileira tocável, para pegar uma carta
-  (“Pegar esta carta”) sem mostrar aos outros; a outra pilha continua só
-  com o topo visível e o resto volta na mesma ordem. Não há botão “Ver”
-  debaixo das pilhas.
+  de caranguejos: segure numa pilha e ela já abre mostrando **todas as
+  cartas dela juntas** num painel (a outra pilha fica fechada, só com o
+  topo visível). Toque na carta que você quer: forma a **contagem de 3
+  segundos** — tocando fora, cancela e dá para escolher outra ali mesmo;
+  sem tocar, a carta vai para a sua mão sem mostrar aos outros, o resto
+  volta na mesma ordem e a vez passa (com outra dupla para baixar ou 7+
+  para encerrar, a vez espera a sua decisão). Não há botão “Ver” debaixo
+  das pilhas.
 - **Conexão:** só uma **bolinha** no canto superior esquerdo — verde
   conectado, amarela pulsando reconectando, vermelha sem conexão. Tocando
   nela, o estado aparece rapidinho e some; sem texto permanente ocupando a

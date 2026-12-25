@@ -572,14 +572,33 @@ body.arrastando { overflow: hidden; }
   margin: 0.7rem 0 0.15rem;
 }
 .carta-ampliada-acao { font-size: 1.05rem; line-height: 1.45; margin: 0 0 0.6rem; }
-.pilha-fileira-titulo { margin: 0.8rem 0 0.35rem; }
-.pilha-fileira {
-  display: flex; flex-wrap: wrap; justify-content: center; gap: 0.45rem;
-  margin-bottom: 0.4rem;
+/* v49: painel do caranguejo — todas as cartas da pilha juntas, em
+   grade rolável; tocar numa forma a contagem de 3s no próprio painel */
+.crab-painel { text-align: center; }
+.crab-painel h2 { margin: 0.1rem 0 0.3rem; }
+.crab-grade {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr));
+  gap: 0.55rem; max-height: 54vh; overflow-y: auto;
+  padding: 0.35rem 0.15rem 0.5rem; margin-top: 0.4rem;
 }
-.pilha-fileira .mini-carta { width: 54px; box-shadow: var(--sombra); }
-.pilha-fileira-carta.selecionada .mini-carta {
-  outline: 3px solid var(--azul); outline-offset: 1px;
+.crab-carta { position: relative; }
+.crab-carta .mini-carta { width: 100%; box-shadow: var(--sombra); }
+.crab-carta.selecionada .mini-carta {
+  outline: 3.5px solid var(--dourado); outline-offset: 1px;
+  transform: translateY(-4px);
+}
+.crab-topo {
+  position: absolute; left: 50%; bottom: 0.3rem; transform: translateX(-50%);
+  background: var(--dourado-fundo); color: var(--dourado-texto);
+  font-size: 0.72rem; font-weight: 700; line-height: 1;
+  padding: 0.18rem 0.45rem; border-radius: 999px;
+}
+.crab-contagem {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  gap: 0.7rem; margin: 0.5rem auto 0.2rem; max-width: 24rem;
+  background: var(--cartao); color: var(--texto); text-align: left;
+  border: 3px solid var(--dourado); border-radius: 18px;
+  padding: 0.5rem 1rem 0.65rem; box-shadow: var(--sombra);
 }
 .recentes {
   margin: 0.3rem 0 0; font-size: 0.86rem; line-height: 1.35;
@@ -658,7 +677,7 @@ body.arrastando { overflow: hidden; }
   .ampliada-carta { width: min(64vw, 520px); }
   .carta-ampliada-nome { font-size: 1.6rem; }
   .carta-ampliada-acao { font-size: 1.18rem; }
-  .pilha-fileira .mini-carta { width: 68px; }
+  .crab-grade { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
   .chips { gap: 0.55rem; }
   .chip { padding: 0.55rem 1.05rem; font-size: 1.05rem; }
 }
@@ -1211,6 +1230,10 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   border-radius: 12px; padding: 0.45rem 0.7rem; font-size: 0.85rem;
   line-height: 1.45; box-shadow: var(--sombra);
 }
+.tela-crab { position: relative; display: inline-flex; gap: 0.3rem; }
+.tela-crab .tela-carta { width: 38px; }
+.tela-crab-escolhida { outline: 3px solid var(--dourado); outline-offset: 1px; }
+.tela-crab .tela-toque { right: 18px; }
 .tela-versos { display: inline-flex; gap: 0.45rem; }
 .tela-verso-num { position: relative; display: inline-flex; }
 .tela-verso-num b {
