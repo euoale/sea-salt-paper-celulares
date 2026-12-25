@@ -1432,9 +1432,10 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=130 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=N força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=130#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] +
+      '?v=' + VERSAO_ATUAL + '#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1693,6 +1694,9 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo estado +
    * mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
+  /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
+     verificação automática de atualização leem daqui, um lugar só. */
+  var VERSAO_ATUAL = 131;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -2442,6 +2446,60 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { $toast.classList.remove('show'); },
       ms || 4200);
+  }
+  /* v131/item 149: atualização automática — o ícone da tela de
+     início (web app standalone do iPhone) guarda cache HTTP e
+     fechar/reabrir não buscava a versão nova. Ao abrir, e ao
+     voltar para a tela (no máximo uma vez por minuto), busca o
+     index.html sem cache e compara a versão publicada (?v=N dos
+     arquivos) com a que está rodando. Havendo mais nova: na tela
+     inicial ou na sala de espera recarrega uma vez já na versão
+     nova; no meio de uma partida NÃO recarrega — só avisa uma vez
+     e a atualização entra na próxima abertura fora da partida
+     (voltar ao início também verifica). Anti-loop: a tentativa
+     fica no sessionStorage e a mesma versão nunca recarrega duas
+     vezes seguidas. Sem internet ou erro: segue normal, calado. */
+  var atualizacaoUltimaChecagem = 0;
+  var atualizacaoAvisada = 0; // versão nova já avisada nesta partida
+  function emPartidaRolando() {
+    return !!(ui.role && ui.view && ui.view.phase !== 'lobby');
+  }
+  function verificarAtualizacao(forcar) {
+    var agora = Date.now();
+    if (!forcar && agora - atualizacaoUltimaChecagem < 60000) return;
+    if (typeof fetch !== 'function') return;
+    atualizacaoUltimaChecagem = agora;
+    fetch('index.html?verificar=' + agora, { cache: 'no-store' })
+      .then(function (r) { return r && r.ok ? r.text() : null; })
+      .then(function (html) {
+        if (!html) return;
+        var m = String(html).match(/app\.js\?v=(\d+)/) ||
+          String(html).match(/styles\.css\?v=(\d+)/);
+        if (!m) return;
+        var publicada = Number(m[1]);
+        if (!(publicada > VERSAO_ATUAL)) return;
+        if (emPartidaRolando()) {
+          if (atualizacaoAvisada !== publicada) {
+            atualizacaoAvisada = publicada;
+            toast('Há uma versão nova do jogo. Ela entra sozinha ' +
+              'na próxima abertura fora da partida.', 6000);
+          }
+          return;
+        }
+        var tentada = null;
+        try {
+          tentada = sessionStorage.getItem('ssp-atualizacao-tentada');
+        } catch (e) { /* sem sessionStorage: segue sem guardar */ }
+        if (tentada === String(publicada)) return; // já tentou: sem loop
+        try {
+          sessionStorage.setItem('ssp-atualizacao-tentada',
+            String(publicada));
+        } catch (e) { /* ok */ }
+        /* preserva o #entrar= do convite (QR Code) ao recarregar */
+        location.replace(location.pathname + '?v=' + publicada +
+          location.hash);
+      })
+      .catch(function () { /* sem internet: segue na versão atual */ });
   }
   function myName() {
     var el = document.getElementById('nome');
@@ -4337,7 +4395,8 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 130</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão ' +
+        VERSAO_ATUAL + '</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -4423,7 +4482,8 @@
         '>Ler QR Code</button>' +
         '</div>') +
       '</div></section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 130</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão ' +
+        VERSAO_ATUAL + '</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5727,7 +5787,8 @@
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 130</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão ' +
+        VERSAO_ATUAL + '</p>';
     if (ui.qrAberto) showQr(inviteQrText());
   }
 
@@ -10468,6 +10529,7 @@
     limparHashConvite();
     closeModal();
     renderHome();
+    verificarAtualizacao(true); // v131: fora da partida, atualiza se houver nova
   }
   function confirmarSair() {
     var naSala = ui.view && ui.view.phase === 'lobby';
@@ -10514,6 +10576,7 @@
       return;
     }
     republicarCodigoComFrequencia(ui.relay, 30000);
+    verificarAtualizacao(false); // v131: voltou para a tela, confere versão
     /* v121: voltou no meio — reapresenta o que não foi visto */
     aoVoltarAnimacoes();
     /* v82: voltou para a aba depois dos 2 minutos esperando
@@ -11199,4 +11262,5 @@
   } catch (e) { ui.pendingInvite = null; }
 
   renderHome();
+  verificarAtualizacao(true); // v131: ícone da tela de início atualiza sozinho
 })(typeof window !== 'undefined' ? window : globalThis);

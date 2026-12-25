@@ -416,6 +416,18 @@ cifrado. Precisa de **internet nos dispositivos**.
   só (0,8s, dourado) com o campo do nome focado e de borda
   dourada; tocar de novo pisca de novo. Sem toast duplicando a
   frase (ele só continua com modal aberto).
+- **Atualização automática** (versão 131): o ícone da tela de
+  início do iPhone (web app) guardava a página em cache e
+  fechar/reabrir não trazia a versão nova. Agora, ao abrir e ao
+  voltar para a tela, o jogo confere sem cache qual é a versão
+  publicada; havendo mais nova, recarrega uma vez já nela (na
+  tela inicial ou na sala de espera). No meio de uma partida não
+  recarrega: avisa uma vez e a versão nova entra na próxima
+  abertura fora da partida. Sem internet, segue normal. **Limite:**
+  quem está numa versão anterior à 131 (sem essa verificação)
+  precisa atualizar **uma última vez na mão** — abrir no Safari o
+  endereço do jogo com `?v=131` no fim, ou apagar o ícone da tela
+  de início e criá-lo de novo; da 131 em diante, atualiza sozinho.
 - **Segure numa carta da pilha ou da sua mão** (também vale nas compradas
   em evidência e nas duplas baixadas) para ver ela grande na frente da
   tela, com
