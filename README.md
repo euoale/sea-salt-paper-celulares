@@ -47,7 +47,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **52**; quem estiver numa versão antiga
+   anterior. A versão atual é a **53**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -188,7 +188,9 @@ cifrado. Precisa de **internet nos dispositivos**.
     de baixar a dupla, sem apertar “Finalizar jogada”.
   - **Peixes:** compre 1 carta do baralho.
   - **Tubarão + nadador:** escolha o oponente vendo quantas cartas cada
-    um tem; ele recebe um aviso sonoro e **embaralha a própria mão**
+    um tem — com um oponente só (partida de 2, ou os outros
+    protegidos/sem cartas) não há escolha: vai direto para ele
+    embaralhar. Ele recebe um aviso sonoro e **embaralha a própria mão**
     trocando as posições (arrastando, tocando em duas cartas ou no botão
     Embaralhar) e confirma; aí as cartas dele aparecem viradas para
     você, nas **posições exatas** que ele deixou, e você toca numa

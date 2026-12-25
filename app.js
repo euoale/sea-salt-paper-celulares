@@ -1175,9 +1175,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=52 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=53 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=52#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=53#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1854,6 +1854,9 @@
        redesenho */
     sharkSwapSel: null,
     sharkAlertKey: null,
+    /* roubo com um alvo só (v53, só interface): chave do direcionamento
+       automático já agendado, para não disparar duas vezes */
+    sharkAutoKey: null,
     /* avisos de carta roubada de mim (só interface, só na minha tela):
        fila para não perder o aviso se outro pop-up estiver aberto */
     rouboAvisos: [],
@@ -2433,14 +2436,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 52.');
+            'recarregar a página — todos precisam estar na versão 53.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 52).' }).then(function (t) {
+                'entrar na sala (versão 53).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2782,7 +2785,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 52 — versões antigas não entram na mesma partida.' +
+              'versão 53 — versões antigas não entram na mesma partida.' +
               (savedGameV18() || savedLegacyGame()
                 ? ' Sua partida salva continua guardada neste dispositivo.'
                 : '') + '</p>' +
@@ -3318,7 +3321,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 52</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 53</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3379,7 +3382,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + continueHtml + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 52</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 53</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4597,7 +4600,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 52</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 53</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -4619,6 +4622,11 @@
       }
       if (peI.phase === 'pick') {
         return '🦈 ' + ladrao + ' vai pegar uma carta de ' + alvoI + '.';
+      }
+      if (peI.targets && peI.targets.length === 1) {
+        /* alvo único (v53): sem escolha, vai direto para ele embaralhar */
+        return '🦈 ' + ladrao + ' vai roubar uma carta de ' +
+          esc(playerName(view, peI.targets[0])) + '.';
       }
       return '🦈 ' + ladrao + ' está escolhendo de quem roubar.';
     }
@@ -5037,6 +5045,37 @@
       ui.sharkSwapSel = null;
     }
 
+    /* Roubo com um alvo só (v53): partida de 2, ou os demais protegidos
+       (ÚLTIMA CHANCE) / sem cartas — escolher de quem roubar não tem
+       lógica, então vai direto para esse oponente embaralhar. Dispara a
+       mesma ação sharkTarget de sempre (replicada igual, protocolo
+       inalterado); o alvo recebe o alerta sonoro e quem rouba cai na
+       tela de aguardar, como hoje. Com 2+ alvos, a escolha continua. */
+    var peAuto = view.pendingEffect;
+    var alvoUnico = !!(peAuto && peAuto.kind === 'shark' &&
+      peAuto.phase === 'target' && peAuto.playerId === view.youId &&
+      view.phase === 'playing' && peAuto.targets &&
+      peAuto.targets.length === 1);
+    if (alvoUnico) {
+      var alvoAuto = peAuto.targets[0];
+      var chaveAuto = peAuto.playerId + '|' + alvoAuto + '|' + view.round;
+      if (ui.sharkAutoKey !== chaveAuto) {
+        ui.sharkAutoKey = chaveAuto;
+        setTimeout(function () {
+          ui.sharkAutoKey = null;
+          var v = ui.view;
+          var pe2 = v && v.pendingEffect;
+          if (pe2 && pe2.kind === 'shark' && pe2.phase === 'target' &&
+              pe2.playerId === v.youId && pe2.targets &&
+              pe2.targets.length === 1 && pe2.targets[0] === alvoAuto) {
+            doAction({ type: 'sharkTarget', targetId: alvoAuto });
+          }
+        }, 0);
+      }
+    } else {
+      ui.sharkAutoKey = null;
+    }
+
     var html = finalizandoHtml();
 
     /* ÚLTIMA CHANCE declarada: pop-up fixo na tela (não some ao rolar a
@@ -5186,12 +5225,13 @@
         view.phase === 'playing') {
       var pe = view.pendingEffect;
       var nomeLadrao = esc(playerName(view, pe.playerId));
-      var nomeAlvo = pe.targetId ? esc(playerName(view, pe.targetId)) : '';
-      if (pe.phase === 'target' && view.youId === pe.playerId) {
+      var nomeAlvo = pe.targetId ? esc(playerName(view, pe.targetId))
+        : (pe.phase === 'target' && pe.targets && pe.targets.length === 1
+          ? esc(playerName(view, pe.targets[0])) : '');
+      if (pe.phase === 'target' && view.youId === pe.playerId &&
+          pe.targets.length > 1) {
         html += '<section class="cartao destaque tubarao-cartao">' +
           '<h2>Roubar uma carta de…</h2>' +
-          '<p class="legenda">Escolha o oponente. Ele embaralha a mão ' +
-          'dele e você pega uma carta pela posição.</p>' +
           '<div class="acoes">' + pe.targets.map(function (id) {
             var alvoP = view.players.filter(function (x) {
               return x.id === id;
@@ -5207,11 +5247,7 @@
         html += '<section class="cartao destaque tubarao-cartao ' +
           'embaralhar-cartao"><h2>🦈 ' + nomeLadrao +
           ' vai roubar uma carta sua!</h2>' +
-          '<p class="legenda">Embaralhe sua mão: arraste uma carta sobre ' +
-          'outra para trocar de posição, toque em duas para trocar, ou ' +
-          'toque em <strong>Embaralhar</strong>. As posições são reais: ' +
-          nomeLadrao + ' vai pegar a carta da posição que escolher. ' +
-          'Quando terminar, confirme.</p>' +
+          '<p class="legenda">Embaralhe sua mão e confirme.</p>' +
           '<div class="embaralhar-mao">' + view.yourHand.map(
             function (id, idx) {
               return '<button class="carta-botao embaralhar-carta' +
@@ -5230,15 +5266,15 @@
           '🔀 Embaralhar</button>' +
           '<button class="botao" data-action="embaralhar-pronto">' +
           'Pronto, pode pegar</button></div></section>';
-      } else if (pe.phase === 'shuffle' && view.youId === pe.playerId) {
+      } else if (view.youId === pe.playerId &&
+          (pe.phase === 'shuffle' ||
+           (pe.phase === 'target' && pe.targets.length === 1))) {
+        /* alvo único (v53): sem tela de escolha — já mostra aguardando
+           ele embaralhar (o direcionamento automático dispara na hora).
+           Depois de escolhido o alvo não há cancelar o roubo, e a tela
+           de aguardar é só esta linha, sem descrição (pedido dele) */
         html += '<section class="cartao destaque tubarao-cartao">' +
-          '<h2>Aguardando ' + nomeAlvo + ' embaralhar…</h2>' +
-          '<p class="legenda">' + nomeAlvo + ' está trocando as cartas ' +
-          'de posição. Quando ele confirmar, as cartas aparecem viradas ' +
-          'para você escolher a posição.</p>' +
-          '<button class="botao pequeno fantasma" ' +
-          'data-action="roubar-cancelar">Cancelar o roubo</button>' +
-          '</section>';
+          '<h2>Aguardando ' + nomeAlvo + ' embaralhar.</h2></section>';
       } else if (pe.phase === 'pick' && view.youId === pe.playerId) {
         var versos = '';
         for (var vi = 0; vi < pe.targetHandCount; vi++) {
@@ -5251,9 +5287,7 @@
         }
         html += '<section class="cartao destaque tubarao-cartao">' +
           '<h2>Pegue uma carta de ' + nomeAlvo + '</h2>' +
-          '<p class="legenda">As cartas estão viradas, nas posições que ' +
-          nomeAlvo + ' deixou. Toque numa posição para pegar aquela ' +
-          'carta.</p><div class="versos-mao">' + versos + '</div></section>';
+          '<div class="versos-mao">' + versos + '</div></section>';
       }
     }
 
@@ -5423,7 +5457,7 @@
     }
 
     html += regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 52</p>' +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 53</p>' +
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
          vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';
@@ -5605,10 +5639,10 @@
       case 'peixe':
         return 'Peixe — dupla: compre 1 carta do baralho.';
       case 'tubarao':
-        return 'Tubarão — com um nadador: escolha um oponente, ele embaralha ' +
+        return 'Tubarão — com um nadador: roube de um oponente, ele embaralha ' +
           'a mão e você pega uma carta pela posição.';
       case 'nadador':
-        return 'Nadador — com um tubarão: escolha um oponente, ele embaralha ' +
+        return 'Nadador — com um tubarão: roube de um oponente, ele embaralha ' +
           'a mão e você pega uma carta pela posição.';
       case 'concha':
         return 'Concha — coleção: 2 valem 2, 3 valem 4, 4 valem 6, 5 valem 8, 6 valem 10 pontos.';
@@ -5732,9 +5766,6 @@
       openModal('<div class="crab-painel" data-action="crab-cancelar">' +
         '<h2>🦀 Pilha ' + (pile + 1) + ' · ' + cards.length +
         (cards.length === 1 ? ' carta' : ' cartas') + '</h2>' +
-        '<p class="legenda">Toque na carta que você quer pegar — ' +
-        'ninguém vê qual foi, e o resto volta na mesma ordem. ' +
-        'A outra pilha continua fechada.</p>' +
         contagem +
         '<div class="crab-grade">' + grade + '</div>' +
         '</div>');
@@ -5742,7 +5773,7 @@
     }
     var acao = crabMine
       ? '<p class="legenda">Você já escolheu a pilha ' +
-        (ui.crabPile + 1) + '; esta continua só com o topo visível.</p>'
+        (ui.crabPile + 1) + '.</p>'
       : '';
     openModal('<div class="carta-ampliada" data-action="fechar-modal">' +
       cardImg(top, 'ampliada-carta') +
@@ -5936,13 +5967,16 @@
         'Roubar com tubarão + nadador',
         'Escolha o oponente vendo quantas cartas cada um tem (quem ' +
         'declarou ÚLTIMA CHANCE está protegido e não entra na lista). ' +
+        'Com <strong>um oponente só</strong> — partida de 2, ou os ' +
+        'outros protegidos/sem cartas — não há escolha: vai ' +
+        '<strong>direto para ele embaralhar</strong>. ' +
         'Ele recebe o aviso <strong>com som e vibração</strong> e ' +
         'embaralha a mão dele — arrastando, tocando em duas cartas ou ' +
         'no botão <strong>Embaralhar</strong> — e confirma em ' +
         '“Pronto, pode pegar”. Aí as cartas dele aparecem viradas, nas ' +
         'posições exatas que ele deixou: toque numa posição e você ' +
-        'pega aquela carta de verdade. Se ele sumir, dá para ' +
-        '<strong>Cancelar o roubo</strong>. Se roubarem de você, um ' +
+        'pega aquela carta de verdade. Escolhido o oponente, não dá ' +
+        'para cancelar o roubo. Se roubarem de você, um ' +
         'aviso só seu mostra qual carta foi tirada e por quem — os ' +
         'outros não veem.') +
       telaPassoHtml(
@@ -6693,9 +6727,6 @@
       case 'roubar-posicao':
         doAction({ type: 'sharkSteal',
           index: Number(el.getAttribute('data-index')) });
-        break;
-      case 'roubar-cancelar':
-        doAction({ type: 'sharkCancel' });
         break;
       case 'devolver-pilha': doAction({ type: 'undoDraw' }); break;
       case 'finalizar-jogada':
