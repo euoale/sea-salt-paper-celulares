@@ -50,7 +50,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    partida”** (com 1 só jogador, ou alguém desconectado, o botão fica
    claramente desativado, cinza). Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **87**; quem estiver numa versão antiga
+   anterior. A versão atual é a **88**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -105,6 +105,11 @@ cifrado. Precisa de **internet nos dispositivos**.
   ou soltar. **Comprar 2** mostra as cartas saindo de cima do
   baralho e indo ao centro, uma ao lado da outra, virando no
   caminho, rápido (~0,45s) e sem travar a escolha (versão 87).
+  As duas cartas compradas **flutuam na frente das outras cartas,
+  ligeiramente inclinadas** (-3°/+3°), **sem bloco, fundo, moldura
+  nem título** (versão 88, como na prévia aprovada): ficam ali até
+  decidir, não empurram o layout, e puxar a mão para cima **cobre
+  as duas** sem elas voltarem para o baralho.
 - Os **jogadores ficam escondidos** durante a partida: a palavra
   apagada **Jogadores** no bloco da rodada abre uma **janelinha
   resumida** (cor, nome, lequezinho com a quantidade de cartas, selo
@@ -131,14 +136,21 @@ cifrado. Precisa de **internet nos dispositivos**.
   jogo”**.
   Durante o jogo não há link nem rodapé de versão na mesa: o **“Como
   jogar”** fica oculto no nome **Sea Salt & Paper** lá em cima —
-  tocar nele abre um pop-upzinho para clicar em “Como jogar” (fecha
-  tocando fora). O rodapé “Sea Salt & Paper celulares · versão N” e o
-  link discreto aparecem só nas telas de antes da partida.
+  tocar nele abre um pop-upzinho com **“Como jogar”** e **“Ver o
+  vídeo”** (fecha tocando fora). O vídeo animado de como jogar
+  (versão 88) só baixa quando a pessoa toca para ver
+  (“Preparando o vídeo… X%”; 8 arquivos separados `video-parte-1.js`…`video-parte-8.js` (~1,2MB cada), fora
+  da abertura da página), com **capítulos tocáveis**, toque à
+  esquerda/direita para **voltar/avançar 10 segundos**, play/pause
+  e barra de progresso; abrir/fechar não cancela a contagem de
+  finalizar. Nas telas de antes da partida, “Como jogar · Ver o
+  vídeo” aparece discreto no rodapé, junto do rodapé de versão.
 - **Arraste** a carta de cima de um descarte para a sua mão — basta
   **parte dela** entrar na área do bloco da mão e soltar, não precisa o
   dedo chegar lá (o bloco acende quando a carta já está sobre ele) — ou
-  **toque no baralho** para comprar 2: as duas cartas ficam no meio da tela, com as
-  pilhas e a sua mão ainda visíveis (a mesa compacta um pouco nessa hora)
+  **toque no baralho** para comprar 2: as duas cartas descem e ficam
+  flutuando na frente das outras, lado a lado e ligeiramente
+  inclinadas, sem bloco em volta (a mesa não muda de tamanho)
   — toque na que fica com você: ela já aparece na sua mão de forma
   tracejada (colocada ali, mas ainda não decidida de vez) e a outra fica
   esperando um pouco acima das pilhas, com o selo "Arraste para uma das

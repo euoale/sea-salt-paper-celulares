@@ -35,7 +35,6 @@
   --selo-vez-texto: #7a5200;
   --sugestao-fundo: #fdf3d3;
   --sugestao-borda: #d99a16;
-  --compradas-fundo: rgba(23, 58, 77, 0.12);
   --modal-veu: rgba(13, 42, 64, 0.55);
   --toast-fundo: #173a4d;
   --toast-texto: #fff8ea;
@@ -76,7 +75,6 @@
   --selo-vez-texto: #ffd97a;
   --sugestao-fundo: #3f3410;
   --sugestao-borda: #c79a2e;
-  --compradas-fundo: rgba(0, 0, 0, 0.35);
   --modal-veu: rgba(2, 12, 22, 0.72);
   --toast-fundo: #f2ecdd;
   --toast-texto: #122c42;
@@ -224,9 +222,6 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 }
 .carta-botao.selecionada.tocada .carta {
   transform: translateY(-4px) scale(0.95);
-}
-.compradas .carta-botao.esperando.tocada {
-  transform: translateY(-10px) scale(0.97);
 }
 @media (prefers-reduced-motion: reduce) {
   .carta-botao .carta { transition: none; }
@@ -383,30 +378,40 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   box-shadow: var(--sombra);
 }
 .baralho-botao:disabled .carta-verso { filter: saturate(0.55) brightness(1.08); }
-/* compradas em evidência na frente da mesa (fundo escurecido atrás) */
+/* v88: compradas flutuando sobre a mesa, ligeiramente inclinadas
+   (-3°/+3°, como na prévia), sem bloco/fundo/moldura/título.
+   Absolutas logo abaixo da mesa: não empurram o layout nem mudam
+   o tamanho da mesa/pilhas. z-index 9: acima da mesa e das pilhas,
+   abaixo do bloco da mão (10) — puxar a mão para cima cobre as
+   duas, sem elas voltarem para o baralho. Abaixo do cabeçalho (18),
+   da contagem (16) e dos modais (20). */
+.mesa-jogo-cartao { position: relative; }
 .compradas {
-  text-align: center; margin-top: 0.8rem;
-  background: var(--compradas-fundo);
-  border: 1.5px solid var(--borda); border-radius: 16px;
-  padding: 0.75rem 0.5rem 0.85rem;
-  box-shadow: var(--sombra);
+  position: absolute; left: 0; right: 0; top: calc(100% + 0.35rem);
+  z-index: 9; text-align: center; pointer-events: none;
 }
-.compradas-titulo { font-weight: 700; color: var(--azul-escuro); margin-bottom: 0.55rem; }
-/* v51: reserva acima das cartas para a que espera a pilha poder
-   flutuar com a borda tracejada sem invadir o título
-   "Cartas compradas" (antes o tracejado sobrepunha a palavra). */
 .compradas-cartas {
   display: flex; justify-content: center; align-items: flex-start;
-  gap: 0.9rem; padding-top: 0.85rem;
+  gap: 1.1rem; padding-top: 0.55rem;
 }
-.compradas .grande-carta { width: min(34vw, 148px); }
-.compradas-dica { margin: 0.6rem 0 0.1rem; }
-.compradas .acoes { justify-content: center; }
+.compradas .carta-botao { pointer-events: auto; }
+.compradas .grande-carta {
+  width: min(33vw, 142px, 19dvh);
+  box-shadow: 0 16px 32px rgba(13, 42, 64, 0.5);
+}
+.compradas .comprada-esq { transform: rotate(-3deg); }
+.compradas .comprada-dir { transform: rotate(3deg); }
+.compradas .comprada-esq.tocada { transform: rotate(-3deg) scale(0.97); }
+.compradas .comprada-dir.tocada { transform: rotate(3deg) scale(0.97); }
+.comprada-ficar {
+  pointer-events: auto; margin-top: 0.7rem;
+  box-shadow: 0 8px 20px rgba(13, 42, 64, 0.4);
+}
 /* v87: clones da animação de comprar — saem de cima do baralho e vão
    ao centro virando; por cima de tudo, sem capturar toque (as cartas
    de verdade já estão no lugar e tocáveis) */
 .compra-clone {
-  position: fixed; z-index: 45; pointer-events: none;
+  position: fixed; z-index: 9; pointer-events: none;
   transform-style: preserve-3d; perspective: 700px;
 }
 .compra-clone-face {
@@ -432,9 +437,16 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
    de tela abaixo) e o botão é coluna centralizada: a frase quebra
    em duas linhas centrada na carta, sem empurrar o layout. */
 .compradas .carta-botao.esperando {
-  --esperando-carta: min(29vw, 124px);
-  transform: translateY(-12px);
+  --esperando-carta: min(29vw, 124px, 17dvh);
   display: flex; flex-direction: column; align-items: center;
+}
+.compradas .comprada-esq.esperando { transform: translateY(-10px) rotate(-3deg); }
+.compradas .comprada-dir.esperando { transform: translateY(-10px) rotate(3deg); }
+.compradas .comprada-esq.esperando.tocada {
+  transform: translateY(-10px) rotate(-3deg) scale(0.97);
+}
+.compradas .comprada-dir.esperando.tocada {
+  transform: translateY(-10px) rotate(3deg) scale(0.97);
 }
 .compradas .carta-botao.esperando .grande-carta {
   width: var(--esperando-carta);
@@ -807,11 +819,11 @@ body.arrastando { overflow: hidden; }
   .pilha-quantidade { font-size: 1.1rem; }
   .pilha-quantidade .cartas-simbolo { width: 1.8rem; height: 1.33rem; }
 
-  /* compradas em evidência proporcionais à tela */
-  .compradas { padding: 1rem 1rem 1.1rem; }
-  .compradas .grande-carta { width: min(26vw, 200px); }
-  .compradas .carta-botao.esperando { --esperando-carta: min(22vw, 168px); }
-  .compradas-titulo { font-size: 1.12rem; }
+  /* compradas flutuantes proporcionais à tela */
+  .compradas .grande-carta { width: min(24vw, 190px, 21dvh); }
+  .compradas .carta-botao.esperando {
+    --esperando-carta: min(21vw, 165px, 19dvh);
+  }
 
   /* mão fixa larga, cartas maiores, sem apertar a mesa */
   .mao-fixa {
@@ -893,10 +905,9 @@ body.arrastando { overflow: hidden; }
   .mesa-jogo { gap: 1.6rem; }
   .mesa-jogo .pilha-carta, .mesa-jogo .carta.vazia,
   .carta-verso { width: min(17vw, 27vh, 196px); }
-  .compradas { margin-top: 0.7rem; padding: 0.7rem 1rem 0.8rem; }
-  .compradas .grande-carta { width: min(19vw, 30vh, 216px); }
+  .compradas .grande-carta { width: min(17vw, 24dvh, 200px); }
   .compradas .carta-botao.esperando {
-    --esperando-carta: min(16vw, 25vh, 180px);
+    --esperando-carta: min(15vw, 21dvh, 175px);
   }
 
   /* lateral: placar compacto legível (quando aberto) */
@@ -1628,20 +1639,8 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 .pilha-zona, .baralho-zona { padding: 0.25rem 0.15rem 0.35rem; }
 .pilha-quantidade { margin-bottom: 0.25rem; }
 
-/* escolhendo entre as compradas (v64): só respiros menores — as
-   cartas NÃO mudam de tamanho ao comprar nem ao levantar a mão
-   (itens 66/68); a mão levantada se sobrepõe aos blocos acima,
-   parando antes de cobrir baralho/pilhas na vez dele */
-.mesa-escolhendo .compradas {
-  margin-top: 0.5rem; padding: 0.55rem 0.5rem 0.65rem;
-}
-.mesa-escolhendo .compradas-titulo {
-  margin-bottom: 0.35rem; font-size: 0.95rem;
-}
-.mesa-escolhendo .compradas-cartas { gap: 0.7rem; padding-top: 0.8rem; }
-.mesa-escolhendo .compradas .carta-botao.esperando {
-  transform: translateY(-8px);
-}
+/* v88: escolhendo entre as compradas flutuantes, a mesa não muda
+   de tamanho nem ganha bloco — as cartas só flutuam na frente */
 
 /* desenho do bloco que abre/recolhe no Como jogar */
 .tela-topo-desenho {
@@ -1663,13 +1662,11 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   .cartao.topo-popup.recolhido { padding: 0.38rem 1.2rem; }
   .cartao.topo-popup.expandido { padding: 0.7rem 1.4rem; }
   .mesa-jogo-cartao { padding: 0.9rem 1.2rem 1rem; }
-  .mesa-escolhendo .compradas { padding: 0.7rem 1rem 0.8rem; }
 }
 @media (min-width: 1000px) and (min-height: 600px) and (orientation: landscape) {
   .app-jogo { padding-top: 0.6rem; row-gap: 0.65rem; }
   .app-jogo > .topo-popup.recolhido { padding: 0.38rem 1.4rem; }
   .app-jogo > .topo-popup.expandido { padding: 0.7rem 1.4rem; }
-  .mesa-escolhendo .compradas { margin-top: 0.55rem; }
 }
 /* desenho do Como jogar: palavra Jogadores apagada no bloco da vez */
 .tela-jogadores { color: var(--texto-suave); opacity: 0.85; font-size: 0.92em; }
@@ -1678,3 +1675,86 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
    cartas e bloco da mesa sempre iguais; o bloco da mão se sobrepõe.
    Na vez dele, a expansão para antes de cobrir baralho/pilhas (teto
    no app), para as ações de pegar cartas continuarem alcançáveis. */
+
+/* v88: "Como jogar · Ver o vídeo" discreto pré-partida */
+.regras-discreto-sep { opacity: 0.55; margin: 0 0.35rem; }
+.tela-inclinada-esq { transform: rotate(-3deg); }
+.tela-inclinada-dir { transform: rotate(3deg); }
+
+/* v88: reprodutor do vídeo "como jogar" */
+.video-jogador h2 { margin: 0; }
+.video-topo {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 0.6rem; margin-bottom: 0.7rem;
+}
+.video-palco {
+  position: relative; margin: 0 auto; width: min(100%, 420px, 56dvh);
+  aspect-ratio: 9 / 16; background: #062640; border-radius: 14px;
+  overflow: hidden; box-shadow: var(--sombra);
+}
+.video-jogador-video {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: contain; background: #062640;
+}
+.video-lado, .video-centro {
+  position: absolute; top: 0; bottom: 0; border: none; padding: 0;
+  background: transparent; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.video-lado-esq { left: 0; width: 32%; }
+.video-lado-dir { right: 0; width: 32%; }
+.video-centro { left: 32%; width: 36%; }
+.video-feedback {
+  position: absolute; top: 50%; transform: translateY(-50%) scale(0.85);
+  background: rgba(6, 38, 64, 0.72); color: #fff; font-weight: 800;
+  font-size: 1.15rem; border-radius: 999px; padding: 0.45rem 0.95rem;
+  opacity: 0; pointer-events: none; transition: opacity 0.18s, transform 0.18s;
+}
+.video-feedback.esq { left: 8%; }
+.video-feedback.dir { right: 8%; }
+.video-feedback.centro { left: 50%; transform: translate(-50%, -50%) scale(0.85); }
+.video-feedback.visivel { opacity: 1; transform: translateY(-50%) scale(1); }
+.video-feedback.centro.visivel { transform: translate(-50%, -50%) scale(1); }
+.video-play-icone {
+  position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  width: 4rem; height: 4rem; border-radius: 50%;
+  background: rgba(6, 38, 64, 0.65); color: #fff;
+  display: none; align-items: center; justify-content: center;
+  font-size: 1.7rem; pointer-events: none;
+}
+.video-play-icone.visivel { display: flex; }
+.video-controles {
+  display: flex; align-items: center; gap: 0.6rem;
+  width: min(100%, 420px); margin: 0.65rem auto 0;
+}
+.video-play { flex: none; min-width: 2.6rem; }
+.video-tempo { flex: none; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+.video-progresso { flex: 1; min-width: 0; accent-color: var(--azul); }
+.video-capitulos {
+  display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: center;
+  width: min(100%, 460px); margin: 0.75rem auto 0;
+}
+.video-capitulo {
+  border: 1.5px solid var(--borda); background: var(--cartao);
+  color: var(--texto); border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: 0.85rem; font-weight: 600;
+  padding: 0.32rem 0.7rem;
+}
+.video-capitulo span { opacity: 0.65; font-weight: 500; }
+.video-capitulo.atual {
+  background: var(--azul); border-color: var(--azul); color: #fff;
+}
+.video-capitulo.atual span { opacity: 0.85; }
+.video-preparando { text-align: center; font-weight: 700; margin: 1.2rem 0 0.6rem; }
+.video-preparando-trilho {
+  height: 0.65rem; border-radius: 999px; overflow: hidden;
+  background: var(--borda); width: min(100%, 420px); margin: 0 auto 1rem;
+}
+.video-preparando-barra {
+  display: block; height: 100%; background: var(--verde);
+  border-radius: 999px; transition: width 0.2s ease;
+}
+@media (min-width: 700px) and (min-height: 600px) {
+  .video-palco { width: min(100%, 480px, 62dvh); }
+}

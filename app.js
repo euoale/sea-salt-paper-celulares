@@ -1237,9 +1237,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=87 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=88 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=87#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=88#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2249,6 +2249,9 @@
     $modal.classList.add('aberto');
   }
   function closeModal() {
+    var videoAberto = $modal.querySelector('video.video-jogador-video');
+    if (videoAberto) videoAberto.pause();
+    ui.videoAberto = false;
     pararTimerRoubo();
     pararCrabSel();
     ui.conviteAberto = false;
@@ -3601,7 +3604,10 @@
      Na mesa (v56) ele fica oculto no nome do jogo, no cabeçalho. */
   function regrasDiscretoHtml() {
     return '<p class="regras-discreto"><button class="regras-link" ' +
-      'data-action="regras">Como jogar</button></p>';
+      'data-action="regras">Como jogar</button>' +
+      '<span class="regras-discreto-sep" aria-hidden="true">·</span>' +
+      '<button class="regras-link" data-action="ver-video">' +
+      'Ver o vídeo</button></p>';
   }
 
   /* Quem abre o link/QR de convite cai direto aqui: só colocar o nome e
@@ -3623,7 +3629,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 87</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 88</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3681,7 +3687,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 87</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 88</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4867,7 +4873,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 87</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 88</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5545,7 +5551,14 @@
     if (!botoes.length) return;
     limparClonesCompra();
     ui.compraClones = botoes.map(function (botao, i) {
-      var destino = botao.getBoundingClientRect();
+      var retangulo = botao.getBoundingClientRect();
+      /* v88: destino inclinado (-3°/+3°) — mede o tamanho sem a
+         rotação e centra no mesmo ponto, para pousar sem salto */
+      var destino = {
+        width: botao.offsetWidth, height: botao.offsetHeight,
+        left: retangulo.left + retangulo.width / 2 - botao.offsetWidth / 2,
+        top: retangulo.top + retangulo.height / 2 - botao.offsetHeight / 2
+      };
       var img = botao.querySelector('img');
       botao.classList.add('animando-compra');
       var clone = document.createElement('div');
@@ -5581,7 +5594,7 @@
               ((escala + 1) / 2) + ') rotateY(90deg) rotate(0deg)',
             opacity: 1, offset: 0.55 },
           { transform: 'translate(0,0) scale(1) rotateY(0deg) ' +
-              'rotate(0deg)', opacity: 1 }
+              'rotate(' + (i === 0 ? -3 : 3) + 'deg)', opacity: 1 }
         ], { duration: 450, easing: 'cubic-bezier(.2,.9,.25,1.05)',
              fill: 'forwards' });
       }
@@ -5805,27 +5818,34 @@
     });
     html += '</div>';
 
-    /* cartas compradas em evidência, na frente da mesa */
+    /* v88: cartas compradas flutuando sobre a mesa, ligeiramente
+       inclinadas (-3°/+3°, como na prévia aprovada), sem bloco,
+       fundo, moldura nem título — fica óbvio que são as cartas da
+       decisão. Ficam ali até decidir; o bloco da mão (z-index 10)
+       cobre as duas ao ser puxado para cima, sem elas voltarem
+       para o baralho. Não empurram o layout (absolutas). */
     if (myTurn && view.turnPhase === 'keep' && view.pendingDraw.length) {
       var esperandoId = (view.pendingDraw.length > 1 && ui.keepChoice != null)
         ? view.pendingDraw.filter(function (id) { return id !== ui.keepChoice; })[0]
         : null;
-      html += '<div class="compradas"><div class="compradas-titulo">' +
-        'Cartas compradas</div>' +
-        '<div class="compradas-cartas">' + view.pendingDraw.map(function (id) {
+      html += '<div class="compradas" role="group" ' +
+        'aria-label="Cartas compradas: escolha a que fica com você">' +
+        '<div class="compradas-cartas">' +
+        view.pendingDraw.map(function (id, idxComprada) {
+          var lado = idxComprada === 0 ? ' comprada-esq' : ' comprada-dir';
           /* v46: escolheu a que fica, ela sai da demonstração e o
-             lugar dela fica vazio (espaço reservado) — assim fica
-             claro que falta pegar a outra e dar destino a ela.
-             Tocar no vazio desfaz a escolha e as duas voltam. */
+             lugar dela fica vazio (espaço reservado, inclinado igual)
+             — assim fica claro que falta pegar a outra e dar destino
+             a ela. Tocar no vazio desfaz a escolha e as duas voltam. */
           if (view.pendingDraw.length > 1 && ui.keepChoice === id) {
-            return '<button class="carta-botao comprada-vazia-botao" ' +
-              'data-action="desfazer-escolha-fica" ' +
+            return '<button class="carta-botao comprada-vazia-botao' + lado +
+              '" data-action="desfazer-escolha-fica" ' +
               'aria-label="Lugar vazio da carta escolhida. ' +
               'Toque para escolher de novo">' +
               '<span class="carta vazia grande-carta comprada-vazia"></span>' +
               '</button>';
           }
-          return '<button class="carta-botao' +
+          return '<button class="carta-botao' + lado +
             (id === esperandoId ? ' esperando' : '') +
             '" data-action="escolher-fica" data-id="' + id +
             '" data-drag="comprada" data-drag-ok="1" data-longpress-card="' +
@@ -5841,8 +5861,8 @@
             '</button>';
         }).join('') + '</div>';
       if (view.pendingDraw.length === 1) {
-        html += '<button class="botao pequeno" data-action="confirmar-fica">' +
-          'Ficar com esta carta</button>';
+        html += '<button class="botao pequeno comprada-ficar" ' +
+          'data-action="confirmar-fica">Ficar com esta carta</button>';
       }
       html += '</div>';
     }
@@ -6614,13 +6634,16 @@
         '<span class="tela-com-toque">' + versoCartaHtml('tela-verso') +
         telaToqueHtml() + '</span>' + telaSetaHtml() +
         '<span class="tela-duas">' +
-        '<span class="tela-vazia"></span>' +
-        cardImg(41, 'tela-carta') + '</span>',
+        '<span class="tela-vazia tela-inclinada-esq"></span>' +
+        cardImg(41, 'tela-carta tela-inclinada-dir') + '</span>',
         'Comprar do monte',
         'Toque no baralho (o barquinho) — ele afunda de leve ao ' +
         'tocar, igual a qualquer carta: as 2 cartas saem de cima do ' +
-        'baralho e vão para o meio da tela, uma ao lado da outra, ' +
-        'com as pilhas e a sua mão ainda visíveis. Toque na ' +
+        'baralho e descem para a frente das outras cartas, uma ao ' +
+        'lado da outra e ligeiramente inclinadas, sem bloco em ' +
+        'volta — elas ficam ali até você decidir, e puxar a sua ' +
+        'mão para cima cobre as duas sem elas voltarem ao baralho. ' +
+        'Toque na ' +
         'que fica com você (ou arraste ela para a mão): ela já aparece ' +
         'na sua mão de forma <strong>tracejada</strong> — colocada ali, ' +
         'mas ainda não decidida de vez — e o lugar dela nas compradas ' +
@@ -6882,8 +6905,309 @@
         '<strong>Sair</strong> volta à tela inicial sem derrubar os ' +
         'outros: quem voltar pelo código recupera mão, pontos e vez. ' +
         'Durante o jogo, tocar no nome <strong>Sea Salt &amp; Paper</strong> ' +
-        'lá em cima abre o <strong>Como jogar</strong>.');
+        'lá em cima abre o <strong>Como jogar</strong> e o ' +
+        '<strong>Ver o vídeo</strong> — o vídeo de como jogar, com ' +
+        'capítulos e toque nas laterais para voltar ou avançar ' +
+        '10 segundos.');
   }
+
+  /* ---------- v88: vídeo "como jogar" dentro do jogo ----------
+     O vídeo (540x960, ~6,8MB) vai embutido em base64 em 8 arquivos
+     separados (video-parte-1.js … video-parte-8.js, ~1,2MB cada —
+     um arquivo só estourava o limite de tamanho do push), baixados
+     em sequência SOB DEMANDA só quando a
+     pessoa toca em "Ver o vídeo" — a página do jogo continua leve.
+     Mostra "Preparando o vídeo… X%" enquanto baixa; depois toca de
+     blob. Abrir/fechar não cancela a contagem de finalizar nem
+     perde estado da partida; o som só existe com o vídeo aberto. */
+  var VIDEO_CAPITULOS = [
+    { titulo: 'Abertura', tempo: 0 },
+    { titulo: 'O objetivo', tempo: 6.74 },
+    { titulo: 'Sua vez', tempo: 21.61 },
+    { titulo: 'Duplas e poderes', tempo: 38.72 },
+    { titulo: 'Roubaram de você', tempo: 59.50 },
+    { titulo: 'Coleções e sereias', tempo: 78.85 },
+    { titulo: 'STOP ou ÚLTIMA CHANCE', tempo: 101.05 },
+    { titulo: 'Mexendo na tela', tempo: 126.85 },
+    { titulo: 'A contagem', tempo: 147.95 },
+    { titulo: 'Jogar junto', tempo: 172.58 }
+  ];
+  var VIDEO_DURACAO = 191.6;
+  function videoTempoTexto(segundos) {
+    var total = Math.max(0, Math.floor(segundos || 0));
+    var min = Math.floor(total / 60);
+    var seg = total % 60;
+    return min + ':' + (seg < 10 ? '0' : '') + seg;
+  }
+  function videoCapitulosHtml() {
+    return '<div class="video-capitulos" role="list" ' +
+      'aria-label="Capítulos do vídeo">' +
+      VIDEO_CAPITULOS.map(function (cap) {
+        return '<button class="video-capitulo" type="button" ' +
+          'data-action="video-capitulo" data-tempo="' + cap.tempo + '">' +
+          esc(cap.titulo) + ' <span>' + videoTempoTexto(cap.tempo) +
+          '</span></button>';
+      }).join('') + '</div>';
+  }
+  function videoJogadorHtml() {
+    return '<div class="video-jogador">' +
+      '<div class="video-topo"><h2>Como jogar — vídeo</h2>' +
+      '<button class="botao pequeno fantasma video-fechar" type="button" ' +
+      'data-action="fechar-modal" aria-label="Fechar o vídeo">Fechar</button></div>' +
+      '<div class="video-palco">' +
+      '<video class="video-jogador-video" playsinline preload="auto" ' +
+      'aria-label="Vídeo animado de como jogar Sea Salt and Paper"></video>' +
+      '<button class="video-lado video-lado-esq" type="button" ' +
+      'data-video-lado="-10" aria-label="Voltar 10 segundos"></button>' +
+      '<button class="video-centro" type="button" data-video-centro="1" ' +
+      'aria-label="Tocar ou pausar o vídeo"></button>' +
+      '<button class="video-lado video-lado-dir" type="button" ' +
+      'data-video-lado="10" aria-label="Avançar 10 segundos"></button>' +
+      '<span class="video-feedback" aria-hidden="true"></span>' +
+      '<span class="video-play-icone" aria-hidden="true">▶</span>' +
+      '</div>' +
+      '<div class="video-controles">' +
+      '<button class="botao pequeno video-play" type="button" ' +
+      'data-video-centro="1" aria-label="Tocar ou pausar">▶</button>' +
+      '<span class="video-tempo">0:00 / ' + videoTempoTexto(VIDEO_DURACAO) +
+      '</span>' +
+      '<input class="video-progresso" type="range" min="0" max="' +
+      VIDEO_DURACAO + '" step="0.1" value="0" ' +
+      'aria-label="Progresso do vídeo">' +
+      '</div>' + videoCapitulosHtml() + '</div>';
+  }
+  function videoPreparandoHtml(pct) {
+    return '<div class="video-jogador"><div class="video-topo">' +
+      '<h2>Como jogar — vídeo</h2>' +
+      '<button class="botao pequeno fantasma video-fechar" type="button" ' +
+      'data-action="fechar-modal" aria-label="Fechar o vídeo">Fechar</button></div>' +
+      '<p class="video-preparando" role="status">Preparando o vídeo… ' +
+      '<span class="video-preparando-pct">' + pct + '%</span></p>' +
+      '<div class="video-preparando-trilho"><span class="video-preparando-barra" ' +
+      'style="width:' + pct + '%"></span></div></div>';
+  }
+  function videoErroHtml() {
+    return '<div class="video-jogador"><div class="video-topo">' +
+      '<h2>Como jogar — vídeo</h2>' +
+      '<button class="botao pequeno fantasma video-fechar" type="button" ' +
+      'data-action="fechar-modal" aria-label="Fechar o vídeo">Fechar</button></div>' +
+      '<p class="legenda">Não consegui preparar o vídeo agora. ' +
+      'Confira a conexão e tente de novo.</p>' +
+      '<button class="botao" type="button" ' +
+      'data-action="video-tentar-de-novo">Tentar de novo</button></div>';
+  }
+  function mostrarFeedbackVideo(texto, lado) {
+    var fb = $modal.querySelector('.video-feedback');
+    if (!fb) return;
+    fb.textContent = texto;
+    fb.className = 'video-feedback visivel ' +
+      (lado < 0 ? 'esq' : lado > 0 ? 'dir' : 'centro');
+    clearTimeout(ui.videoFeedbackTimer);
+    ui.videoFeedbackTimer = setTimeout(function () {
+      fb.classList.remove('visivel');
+    }, 650);
+  }
+  function ligarVideoJogador() {
+    var video = $modal.querySelector('video.video-jogador-video');
+    if (!video || video.dataset.ligado) return;
+    video.dataset.ligado = '1';
+    var playBotao = $modal.querySelector('.video-play');
+    var icone = $modal.querySelector('.video-play-icone');
+    var tempo = $modal.querySelector('.video-tempo');
+    var progresso = $modal.querySelector('.video-progresso');
+    function atualizar() {
+      var duracao = isFinite(video.duration) && video.duration > 0
+        ? video.duration : VIDEO_DURACAO;
+      if (tempo) tempo.textContent = videoTempoTexto(video.currentTime) +
+        ' / ' + videoTempoTexto(duracao);
+      if (progresso && document.activeElement !== progresso) {
+        progresso.max = duracao;
+        progresso.value = video.currentTime;
+      }
+      if (playBotao) playBotao.textContent = video.paused ? '▶' : '❚❚';
+      if (icone) icone.classList.toggle('visivel', video.paused);
+      var atual = 0;
+      VIDEO_CAPITULOS.forEach(function (cap, i) {
+        if (video.currentTime >= cap.tempo) atual = i;
+      });
+      $modal.querySelectorAll('.video-capitulo').forEach(function (chip, i) {
+        chip.classList.toggle('atual', i === atual);
+      });
+    }
+    function alternarPlay() {
+      if (video.paused) {
+        var promessa = video.play();
+        if (promessa && promessa.catch) promessa.catch(function () {});
+      } else video.pause();
+    }
+    $modal.querySelectorAll('[data-video-centro]').forEach(function (el) {
+      el.addEventListener('click', alternarPlay);
+    });
+    /* toque nas laterais: esquerda volta 10s, direita avança 10s */
+    $modal.querySelectorAll('[data-video-lado]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var delta = Number(el.getAttribute('data-video-lado')) || 0;
+        var duracao = isFinite(video.duration) && video.duration > 0
+          ? video.duration : VIDEO_DURACAO;
+        video.currentTime = Math.max(0,
+          Math.min(duracao, video.currentTime + delta));
+        mostrarFeedbackVideo(delta < 0 ? '−10s' : '+10s', delta);
+        atualizar();
+      });
+    });
+    if (progresso) {
+      progresso.addEventListener('input', function () {
+        video.currentTime = Number(progresso.value) || 0;
+        atualizar();
+      });
+    }
+    video.addEventListener('timeupdate', atualizar);
+    video.addEventListener('loadedmetadata', atualizar);
+    video.addEventListener('play', atualizar);
+    video.addEventListener('pause', atualizar);
+    video.addEventListener('ended', atualizar);
+    atualizar();
+  }
+  function videoBlobUrlDeBase64(b64) {
+    var binario = atob(b64);
+    var bytes = new Uint8Array(binario.length);
+    for (var i = 0; i < binario.length; i++) {
+      bytes[i] = binario.charCodeAt(i);
+    }
+    return URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' }));
+  }
+  var VIDEO_PARTES = 8;
+  /* tamanhos dos arquivos video-parte-N.js, para o progresso somado */
+  var VIDEO_PARTES_BYTES = [1174510, 1174510, 1174510, 1174510,
+    1174510, 1174510, 1174510, 1174506];
+  function baixarVideoParte(indice, aoFracao) {
+    return fetch('video-parte-' + (indice + 1) + '.js?v=88')
+      .then(function (resp) {
+        if (!resp.ok) {
+          throw new Error('video-parte-' + (indice + 1) + ' ' + resp.status);
+        }
+        if (!resp.body || !resp.body.getReader) {
+          return resp.text().then(function (texto) {
+            aoFracao(1);
+            return texto;
+          });
+        }
+        var leitor = resp.body.getReader();
+        var pedacos = [];
+        var recebido = 0;
+        var esperado = VIDEO_PARTES_BYTES[indice] || 0;
+        function ler() {
+          return leitor.read().then(function (resultado) {
+            if (resultado.done) {
+              aoFracao(1);
+              return new Blob(pedacos).text();
+            }
+            pedacos.push(resultado.value);
+            recebido += resultado.value.length;
+            if (esperado > 0) {
+              aoFracao(Math.min(1, recebido / esperado));
+            }
+            return ler();
+          });
+        }
+        return ler();
+      })
+      .then(function (texto) {
+        var script = document.createElement('script');
+        script.textContent = texto;
+        document.body.appendChild(script);
+        script.remove();
+        if (!window.SSP_VIDEO_PARTES ||
+            typeof window.SSP_VIDEO_PARTES[indice] !== 'string' ||
+            !window.SSP_VIDEO_PARTES[indice]) {
+          throw new Error('video-parte-' + (indice + 1) + ' vazia');
+        }
+      });
+  }
+  function baixarVideoDados(aoProgresso) {
+    if (window.SSP_VIDEO_B64) return Promise.resolve(window.SSP_VIDEO_B64);
+    /* partes em sequência, progresso somado de todas */
+    var cadeia = Promise.resolve();
+    for (var i = 0; i < VIDEO_PARTES; i++) {
+      (function (indice) {
+        cadeia = cadeia.then(function () {
+          return baixarVideoParte(indice, function (fracao) {
+            aoProgresso(Math.min(99, Math.floor(
+              (indice + fracao) / VIDEO_PARTES * 100)));
+          });
+        });
+      })(i);
+    }
+    return cadeia.then(function () {
+      var partes = window.SSP_VIDEO_PARTES || [];
+      for (var j = 0; j < VIDEO_PARTES; j++) {
+        if (typeof partes[j] !== 'string' || !partes[j]) {
+          throw new Error('video-parte-' + (j + 1) + ' faltando');
+        }
+      }
+      window.SSP_VIDEO_B64 = partes.join('');
+      window.SSP_VIDEO_PARTES = null; /* libera as partes, fica o todo */
+      aoProgresso(100);
+      return window.SSP_VIDEO_B64;
+    }).catch(function (erro) {
+      /* erro em qualquer parte: limpa para o "Tentar de novo"
+         baixar tudo de novo, sem reaproveitar parte quebrada */
+      window.SSP_VIDEO_PARTES = null;
+      window.SSP_VIDEO_B64 = null;
+      throw erro;
+    });
+  }
+  function openVideo(forcar) {
+    ui.videoAberto = true;
+    if (ui.videoBlobUrl && !forcar) {
+      openModal(videoJogadorHtml());
+      ui.videoAberto = true;
+      var videoPronto = $modal.querySelector('video.video-jogador-video');
+      if (videoPronto) {
+        videoPronto.src = ui.videoBlobUrl;
+        ligarVideoJogador();
+        var promessaPronta = videoPronto.play();
+        if (promessaPronta && promessaPronta.catch) {
+          promessaPronta.catch(function () {});
+        }
+      }
+      return;
+    }
+    openModal(videoPreparandoHtml(0));
+    ui.videoAberto = true;
+    if (!ui.videoCarregando || forcar) {
+      ui.videoCarregando = baixarVideoDados(function (pct) {
+        var pctEl = $modal.querySelector('.video-preparando-pct');
+        var barra = $modal.querySelector('.video-preparando-barra');
+        if (pctEl) pctEl.textContent = pct + '%';
+        if (barra) barra.style.width = pct + '%';
+      }).then(function (b64) {
+        ui.videoBlobUrl = videoBlobUrlDeBase64(b64);
+        ui.videoCarregando = null;
+        return ui.videoBlobUrl;
+      }).catch(function (erro) {
+        ui.videoCarregando = null;
+        throw erro;
+      });
+    }
+    ui.videoCarregando.then(function () {
+      if (!ui.videoAberto) return;
+      openModal(videoJogadorHtml());
+      ui.videoAberto = true;
+      var video = $modal.querySelector('video.video-jogador-video');
+      if (video) {
+        video.src = ui.videoBlobUrl;
+        ligarVideoJogador();
+        var promessa = video.play();
+        if (promessa && promessa.catch) promessa.catch(function () {});
+      }
+    }).catch(function () {
+      if (!ui.videoAberto) return;
+      openModal(videoErroHtml());
+      ui.videoAberto = true;
+    });
+  }
+
   function openRules() {
     var aba = ui.regrasAba === 'tela' ? 'tela' : 'regras';
     openModal('<h2>Como jogar</h2>' +
@@ -7835,7 +8159,8 @@
        a contagem */
     if (ev.target.closest &&
         ev.target.closest('.mao-alca, #titulo-botao, #titulo-popup, ' +
-          '.jogadores-botao, .jogadores-popup, .roubo-aviso')) return;
+          '.jogadores-botao, .jogadores-popup, .roubo-aviso, ' +
+          '.video-jogador')) return;
     var botaoReal = ev.target.closest
       ? ev.target.closest('button, a, input, select, textarea, ' +
           '[data-action]')
@@ -8112,6 +8437,17 @@
         break;
       case 'abrir-menu-titulo': alternarPopupTitulo(); break;
       case 'regras': fecharPopupTitulo(); openRules(); break;
+      case 'ver-video': fecharPopupTitulo(); openVideo(); break;
+      case 'video-tentar-de-novo': openVideo(true); break;
+      case 'video-capitulo': {
+        var videoCap = $modal.querySelector('video.video-jogador-video');
+        if (videoCap) {
+          videoCap.currentTime = Number(el.getAttribute('data-tempo')) || 0;
+          var promessaCap = videoCap.play();
+          if (promessaCap && promessaCap.catch) promessaCap.catch(function () {});
+        }
+        break;
+      }
       case 'regras-aba':
         ui.regrasAba = el.getAttribute('data-aba') === 'tela' ? 'tela' : 'regras';
         openRules();
