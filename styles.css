@@ -387,15 +387,25 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   margin: 0; background: transparent;
   border: 2px dashed var(--borda); box-shadow: none;
 }
-/* a que não fica flutua um pouco acima, esperando a pilha */
-.compradas .carta-botao.esperando { transform: translateY(-12px); }
+/* a que não fica flutua um pouco acima, esperando a pilha.
+   v70: o selo "Arraste para uma das pilhas" ficava deslocado em
+   relação à carta — o botão alargava para caber a frase numa linha
+   e a carta (bloco) encostava à esquerda. Agora carta e selo têm
+   exatamente a mesma largura (variável única, ajustada por tamanho
+   de tela abaixo) e o botão é coluna centralizada: a frase quebra
+   em duas linhas centrada na carta, sem empurrar o layout. */
+.compradas .carta-botao.esperando {
+  --esperando-carta: min(29vw, 124px);
+  transform: translateY(-12px);
+  display: flex; flex-direction: column; align-items: center;
+}
 .compradas .carta-botao.esperando .grande-carta {
-  width: min(29vw, 124px);
+  width: var(--esperando-carta);
   outline: 3px dashed var(--dourado); outline-offset: 2px;
   box-shadow: 0 14px 30px rgba(13, 42, 64, 0.45);
 }
 .esperando-selo {
-  display: inline-block; margin-top: 0.4rem; max-width: 100%;
+  display: block; margin-top: 0.4rem; width: var(--esperando-carta);
   box-sizing: border-box; text-align: center; line-height: 1.2;
   background: var(--dourado); color: #3a2a00; font-weight: 700; font-size: 0.74rem;
   border-radius: 14px; padding: 0.2rem 0.55rem;
@@ -750,7 +760,7 @@ body.arrastando { overflow: hidden; }
   /* compradas em evidência proporcionais à tela */
   .compradas { padding: 1rem 1rem 1.1rem; }
   .compradas .grande-carta { width: min(26vw, 200px); }
-  .compradas .carta-botao.esperando .grande-carta { width: min(22vw, 168px); }
+  .compradas .carta-botao.esperando { --esperando-carta: min(22vw, 168px); }
   .compradas-titulo { font-size: 1.12rem; }
 
   /* mão fixa larga, cartas maiores, sem apertar a mesa */
@@ -835,8 +845,8 @@ body.arrastando { overflow: hidden; }
   .carta-verso { width: min(17vw, 27vh, 196px); }
   .compradas { margin-top: 0.7rem; padding: 0.7rem 1rem 0.8rem; }
   .compradas .grande-carta { width: min(19vw, 30vh, 216px); }
-  .compradas .carta-botao.esperando .grande-carta {
-    width: min(16vw, 25vh, 180px);
+  .compradas .carta-botao.esperando {
+    --esperando-carta: min(16vw, 25vh, 180px);
   }
 
   /* lateral: placar compacto legível (quando aberto) */
