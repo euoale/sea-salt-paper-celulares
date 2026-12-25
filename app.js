@@ -368,6 +368,23 @@
     });
   }
 
+  /* Quem começa a próxima rodada (v116/item 133): continua a ordem que
+     estava sendo executada — começa quem iria jogar em seguida. STOP e
+     baralho acabado: o seguinte a quem encerrou/estava jogando. ÚLTIMA
+     CHANCE: quem pediu, porque depois que todos jogam a última vez a
+     vez voltaria para ele. Deriva do roundResult guardado, então até
+     salva antiga parada no fim da rodada acerta. (4 sereias encerram a
+     partida na hora: não há próxima rodada.) */
+  function nextRoundFirstIndex(state) {
+    var result = state.roundResult;
+    if (result && result.reason === 'ultima-chance') {
+      var bettor = playerIndex(state, result.bettorId || state.lastEnderId);
+      if (bettor >= 0) return bettor;
+    }
+    var ender = playerIndex(state, state.lastEnderId);
+    return ender >= 0 ? (ender + 1) % state.players.length : 0;
+  }
+
   function finishRound(state, reason, gainedById, extraById) {
     state.players.forEach(function (p) { p.total += gainedById[p.id] || 0; });
     var entries = revealEntries(state, gainedById, extraById);
@@ -623,8 +640,7 @@
         /* qualquer jogador avança para a próxima rodada */
         if (state.phase !== 'roundEnd') return err('A rodada ainda não terminou.');
         state.round++;
-        var first = (playerIndex(state, state.lastEnderId) + 1) % state.players.length;
-        startRound(state, first);
+        startRound(state, nextRoundFirstIndex(state));
         return OK;
       }
       case 'newMatch': {
@@ -1356,9 +1372,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=115 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=116 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=115#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=116#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1920,6 +1936,7 @@
     scoreCards: scoreCards, colorBonus: colorBonus,
     createGame: createGame, applyAction: applyAction, viewFor: viewFor,
     duplasDescidas: duplasDescidas, podioPartida: podioPartida,
+    nextRoundFirstIndex: nextRoundFirstIndex,
     markConnected: markConnected, allCardCount: allCardCount,
     playerPoints: playerPoints, sharkTargets: sharkTargets,
     stolenFromMe: stolenFromMe, stolenByMe: stolenByMe,
@@ -4115,7 +4132,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 115</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 116</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -4192,7 +4209,7 @@
         'data-action="entrar-sala">Entrar com link ou QR Code</button>' +
         '</div>') +
       '</div></section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 115</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 116</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5496,7 +5513,7 @@
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 115</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 116</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -7878,7 +7895,12 @@
       'alguém passar, você fica só com o seu bônus e os outros pontuam ' +
       'as cartas).</p>' +
       '<p>Se o baralho acabar no fim de uma vez sem ninguém encerrar, a ' +
-      'rodada termina e ninguém pontua.</p>';
+      'rodada termina e ninguém pontua.</p>' +
+      '<p><strong>Próxima rodada:</strong> continua a ordem da mesa — ' +
+      'começa quem iria jogar em seguida. No <strong>STOP</strong>, é o ' +
+      'jogador seguinte a quem declarou; na <strong>ÚLTIMA CHANCE</strong>, ' +
+      'é quem pediu, porque depois que todos jogam a última vez a vez ' +
+      'voltaria para ele.</p>';
   }
   function regrasTelaHtml() {
     var mao = '<span class="tela-mao">' + cardImg(1, 'tela-carta') +

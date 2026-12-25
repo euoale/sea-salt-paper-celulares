@@ -59,8 +59,10 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”** (com 1 só jogador, ou alguém desconectado, o botão fica
    claramente desativado, cinza). Na primeira rodada quem começa é quem criou a sala; nas
-   seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **89**; quem estiver numa versão antiga
+   seguintes, continua a ordem da mesa (versão 116): começa quem iria
+   jogar em seguida — no STOP, o jogador seguinte a quem declarou; na
+   ÚLTIMA CHANCE, quem pediu, porque depois que todos jogam a última
+   vez a vez voltaria para ele. A versão atual é a **116**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -329,6 +331,13 @@ cifrado. Precisa de **internet nos dispositivos**.
   ficam logo abaixo, e o placar por rodada continua no botão
   **Placar** do cabeçalho. Com movimento reduzido no aparelho, o pódio
   aparece estático, sem confetes (o som continua).
+- **Quem começa a próxima rodada** (versão 116): continua a ordem que
+  estava sendo executada — começa quem iria jogar em seguida. STOP:
+  o seguinte a quem declarou. ÚLTIMA CHANCE: quem pediu (depois que
+  todos jogam a última vez, a vez voltaria para ele). Baralho acabado:
+  o seguinte a quem estava jogando. Antes era sempre o seguinte a quem
+  encerrou, o que na ÚLTIMA CHANCE punha o seguinte ao apostador para
+  começar. As 4 sereias encerram a partida, sem próxima rodada.
 - **Código da sala só com letras** (versão 98): código novo (criar sala
   ou trocar pela setinha ↻) sai sempre com 3 letras, sem número nem
   caractere especial. Código antigo com número continua entrando, para
