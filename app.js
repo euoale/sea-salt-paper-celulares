@@ -1278,9 +1278,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=111 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=112 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=111#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=112#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2168,8 +2168,8 @@
   var legendaCaranguejoPrimeiroDesenho = true;
   function textoLegendaCaranguejo() {
     return ui.crabPile == null
-      ? 'Segure uma pilha para olhar as cartas e escolher uma'
-      : 'Toque numa carta da pilha para pegar';
+      ? 'Toque na pilha para escolher sua carta'
+      : 'Toque ou arraste a carta para a sua mão';
   }
   function esconderLegendaCaranguejo() {
     var el = document.getElementById('legenda-caranguejo');
@@ -4016,7 +4016,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 111</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 112</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -4093,7 +4093,7 @@
         'data-action="entrar-sala">Entrar com link ou QR Code</button>' +
         '</div>') +
       '</div></section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 111</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 112</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5324,7 +5324,7 @@
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 111</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 112</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5357,9 +5357,8 @@
     if (view.currentId === view.youId && view.pendingEffect &&
         view.pendingEffect.kind === 'crab') {
       return ui.crabPile == null
-        ? '🦀 Caranguejos: segure numa pilha para ver as cartas dela.'
-        : '🦀 Caranguejos: segure na pilha ' + (ui.crabPile + 1) +
-          ' para escolher a carta.';
+        ? '🦀 Toque na pilha para escolher sua carta.'
+        : '🦀 Toque ou arraste a carta para a sua mão.';
     }
     return '';
   }
@@ -6656,10 +6655,18 @@
       versoCartaHtml() +
       '</button></div>';
 
+    var crabMineMesa = myTurn && view.pendingEffect &&
+      view.pendingEffect.kind === 'crab';
     [0, 1].forEach(function (pile) {
       var cards = view.discards[pile];
       var top = cards.length ? cards[cards.length - 1] : null;
       var podePegar = podeComprar && top != null;
+      /* v112/item 129: na ação do caranguejo, tocar numa pilha já
+         abre o painel com as cartas dela (segurar continua abrindo
+         também); a outra pilha, depois de escolhida uma, continua
+         travada — tocar nela só mostra o topo e o aviso. Fora do
+         caranguejo, o toque na pilha segue como sempre. */
+      var crabToque = crabMineMesa && top != null;
       var proibida = keepPhase && empty0 !== empty1 && cards.length !== 0;
       /* esperando colocação: tocar na pilha permitida coloca a carta */
       var esperando = keepPhase && !compraDescendo &&
@@ -6685,12 +6692,16 @@
           ? '<button class="carta-botao pilha-topo' +
             (topoTroca ? ' trocar-escolha' : '') +
             '" data-action="' +
-            (esperando ? 'confirmar-fica' : mirar ? 'mirar-descarte'
+            (crabToque ? 'crab-abrir-pilha'
+              : esperando ? 'confirmar-fica' : mirar ? 'mirar-descarte'
               : topoTroca ? 'trocar-escolha' : 'pegar-descarte') +
             '" data-pile="' + pile + '" data-longpress-pile="' + pile + '"' +
             (podePegar ? ' data-drag="descarte" data-drag-ok="1"' : '') +
             ' aria-label="' + esc(cardLabel(top)) +
-            ' (segure para ampliar)">' + cardImg(top, 'pilha-carta') + '</button>'
+            (crabToque
+              ? ' (toque para escolher sua carta nesta pilha)'
+              : ' (segure para ampliar)') + '">' +
+            cardImg(top, 'pilha-carta') + '</button>'
           : (esperando || mirar)
             ? '<button class="carta-botao" data-action="' +
               (esperando ? 'confirmar-fica' : 'mirar-descarte') +
@@ -7366,29 +7377,31 @@
 
   /* Segurar numa pilha (v49): fora do caranguejo, só a carta do topo
      ampliada, com nome e ação — não é permitido olhar as pilhas de
-     descarte. No efeito dos caranguejos, segurar numa pilha já a
-     escolhe e abre de imediato o painel com TODAS as cartas dela
-     juntas (sem passo "Consultar esta pilha"); a outra pilha fica
-     bloqueada, só com o topo visível. Tocar numa carta do painel
-     forma a contagem de 3 segundos: tocar fora cancela a seleção e
-     o painel continua aberto para escolher outra; sem toque, ao
-     zerar a carta vai para a mão (secreta, resto na mesma ordem) e
-     a vez passa — com 7+ entra a contagem de 10s avisando do
-     STOP/ÚLTIMA CHANCE (v52) e com outra dupla baixável sem 7+ a vez
-     espera a decisão dele. A seleção é só
-     nesta tela: nada é replicado antes de a contagem zerar. */
+     descarte. No efeito dos caranguejos, TOCAR numa pilha (v112;
+     segurar continua valendo) já a escolhe e abre de imediato o
+     painel com TODAS as cartas dela juntas (sem passo "Consultar
+     esta pilha"); a outra pilha fica bloqueada, só com o topo
+     visível. No painel, tocar numa carta — ou arrastar ela até a
+     mão, soltando na posição indicada (v112) — forma a contagem de
+     3 segundos: tocar fora cancela a seleção e o painel continua
+     aberto para escolher outra; soltar o arrasto fora da mão não
+     toma a carta e o painel continua; sem toque, ao zerar a carta
+     vai para a mão (secreta, resto na mesma ordem) e a vez passa —
+     com 7+ entra a espera de decisão STOP/ÚLTIMA CHANCE e com
+     outra dupla baixável sem 7+ a vez espera a decisão dele. A
+     seleção é só nesta tela: nada é replicado antes de zerar. */
   function pararCrabSel() {
     if (!ui.crabSel) return;
     clearTimeout(ui.crabSel.timer);
     clearInterval(ui.crabSel.tick);
     ui.crabSel = null;
   }
-  function selecionarCrab(pile, cardId) {
+  function selecionarCrab(pile, cardId, pos) {
     /* escolheu a carta: lembretes encerrados para esta ação */
     encerrarLegendaCaranguejo();
     pararCrabSel();
-    var sel = { pile: pile, cardId: cardId, endsAt: Date.now() + 3000,
-      timer: null, tick: null };
+    var sel = { pile: pile, cardId: cardId, pos: pos == null ? null : pos,
+      endsAt: Date.now() + 3000, timer: null, tick: null };
     ui.crabSel = sel;
     sel.tick = setInterval(function () {
       var resta = Math.max(0, sel.endsAt - Date.now());
@@ -7410,8 +7423,22 @@
         return;
       }
       closeModal();
+      /* v112: arrastou a carta do painel até a mão — ela entra na
+         posição indicada pelo arrasto (reorderHand de sempre, como
+         na comprada tracejada); tocando, entra no fim da mão */
+      var ordemAntesCrab = view.yourHand.slice();
       doAction({ type: 'crabPick', pile: sel.pile, cardId: sel.cardId });
       var v = ui.view;
+      if (sel.pos != null && v && v.phase === 'playing' &&
+          v.yourHand.indexOf(sel.cardId) !== -1 &&
+          sel.pos < ordemAntesCrab.length) {
+        var ordemCrab = ordemAntesCrab.slice();
+        ordemCrab.splice(Math.max(0, sel.pos), 0, sel.cardId);
+        if (ordemCrab.join(',') !== v.yourHand.join(',')) {
+          doAction({ type: 'reorderHand', order: ordemCrab });
+          v = ui.view;
+        }
+      }
       if (v && v.phase === 'playing' && v.currentId === v.youId &&
           v.turnPhase === 'action' && !v.pendingEffect &&
           !escolhaReal(v)) {
@@ -7438,7 +7465,8 @@
         return '<button class="carta-botao crab-carta' +
           (sel && sel.cardId === id ? ' selecionada' : '') +
           '" data-action="crab-escolher" data-pile="' + pile +
-          '" data-id="' + id + '" aria-label="' + esc(cardLabel(id)) +
+          '" data-id="' + id + '" data-drag="caranguejo" ' +
+          'data-drag-ok="1" aria-label="' + esc(cardLabel(id)) +
           (idx === 0 ? ' (topo)' : '') + '">' +
           cardImg(id, 'mini-carta') +
           (idx === 0 ? '<span class="crab-topo">topo</span>' : '') +
@@ -7522,7 +7550,7 @@
       'o efeito e, com 7+ pontos, declare o fim da rodada.</p>' +
       '<p><strong>As pilhas de descarte não podem ser olhadas:</strong> ' +
       'só a carta do topo é visível. A única exceção é a dupla de ' +
-      'caranguejos: segure numa pilha e ela abre inteira só para ' +
+      'caranguejos: toque numa pilha e ela abre inteira só para ' +
       'você, sem embaralhar; pegue qualquer carta, sem mostrar aos ' +
       'outros — o resto volta na mesma ordem e a outra pilha ' +
       'continua fechada.</p>' +
@@ -7655,22 +7683,28 @@
         'Pressione e segure numa carta da pilha, da sua mão ou das ' +
         'compradas para ver ela grande, com o nome e o que a dupla ' +
         'dela faz. Na pilha, fora do caranguejo, só a carta do topo ' +
-        'aparece — as de baixo ninguém olha. Toque na tela para ' +
-        'fechar.') +
+        'aparece — as de baixo ninguém olha; durante o caranguejo, ' +
+        'tocar na pilha já abre as cartas dela (veja abaixo). Toque ' +
+        'na tela para fechar.') +
       telaPassoHtml(
         '<span class="tela-crab">' + cardImg(24, 'tela-carta') +
         cardImg(18, 'tela-carta tela-crab-escolhida') +
         cardImg(43, 'tela-carta') + telaToqueHtml() + '</span>',
         'Caranguejos: pegar do descarte',
         'Baixou a dupla de caranguejos, uma <strong>legenda ' +
-        'momentânea</strong> no topo lembra o que fazer (e volta se ' +
-        'você ficar parado). <strong>Segure numa ' +
-        'pilha</strong>: ela já abre mostrando <strong>todas as ' +
+        'momentânea</strong> no topo lembra o que fazer — “Toque na ' +
+        'pilha para escolher sua carta” — e volta se você ficar ' +
+        'parado. <strong>Toque numa pilha</strong> (segurar também ' +
+        'abre): ela já abre mostrando <strong>todas as ' +
         'cartas dela juntas</strong>, e a outra pilha fica fechada. ' +
-        'Toque na carta que você quer: forma a <strong>contagem de ' +
+        '<strong>Toque na carta que você quer ou arraste ela até a ' +
+        'sua mão</strong>, soltando na posição onde ela deve entrar: ' +
+        'forma a <strong>contagem de ' +
         '3 segundos</strong> — tocando fora, cancela e você escolhe ' +
-        'outra ali mesmo; sem tocar, a carta vai para a sua mão sem ' +
-        'ninguém ver qual foi. Feita a ação, <strong>entra a ' +
+        'outra ali mesmo; soltar o arrasto fora da mão não toma a ' +
+        'carta e o painel continua aberto; sem tocar, a carta vai ' +
+        'para a sua mão sem ninguém ver qual foi. Feita a ação, ' +
+        '<strong>entra a ' +
         'contagem que passa a vez</strong> — sem botão de finalizar ' +
         'esperando; com <strong>7+ pontos</strong>, espera você ' +
         'decidir entre <strong>STOP</strong>, <strong>ÚLTIMA ' +
@@ -8675,6 +8709,7 @@
     var view = ui.view;
     var tipo = alvo.getAttribute('data-drop');
     if (drag.kind === 'descarte') return tipo === 'mao';
+    if (drag.kind === 'caranguejo') return tipo === 'mao';
     if (drag.kind === 'comprada') {
       if (tipo === 'mao') return true;
       if (tipo === 'pilha' && view.pendingDraw.length > 1) {
@@ -8809,6 +8844,26 @@
           }
         });
       if (melhor) return melhor;
+      return null;
+    }
+    if (drag.kind === 'caranguejo') {
+      /* v112: o painel é um modal por cima da mão — o ponto do dedo
+         cairia no véu do modal, não na mão. O alvo é geométrico:
+         dedo dentro do retângulo da mão ou qualquer parte da carta
+         arrastada sobre ele (como pegar do descarte). Durante o
+         arrasto o véu clareia (classe no modal) para a mão, o
+         destaque e a barrinha aparecerem. */
+      var maoCrab = document.querySelector('[data-drop="mao"]');
+      if (maoCrab && dropValido(drag, maoCrab)) {
+        var cCrab = retanguloArrasto(drag, x, y);
+        var mCrab = maoCrab.getBoundingClientRect();
+        if ((x >= mCrab.left && x <= mCrab.right &&
+             y >= mCrab.top && y <= mCrab.bottom) ||
+            (cCrab.left < mCrab.right && cCrab.right > mCrab.left &&
+             cCrab.top < mCrab.bottom && cCrab.bottom > mCrab.top)) {
+          return maoCrab;
+        }
+      }
       return null;
     }
     if (drag.kind === 'descarte') {
@@ -8986,6 +9041,7 @@
       dragState.origem.classList.remove('arrastando-origem');
     }
     document.body.classList.remove('arrastando');
+    if ($modal) $modal.classList.remove('crab-arrastando');
     limparDestaques();
     dragState = null;
   }
@@ -9047,6 +9103,16 @@
         peSoltar.targetId === view.youId);
       doAction({ type: embaralhandoSoltar ? 'sharkShuffle' : 'reorderHand',
         order: ordem });
+      return;
+    }
+    if (drag.kind === 'caranguejo') {
+      /* v112: soltou sobre a mão — forma a mesma contagem de 3s do
+         toque, guardando a posição indicada; soltou fora, não toma
+         a carta e o painel continua aberto para escolher outra */
+      if (alvo && alvo.getAttribute('data-drop') === 'mao') {
+        selecionarCrab(drag.pile, drag.id,
+          insercaoComprada(x, y).index);
+      }
       return;
     }
     if (!dropValido(drag, alvo)) return;
@@ -9143,8 +9209,20 @@
          embaralhando no roubo, qualquer direção pega direto. */
       var travaRecolhida = dragState.modo === 'reordenar' &&
         !dragState.embaralhando && !ui.maoExpandida;
-      if (dx * dx + dy * dy < (travaRecolhida ? 121 : 64)) {
+      /* v112: no painel do caranguejo a decisão espera 12px —
+         para cima rola a grade, para baixo/lado pega a carta */
+      var limiarArrasto = travaRecolhida ? 121
+        : dragState.kind === 'caranguejo' ? 144 : 64;
+      if (dx * dx + dy * dy < limiarArrasto) {
         return; // ainda é toque / direção não decidida
+      }
+      if (dragState.kind === 'caranguejo' && !dragState.rolando &&
+          dy < -12 && Math.abs(dy) > Math.abs(dx)) {
+        /* v112: arrastar para cima dentro do painel rola a grade
+           para ver as cartas de baixo (a grade não rola sozinha com
+           touch-action: none do arrasto); para baixo/lado pega a
+           carta para levar à mão, que fica embaixo */
+        dragState.rolando = true;
       }
       if (dragState.modo === 'reordenar' && !dragState.rolando) {
         var pegou = dragState.embaralhando ? true
@@ -9154,6 +9232,15 @@
       }
       if (dragState.rolando) {
         ev.preventDefault();
+        if (dragState.kind === 'caranguejo') {
+          var gradeCrab = document.querySelector('.crab-grade');
+          if (gradeCrab) {
+            gradeCrab.scrollTop -= ev.clientY - dragState.lastY;
+          }
+          dragState.lastX = ev.clientX;
+          dragState.lastY = ev.clientY;
+          return;
+        }
         var cartasEl = document.querySelector('.mao-rolavel');
         if (cartasEl) {
           if (ui.maoExpandida) {
@@ -9168,6 +9255,9 @@
       }
       dragState.ativo = true;
       document.body.classList.add('arrastando');
+      if (dragState.kind === 'caranguejo' && $modal) {
+        $modal.classList.add('crab-arrastando');
+      }
       dragState.origem.classList.add('arrastando-origem');
       if (dragState.imgSrc) {
         var ghost = document.createElement('img');
@@ -9213,7 +9303,8 @@
       } else {
         mostrarInsercao(insercaoMao(ev.clientX, ev.clientY));
       }
-    } else if (dragState.kind === 'comprada') {
+    } else if (dragState.kind === 'comprada' ||
+        dragState.kind === 'caranguejo') {
       /* v91: sobre a mão, destaque do bloco + barrinha mostrando
          onde a tracejada vai encaixar, sem piscar ao mexer dentro
          dela; sobre a pilha, destaque da pilha como antes */
@@ -9944,6 +10035,17 @@
           }
         }
         render();
+        break;
+      case 'crab-abrir-pilha':
+        /* v112: toque na pilha durante o caranguejo já abre o painel
+           com as cartas dela (a outra pilha, já escolhida uma, só
+           mostra o topo e o aviso, dentro do openPileZoom) */
+        if (ui.view && ui.view.phase === 'playing' &&
+            ui.view.currentId === ui.view.youId &&
+            ui.view.pendingEffect &&
+            ui.view.pendingEffect.kind === 'crab') {
+          openPileZoom(Number(pile));
+        }
         break;
       case 'crab-escolher':
         /* tocou numa carta do painel: forma a contagem de 3s */

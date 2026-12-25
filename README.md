@@ -274,15 +274,15 @@ cifrado. Precisa de **internet nos dispositivos**.
   comprada do baralho”) aparece rapidinho **acima da mão, só para
   quem usou** (os outros não veem), sem bloquear toques, e some
   sozinha em ~1,6s; usar peixes de novo reexibe.
-- **Legenda do caranguejo** (versão 109): ao baixar a dupla de
-  caranguejos, uma **legenda momentânea** logo abaixo do cabeçalho
-  (“Segure uma pilha para olhar as cartas e escolher uma”) aparece
-  **só para quem está com a ação**, sem bloquear toques, e some em
-  ~3s. Se ele não fizer nenhuma ação, ela **reaparece após 30s,
-  depois +1min, depois +2min — e para** (não fica constante).
+- **Legenda do caranguejo** (versão 109; frase nova na versão 112):
+  ao baixar a dupla de caranguejos, uma **legenda momentânea** logo
+  abaixo do cabeçalho (“Toque na pilha para escolher sua carta”)
+  aparece **só para quem está com a ação**, sem bloquear toques, e
+  some em ~3s. Se ele não fizer nenhuma ação, ela **reaparece após
+  30s, depois +1min, depois +2min — e para** (não fica constante).
   Abrir/fechar o painel ou cancelar uma seleção conta como ação e
-  reinicia a espera (no painel, o texto vira “Toque numa carta da
-  pilha para pegar”); escolher a carta encerra os lembretes.
+  reinicia a espera (no painel, o texto vira “Toque ou arraste a
+  carta para a sua mão”); escolher a carta encerra os lembretes.
 - **O descarte só aparece para os outros quando a jogada termina**
   (versão 96): enquanto a contagem de 3 segundos corre, a espera dos
   7+, a pilha na tela dos
@@ -319,11 +319,17 @@ cifrado. Precisa de **internet nos dispositivos**.
   tela, com
   o nome (tipo e cor) e o que a dupla dela faz. **Não pode olhar as
   pilhas de descarte: só a carta do topo é visível.** A exceção é a dupla
-  de caranguejos: segure numa pilha e ela já abre mostrando **todas as
+  de caranguejos: **toque numa pilha** (versão 112; segurar também
+  abre) e ela já abre mostrando **todas as
   cartas dela juntas** num painel **centralizado na tela**, com a
   grade de cartas centralizada dentro dele (a outra pilha fica
-  fechada, só com o topo visível). Toque na carta que você quer: forma a **contagem de 3
+  fechada, só com o topo visível). **Toque na carta que você quer ou
+  arraste ela até a sua mão**, soltando na posição onde ela deve
+  entrar (arrastando, o véu do painel clareia para a mão e a
+  barrinha de encaixe aparecerem; arrastar para cima dentro do
+  painel rola a grade): forma a **contagem de 3
   segundos** — tocando fora, cancela e dá para escolher outra ali mesmo;
+  soltar o arrasto fora da mão não toma a carta e o painel continua;
   sem tocar, a carta vai para a sua mão sem mostrar aos outros e o resto
   volta na mesma ordem; feita a ação, entra a contagem que passa
   a vez, sem botão de finalizar esperando (com 7+, a decisão

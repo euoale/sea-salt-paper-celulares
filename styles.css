@@ -866,6 +866,12 @@ body.arrastando { overflow: hidden; }
   margin: 0.7rem 0 0.15rem;
 }
 .carta-ampliada-acao { font-size: 1.05rem; line-height: 1.45; margin: 0 0 0.6rem; }
+/* v112/item 129: arrastando a carta do painel até a mão, o véu do
+   modal clareia e o painel fica translúcido — a mão, o destaque do
+   alvo e a barrinha de encaixe aparecem embaixo; o fantasma da
+   carta (z-index 40) segue o dedo por cima de tudo */
+.modal.crab-arrastando { background: rgba(13, 42, 64, 0.18); }
+.modal.crab-arrastando .modal-caixa { opacity: 0.35; }
 /* v49: painel do caranguejo — todas as cartas da pilha juntas, em
    grade rolável; tocar numa forma a contagem de 3s no próprio painel */
 .crab-painel { text-align: center; }
