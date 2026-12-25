@@ -20,10 +20,15 @@ cifrado. Precisa de **internet nos dispositivos**.
 ## Como jogar
 
 1. Uma pessoa abre o link, escreve o nome e toca em **“Criar sala”**.
-2. Na sala aparece um **convite único**: um **código curto da sala**
-   (5 letras e números, ex.: `K7QX2`), um QR Code e um link. O mesmo convite
-   vale para todos os jogadores (até 4 no total), e o código é o mesmo ao
-   retomar uma partida salva.
+2. Na sala aparece primeiro o **código curto da sala** (5 letras e números,
+   ex.: `K7QX2`), com quem já entrou logo abaixo. O QR Code não aparece de
+   cara: só tocando em **“Mostrar QR Code”** (tocando de novo, esconde). O
+   endereço do link também não fica exposto: está escrito só **“Link do
+   convite”** e tocar nele já copia o link para a área de transferência,
+   para colar e enviar a alguém (o endereço só aparece se a cópia falhar).
+   É o mesmo convite para todos os jogadores (até 4 no total), e o código é
+   o mesmo ao retomar uma partida salva. Vale também no pop-up de convite
+   da mesa.
 3. Cada jogador digita só o **código** na tela inicial do jogo, lê o QR Code
    com a câmera do dispositivo **ou** recebe o link: o jogo abre direto na tela
    do convite — é só tocar no nome (ou escrever e tocar em **“Entrar na
@@ -37,7 +42,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **38**; quem estiver numa versão antiga
+   anterior. A versão atual é a **39**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 

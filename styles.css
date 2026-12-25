@@ -23,8 +23,10 @@
   --verde: #1e8a5a;
   --laranja: #d96f1e;
   --roxo: #6a4aa8;
-  --desabilitado: #93a7ad;
-  --alerta-desabilitado: #dfa3b1;
+  /* v39: desabilitado legível também no claro (antes branco sobre
+     #93a7ad dava 2,51:1 e sobre #dfa3b1, 2,10:1) */
+  --desabilitado: #667a83;
+  --alerta-desabilitado: #b45a70;
   --selo-alerta-fundo: #fbe0e7;
   --selo-vez-fundo: #fbeec3;
   --selo-vez-texto: #7a5200;
@@ -702,11 +704,17 @@ h1, h2 { color: var(--azul-escuro); }
 .botao.grande:active { filter: brightness(0.92); }
 .botao.secundario { border-color: var(--roxo); color: var(--roxo); }
 :root[data-tema="escuro"] .botao.secundario { color: #c4aef0; border-color: #8a6fd0; }
-/* v31: botão grande secundário ("Entrar com link ou QR Code") no mesmo
-   verde do "Criar sala" — antes o texto roxo sobre o fundo verde ficava
-   difícil de enxergar */
-.botao.grande.secundario { background: var(--verde); color: #fff; border: none; }
-.botao.grande.secundario:disabled { background: var(--desabilitado); color: #fff; }
+/* v39: "Entrar com link ou QR Code" e "Entrar pelo convite" usam a
+   mesma classe do "Criar sala" (botao grande), sem regra paralela. A
+   regra da v31 (.botao.grande.secundario) perdia no tema escuro para
+   :root[data-tema="escuro"] .botao.secundario, de especificidade maior:
+   o texto voltava a ser roxo claro (#c4aef0) sobre o verde (#35b57c),
+   contraste de só 1,32:1 — por isso continuava difícil de ler. E como
+   branco sobre o verde do tema escuro também é fraco (2,61:1), o fundo
+   dos botões grandes no escuro é um verde mais fechado (5,33:1), igual
+   para "Criar sala" e "Entrar com link ou QR Code". No claro, branco
+   sobre #1e8a5a dá 4,34:1 nos dois. */
+:root[data-tema="escuro"] .botao.grande { background: #1c7a4d; }
 .codigo-sala-destaque {
   background: var(--dourado-fundo); border: 2px dashed var(--dourado);
   border-radius: 14px; padding: 0.6rem 0.8rem; margin-bottom: 0.6rem;
@@ -1046,3 +1054,8 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   border: 1.5px solid var(--borda);
   vertical-align: -0.08em;
 }
+
+/* --- v39: convite começa pelo código; QR Code só ao tocar em
+   "Mostrar QR Code" e "Link do convite" copia sem mostrar o endereço --- */
+.convite-acoes { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.7rem; }
+.convite-acoes .botao { width: auto; flex: 1 1 auto; margin-top: 0; }

@@ -1180,9 +1180,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=38 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=39 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=38#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=39#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1753,7 +1753,14 @@
     /* pop-up "de onde vêm seus pontos" aberto (só interface): tocar nos
        pontos da barra da mão abre; se os pontos mudarem com ele aberto,
        o conteúdo se atualiza no redesenho */
-    pontosAberto: false
+    pontosAberto: false,
+    /* convite (sala e pop-up): o código aparece primeiro e o QR Code só
+       quando ele toca em "Mostrar QR Code" (só interface); linkCopiado
+       marca o retorno curto no botão "Link do convite" e linkManual só
+       mostra o endereço se a cópia falhar no navegador */
+    qrAberto: false,
+    linkCopiado: false,
+    linkManual: false
   };
   try {
     var corGuardada = localStorage.getItem('ssp-cor');
@@ -2304,14 +2311,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 38.');
+            'recarregar a página — todos precisam estar na versão 39.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 38).' }).then(function (t) {
+                'entrar na sala (versão 39).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2567,7 +2574,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 38 — versões antigas não entram na mesma partida.' +
+              'versão 39 — versões antigas não entram na mesma partida.' +
               (savedGameV18() || savedLegacyGame()
                 ? ' Sua partida salva continua guardada neste dispositivo.'
                 : '') + '</p>' +
@@ -2730,8 +2737,13 @@
       'Quem já entrou: ' + ui.view.players.length + ' de 4</p>' +
       '<div class="chips-entrou">' + chips + '</div></div>';
   }
+  /* Bloco do convite (sala e pop-up da mesa): primeiro o código da sala,
+     com quem já entrou logo abaixo; o QR Code não aparece de cara — só
+     quando ele toca em "Mostrar QR Code" — e o endereço do link não fica
+     exposto: está escrito só "Link do convite" e tocar nele já copia o
+     link para a área de transferência. O endereço só aparece se a cópia
+     falhar no navegador, para copiar manualmente. */
   function inviteBlockHtml() {
-    var link = inviteLink();
     var code = ui.relay && ui.relay.roomCode;
     return (code
         ? '<div class="codigo-sala-destaque"><span>Código da sala</span>' +
@@ -2739,18 +2751,42 @@
           '<p class="legenda">Quem for jogar pode digitar esse código na ' +
           'tela inicial do jogo, ler o QR Code com a câmera do dispositivo ou ' +
           'receber o link. O mesmo convite vale para todos os jogadores.</p>'
-        : '<p class="legenda">Quem for jogar lê este QR Code com a câmera do ' +
+        : '<p class="legenda">Quem for jogar lê o QR Code com a câmera do ' +
           'dispositivo (abre o jogo já com o convite) ou recebe o link. O mesmo ' +
           'convite vale para todos os jogadores.</p>') +
-      '<canvas id="qr-canvas" class="qr"></canvas>' +
       joinedPlayersHtml() +
-      '<label class="rotulo">Link do convite:</label>' +
-      '<textarea id="codigo-mostrar" class="codigo" readonly rows="3">' +
-      esc(link) + '</textarea>' +
-      '<button class="botao secundario" data-action="copiar-codigo">' +
-      'Copiar link do convite</button>';
+      '<div class="convite-acoes">' +
+      '<button class="botao secundario" data-action="alternar-qr" ' +
+      'aria-expanded="' + (ui.qrAberto ? 'true' : 'false') + '">' +
+      (ui.qrAberto ? 'Esconder QR Code' : 'Mostrar QR Code') + '</button>' +
+      '<button class="botao secundario" data-action="copiar-link-convite">' +
+      (ui.linkCopiado ? 'Link copiado ✓' : 'Link do convite') + '</button>' +
+      '</div>' +
+      (ui.qrAberto ? '<canvas id="qr-canvas" class="qr"></canvas>' : '') +
+      (ui.linkManual
+        ? '<label class="rotulo">Copie o link do convite:</label>' +
+          '<textarea id="codigo-mostrar" class="codigo" readonly rows="3">' +
+          esc(inviteLink()) + '</textarea>'
+        : '');
   }
-  function openInviteModal() {
+  /* Redesenha o convite onde ele estiver (pop-up aberto ou sala),
+     mantendo o QR Code aberto/fechado como ele deixou. */
+  function refreshInvite() {
+    if (ui.conviteAberto && $modal.classList.contains('aberto')) {
+      openInviteModal(true);
+    } else {
+      render();
+    }
+    if (ui.qrAberto) showQr(inviteLink());
+  }
+  function openInviteModal(manter) {
+    if (!manter) {
+      /* abrir o convite de novo volta ao começo: código primeiro, sem QR
+         Code de cara e sem o retorno da cópia anterior */
+      ui.qrAberto = false;
+      ui.linkCopiado = false;
+      ui.linkManual = false;
+    }
     ui.conviteAberto = true;
     openModal('<h2>Convite para a sala</h2>' +
       (ui.relayStatus === 'conectado' ? '' :
@@ -2758,7 +2794,7 @@
         'assim que conectar.</p>') +
       inviteBlockHtml() +
       '<button class="botao fantasma" data-action="fechar-modal">Fechar</button>');
-    showQr(inviteLink());
+    if (ui.qrAberto) showQr(inviteLink());
   }
   function acceptInvite(text) {
     var invite;
@@ -2896,7 +2932,7 @@
       '<label class="rotulo">Link do convite:</label>' +
       '<textarea id="convite-colar" class="codigo" rows="3" ' +
       'placeholder="Cole o link do convite aqui"></textarea>' +
-      '<button class="botao grande secundario" data-action="confirmar-convite">' +
+      '<button class="botao grande" data-action="confirmar-convite">' +
       'Entrar pelo convite</button>' +
       '<button class="botao secundario" data-action="ler-convite">' +
       'Ler QR Code do convite</button>' +
@@ -2947,7 +2983,7 @@
     atualizarBotaoPlacar();
     /* convite aberto: atualiza quem entrou sem fechar o QR Code */
     if (ui.conviteAberto && $modal.classList.contains('aberto')) {
-      openInviteModal();
+      openInviteModal(true);
     }
     if (!ui.role || !ui.view) return renderHome();
     if (ui.view.phase === 'lobby') return renderLobby();
@@ -2982,7 +3018,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 38</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 39</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3039,11 +3075,11 @@
       '<h2 class="caminho-titulo">Entrar numa sala</h2>' +
       '<p class="legenda">Já tem o código da sala? Digite aqui:</p>' +
       codeEntryHtml() +
-      '<button class="botao grande secundario" data-action="entrar-sala">' +
+      '<button class="botao grande" data-action="entrar-sala">' +
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + continueHtml + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 38</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 39</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -3162,8 +3198,8 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 38</p>';
-    showQr(inviteLink());
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 39</p>';
+    if (ui.qrAberto) showQr(inviteLink());
   }
 
   function instructionHtml(view) {
@@ -3785,7 +3821,7 @@
     }
 
     html += regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 38</p>' +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 39</p>' +
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
          vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';
@@ -4338,6 +4374,8 @@
     ui.peer = null;
     ui.pendingInvite = null; ui.disconnected = false;
     ui.selected = []; ui.keepChoice = null;
+    /* próxima sala começa pelo código, sem QR Code de cara */
+    ui.qrAberto = false; ui.linkCopiado = false; ui.linkManual = false;
     limparHashConvite();
     closeModal();
     renderHome();
@@ -4524,18 +4562,46 @@
       case 'regras': openRules(); break;
       case 'fechar-modal': closeModal(); break;
       case 'fechar-roubo': closeModal(); break;
-      case 'copiar-codigo': {
-        var ta = document.getElementById('codigo-mostrar');
-        if (ta) {
+      case 'alternar-qr':
+        ui.qrAberto = !ui.qrAberto;
+        refreshInvite();
+        break;
+      case 'copiar-link-convite': {
+        /* tocar em "Link do convite" já copia o endereço, sem mostrá-lo;
+           só se a cópia falhar é que o link aparece para copiar na mão */
+        var linkConvite = inviteLink();
+        var copiou = function () {
+          ui.linkCopiado = true;
+          ui.linkManual = false;
+          refreshInvite();
+          toast('Link copiado.');
+        };
+        var copiaManual = function () {
+          ui.linkCopiado = false;
+          ui.linkManual = true;
+          refreshInvite();
+          var ta = document.getElementById('codigo-mostrar');
+          if (ta) ta.select();
+          toast('Copie o link do convite.');
+        };
+        var copiaAntiga = function () {
+          var ta = document.createElement('textarea');
+          ta.value = linkConvite;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
           ta.select();
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(ta.value).then(function () {
-              toast('Código copiado.');
-            }).catch(function () { toast('Selecione e copie o código.'); });
-          } else {
-            try { document.execCommand('copy'); toast('Código copiado.'); }
-            catch (e) { toast('Selecione e copie o código.'); }
-          }
+          var ok = false;
+          try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+          ta.remove();
+          if (ok) copiou(); else copiaManual();
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(linkConvite).then(copiou)
+            .catch(copiaAntiga);
+        } else {
+          copiaAntiga();
         }
         break;
       }
