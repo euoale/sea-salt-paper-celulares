@@ -47,7 +47,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **53**; quem estiver numa versão antiga
+   anterior. A versão atual é a **54**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -82,34 +82,38 @@ cifrado. Precisa de **internet nos dispositivos**.
   nada, a vez passa sozinha; **tocar em qualquer parte da tela desfaz**
   (a carta volta para onde estava e a vez continua sua, sem som/brilho
   de vez nova). A passagem só acontece ao zerar, então os outros nunca
-  veem a vez passar e voltar. Com dupla para baixar e sem 7+, a contagem
-  não começa até você resolver a escolha; enquanto espera ainda dá para
-  **trocar a escolha** tocando na carta comprada ou na que foi para a
-  pilha (as duas voltam para a frente), e apertar **“Finalizar jogada”**
-  nesse estado entra na contagem de 3 segundos (o toque volta para a
-  escolha). Com **7+ pontos** (STOP/ÚLTIMA CHANCE disponíveis, mesmo
-  tendo dupla também), a contagem de finalização é de **5 segundos** e o
-  aviso diz que você pode usar **STOP** ou **ÚLTIMA CHANCE**: tocar em
-  qualquer parte da tela cancela a contagem e volta para a escolha, sem
-  desfazer a compra; sem tocar, a vez passa ao zerar. Vale ao descartar
-  a comprada, pegar do descarte, pegar a carta do caranguejo e apertar
-  “Finalizar jogada”. Na última vez da ÚLTIMA CHANCE de outro jogador,
-  onde declarar não é opção, nada muda. A última carta
+  veem a vez passar e voltar. **Não há botão “Finalizar jogada”**: a vez
+  passa sempre pela contagem. Com dupla para baixar e sem 7+, a faixa
+  **Usar**/**Agora não** segura a contagem até você resolver a escolha —
+  “Agora não” entra na contagem de 3 segundos; enquanto espera ainda dá
+  para **trocar a escolha** tocando na carta comprada ou na que foi para
+  a pilha (as duas voltam para a frente). Com **7+ pontos**
+  (STOP/ÚLTIMA CHANCE disponíveis, mesmo tendo dupla também), a contagem
+  de finalização é de **5 segundos** e o aviso diz que você pode usar
+  **STOP** ou **ÚLTIMA CHANCE**: tocar em qualquer parte da tela cancela
+  a contagem e volta para a escolha, sem desfazer a compra; se você não
+  declarar nem baixar dupla, a contagem volta depois de um respiro curto
+  (4 segundos) e a vez passa se não tocar de novo. Vale ao descartar a
+  comprada, pegar do descarte e pegar a carta do caranguejo. Na última
+  vez da ÚLTIMA CHANCE de outro jogador, onde declarar não é opção, nada
+  muda. A última carta
   que você juntou à mão — comprada e mantida, pegada do descarte, roubada
   ou vinda do caranguejo/peixe — fica com um **anel dourado** em volta,
   só na sua tela; ao juntar outra, a marca passa para ela.
 - Para baixar uma dupla, **arraste uma carta sobre a outra** na mão (ou toque
   nas duas). Se você tiver uma dupla, uma faixa discreta acima da mão sugere
-  usar o recurso — “Agora não” dispensa o aviso nesta vez.
+  usar o recurso — “Agora não” dispensa o aviso e entra na contagem que
+  passa a vez.
 - Pegou do descarte sem querer? Toque em qualquer parte da tela durante a
   contagem de 3 segundos e a carta volta para a pilha. Com dupla para
   baixar (sem 7+) ou depois de cancelar a contagem de 5 segundos dos 7+,
   antes de baixar dupla ainda dá para **arrastar a carta de volta para a
   pilha** (ou tocar em “Devolver à pilha”) e comprar de novo.
 - Depois de baixar dupla e não querer mais nada, a contagem de 3 segundos
-  finaliza sozinha; tocar nela cancela a finalização automática e o botão
-  **“Finalizar jogada”** volta. Declarar STOP/ÚLTIMA CHANCE e baixar dupla
-  não têm contagem de desfazer.
+  finaliza sozinha; tocar nela cancela a finalização automática e abre um
+  respiro curto para decidir — se não declarar nem baixar outra dupla, a
+  contagem recomeça sozinha e a vez passa. Declarar STOP/ÚLTIMA CHANCE e
+  baixar dupla não têm contagem de desfazer.
 - **Modo escuro:** botão no topo da tela; começa seguindo o sistema do
   dispositivo e a escolha fica guardada naquele aparelho.
 - **Segure numa carta da pilha ou da sua mão** (também vale nas compradas
@@ -185,7 +189,7 @@ cifrado. Precisa de **internet nos dispositivos**.
     e pegue qualquer carta, sem mostrar aos outros (o resto volta na
     mesma ordem). Fora isso, não pode olhar as pilhas: só o topo é visível.
   - **Barcos:** jogue outra vez em seguida — a nova vez começa na hora
-    de baixar a dupla, sem apertar “Finalizar jogada”.
+    de baixar a dupla.
   - **Peixes:** compre 1 carta do baralho.
   - **Tubarão + nadador:** escolha o oponente vendo quantas cartas cada
     um tem — com um oponente só (partida de 2, ou os outros
