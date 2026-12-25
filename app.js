@@ -262,13 +262,14 @@
       cards: [cardId == null ? null : cardId]
     };
   }
-  /* Descarte ainda não finalizado (v96, item 111): quem comprou 2 e
-     descartou 1 já pôs a carta na pilha no estado, mas para os OUTROS
-     ela só aparece quando a jogada termina (contagem zera, Finalizar,
-     declarar, barco = vez nova). A janela é o próprio lastDraw da
-     compra: ele vive até o fim da vez; baixar dupla/efeito o "sela"
-     (sealed: não dá mais para trocar a escolha, mas o descarte segue
-     escondido dos outros até finalizar). Quem descartou vê normal. */
+  /* Descarte ainda não finalizado (v96, item 111; v114, item 131):
+     quem comprou 2 e descartou 1 já pôs a carta na pilha no estado,
+     mas ela só aparece na pilha — para TODOS, inclusive quem
+     descartou — quando a jogada termina (contagem de 3s zera,
+     Finalizar, declarar, barco = vez nova). A janela é o próprio
+     lastDraw da compra: ele vive até o fim da vez; baixar
+     dupla/efeito o "sela" (sealed: não dá mais para trocar a
+     escolha, mas o descarte segue escondido até finalizar). */
   function pendingDiscard(state) {
     var ld = state.lastDraw;
     if (state.phase !== 'playing' || state.turnPhase !== 'action' || !ld ||
@@ -279,7 +280,7 @@
     return ld;
   }
   /* Baixar dupla/efeito sela a escolha (sem trocar mais), mas não
-     finaliza a jogada: o descarte continua escondido dos outros. */
+     finaliza a jogada: o descarte continua escondido de todos. */
   function sealLastDraw(state) {
     if (state.lastDraw && state.lastDraw.kind === 'deck') {
       state.lastDraw.sealed = true;
@@ -1092,11 +1093,11 @@
     /* salva antiga guardava a carta pega com caranguejos na faixinha;
        ela é escondida e não aparece para ninguém */
     if (/^pegou uma carta do descarte/.test(ra.lines[i])) card = null;
-    /* v96: descarte ainda não finalizado não aparece na faixinha dos
-       outros (nem miniatura); quem descartou vê a própria. Ao
-       finalizar, a mesma entrada passa a mostrar a carta. */
+    /* v96/v114: descarte ainda não finalizado não aparece na
+       faixinha de ninguém (nem miniatura), nem de quem descartou.
+       Ao finalizar, a mesma entrada passa a mostrar a carta. */
     var pend = pendingDiscard(state);
-    if (pend && viewerId !== pend.playerId && card === pend.discardedId) {
+    if (pend && card === pend.discardedId) {
       card = null;
     }
     return {
@@ -1130,11 +1131,12 @@
     var me = findPlayer(state, playerId);
     var assigned = assignedPlayerColors(state);
     var current = state.players[state.current];
-    /* v96: para quem não descartou, a pilha continua como estava até
-       a jogada terminar (topo anterior, ou vazia se estava vazia) */
+    /* v96/v114: para todo mundo, inclusive quem descartou, a pilha
+       continua como estava até a jogada terminar (topo anterior, ou
+       vazia se estava vazia, com a contagem correspondente) */
     var pendDesc = pendingDiscard(state);
     var discardsView = [state.discards[0].slice(), state.discards[1].slice()];
-    if (pendDesc && playerId !== pendDesc.playerId) {
+    if (pendDesc) {
       var pilhaView = discardsView[pendDesc.pile];
       var idxDesc = pilhaView.lastIndexOf(pendDesc.discardedId);
       if (idxDesc !== -1) pilhaView.splice(idxDesc, 1);
@@ -1291,9 +1293,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=113 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=114 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=113#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=114#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -4045,7 +4047,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 113</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 114</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -4122,7 +4124,7 @@
         'data-action="entrar-sala">Entrar com link ou QR Code</button>' +
         '</div>') +
       '</div></section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 113</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 114</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5426,7 +5428,7 @@
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 113</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 114</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -6782,9 +6784,11 @@
       var mirar = keepPhase && !compraDescendo &&
         ui.keepChoice == null && !proibida;
       var mirando = mirar && ui.descartarPilha === pile;
-      /* carta descartada da compra do monte: tocar nela reabre a escolha */
-      var topoTroca = !!(view.canRedoKeep && view.canRedoKeep.pile === pile &&
-        top === view.canRedoKeep.discardedId);
+      /* v114: a carta descartada ainda não aparece na pilha (nem
+         para quem descartou); tocar na pilha onde ela vai cair —
+         topo anterior ou vazia — continua reabrindo a escolha */
+      var topoTroca = !!(view.canRedoKeep &&
+        view.canRedoKeep.pile === pile);
       html += '<div class="pilha pilha-zona' + (proibida ? ' proibida' : '') +
         (esperando ? ' esperando-alvo' : '') +
         (mirando ? ' mirando-descarte' : '') +
@@ -6803,9 +6807,16 @@
             ' aria-label="' + esc(cardLabel(top)) +
             (crabToque
               ? ' (toque para escolher sua carta nesta pilha)'
+              : topoTroca
+              ? ' (toque para trocar a escolha; segure para ampliar)'
               : ' (segure para ampliar)') + '">' +
             cardImg(top, 'pilha-carta') + '</button>'
-          : (esperando || mirar)
+          : topoTroca
+            ? '<button class="carta-botao trocar-escolha" ' +
+              'data-action="trocar-escolha" data-pile="' + pile +
+              '" aria-label="Pilha vazia. Toque para trocar a escolha">' +
+              '<span class="carta vazia">vazia</span></button>'
+            : (esperando || mirar)
             ? '<button class="carta-botao" data-action="' +
               (esperando ? 'confirmar-fica' : 'mirar-descarte') +
               '" data-pile="' + pile + '"><span class="carta vazia">vazia</span></button>'
@@ -7943,7 +7954,8 @@
         'Fora desses momentos, não há botão de finalizar: a vez ' +
         'passa pela contagem. Enquanto a jogada não termina, a ' +
         'carta que você descartou <strong>só aparece na pilha ' +
-        'para os outros quando a vez passar</strong> — desfazer ' +
+        'quando os 3 segundos acabarem e a vez passar</strong> — ' +
+        'nem você vê ela na pilha antes disso; desfazer ' +
         'nessa janela não mostra nada para ninguém. Se ' +
         'alguém declarar ÚLTIMA ' +
         'CHANCE, o aviso fica ' +

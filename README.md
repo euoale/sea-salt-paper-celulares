@@ -290,15 +290,18 @@ cifrado. Precisa de **internet nos dispositivos**.
   Abrir/fechar o painel ou cancelar uma seleção conta como ação e
   reinicia a espera (no painel, o texto vira “Toque ou arraste a
   carta para a sua mão”); escolher a carta encerra os lembretes.
-- **O descarte só aparece para os outros quando a jogada termina**
-  (versão 96): enquanto a contagem de 3 segundos corre, a espera dos
-  7+, a pilha na tela dos
-  outros continua como estava (topo anterior, ou vazia se estava
-  vazia) e a faixinha não mostra a carta descartada. Quem descartou
-  vê a própria carta normalmente; desfazer/trocar a escolha nessa
-  janela não mostra nada para ninguém. Ao finalizar (contagem zera,
-  “Finalizar jogada”, declarar STOP/ÚLTIMA CHANCE ou vez nova dos
-  barcos), a carta aparece na pilha para todos.
+- **O descarte só aparece quando a jogada termina** (versão 96;
+  desde a 114, nem para quem descartou): enquanto a contagem de
+  3 segundos corre — e na espera dos 7+ ou de um efeito — a pilha
+  na tela de todo mundo, inclusive de quem descartou, continua
+  como estava (topo anterior, ou vazia se estava vazia, com a
+  contagem correspondente) e a faixinha não mostra a carta
+  descartada para ninguém. Desfazer/trocar a escolha nessa janela
+  continua possível (toque na tela, botão “Trocar a escolha” ou
+  toque na pilha onde ela vai cair) sem mostrar nada para ninguém;
+  segurar a pilha amplia só o topo anterior. Ao finalizar
+  (contagem zera, “Finalizar jogada”, declarar STOP/ÚLTIMA CHANCE
+  ou vez nova dos barcos), a carta aparece na pilha para todos.
 - **Fim de rodada com som e borda piscando** (versão 97): quando a
   rodada termina — STOP, ÚLTIMA CHANCE resolvida, 4 sereias ou
   baralho acabado — toca um som próprio de fim de rodada (três
