@@ -47,7 +47,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **59**; quem estiver numa versão antiga
+   anterior. A versão atual é a **60**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -70,15 +70,32 @@ cifrado. Precisa de **internet nos dispositivos**.
   protocolo 25, todos recarregam para a versão 59). Na fileira
   recolhida, pega-se a carta arrastando para cima/baixo (para o lado
   rola a fileira); na mão aberta, pegando para o lado (para
-  cima/baixo rola as fileiras). Expandida — mesmo que só um pouquinho acima do original —,
-  se ficar **8 segundos sem nenhum toque/movimento na tela**, o
-  bloco **abaixa devagar sozinho** até o tamanho original; com o
-  dedo encostado na tela, mesmo parado, ele não
-  volta: os 8 segundos contam a partir de soltar o dedo, e tocar
-  durante a descida interrompe. Tocando nos **pontos** da barra da mão
+  cima/baixo rola as fileiras). Expandida **por cima de outro
+  bloco**, se ficar **8 segundos sem nenhum toque/movimento na
+  tela**, o bloco **abaixa devagar sozinho** só até deixar de ficar
+  por cima de qualquer bloco — pode parar maior que o tamanho
+  original, no tamanho ajustado que não sobreponha nada. Expandida
+  sem sobrepor bloco nenhum, fica do tamanho que o jogador deixou,
+  sem descer. Na vez do jogador, a mão aberta **não bloqueia as
+  ações**: a expansão para no limite que deixa baralho e pilhas
+  visíveis (a mesa se ajusta, compacta e fixa no topo) — pegar do
+  descarte, comprar do baralho, escolher/descartar a comprada,
+  baixar dupla e declarar funcionam com o bloco para cima; se a mão
+  vinha grande de fora da vez, ela se ajusta até esse limite quando
+  a vez chega. Com o dedo encostado na tela, mesmo parado, ele não
+  abaixa: os 8 segundos contam a partir de soltar o dedo, e tocar
+  durante a descida interrompe. Girar/redimensionar a tela recomeça
+  a espera (se passar a sobrepor, vale a mesma regra a partir daí). Tocando nos **pontos** da barra da mão
   ("2 pts · faltam 5 p/ encerrar ⓘ") abre um balãozinho compacto logo
   acima da barra da mão, com o resumo de **onde vêm os seus pontos**
   atuais, item a item; fecha tocando fora ou de novo nos pontos.
+- Os **jogadores ficam escondidos** durante a partida: a palavra
+  apagada **Jogadores** no bloco da rodada abre uma **janelinha
+  resumida** (cor, nome, lequezinho com a quantidade de cartas, selo
+  de quem é a vez e quem está desconectado, com **Reconectar**);
+  toque fora fecha. A mesa fica com o espaço que o bloco ocupava.
+  No saguão, a lista continua no bloco da sala (com **Remover** para
+  quem está desconectado).
 - Quando a **borda da tela brilha duas vezes**, é a sua vez.
 - Em cima do baralho e de cada pilha fica só o **símbolo de três
   cartinhas com a quantidade** ao lado, sem escrito nenhum. O bloco do
@@ -195,9 +212,9 @@ cifrado. Precisa de **internet nos dispositivos**.
 
 - **Tela maior (iPad e afins):** a página percebe sozinha o tamanho da
   tela — sem selecionar aparelho e com o mesmo link. Em retrato, a mesa
-  fica mais larga, com cartas maiores e jogadores em duas colunas; em
-  paisagem, a mesa fica no centro com jogadores e placar numa coluna
-  lateral e a mão larga embaixo, com cartas menores, para jogar sem
+  fica mais larga, com cartas maiores; em paisagem, a mesa usa a
+  largura toda (o placar, quando aberto, fica numa coluna lateral) e
+  a mão larga embaixo, com cartas menores, para jogar sem
   rolar a tela. Virar o
   aparelho rearranja na hora, sem perder a partida. Em telas pequenas, o layout
   continua o mesmo.

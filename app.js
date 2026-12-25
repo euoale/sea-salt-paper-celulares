@@ -1206,9 +1206,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=59 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=60 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=59#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=60#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1904,6 +1904,12 @@
        pontos da barra da mão abre; se os pontos mudarem com ele aberto,
        o conteúdo se atualiza no redesenho */
     pontosAberto: false,
+    /* jogadores em janela pop-up (v60, só interface): escondidos por
+       padrão para a mesa ganhar o espaço do bloco; a palavra
+       "Jogadores" no bloco da rodada abre/fecha, toque fora fecha.
+       Aberto, o conteúdo se atualiza nos redesenhos (vez, cartas,
+       desconectado). No saguão a lista continua no bloco da sala. */
+    jogadoresAberto: false,
     /* mão expansível (v55, só interface, lembrado na sessão): arrastar
        a alça do bloco "Sua mão" para cima abre espaço e as cartas se
        realocam em fileiras; para baixo recolhe à fileira única.
@@ -1911,11 +1917,14 @@
        Nunca expande sozinho quando a mão cresce — só no gesto dele. */
     maoExpandida: false,
     maoAltura: null,
-    /* mão expandida recolhe sozinha (v57): 8 segundos sem nenhum
-       toque/movimento na tela e o bloco abaixa devagar até o tamanho
-       original. Dedo encostado (mesmo parado) segura a espera — os
-       8s contam a partir de soltar o dedo. maoDescendo marca a
-       animação de descida; toque/movimento nela interrompe. */
+    /* mão expandida recolhe sozinha só se estiver por cima de outro
+       bloco (v60, substitui a v57): 8 segundos sem nenhum
+       toque/movimento na tela e o bloco abaixa devagar só até deixar
+       de sobrepor qualquer bloco — pode ficar maior que o original.
+       Sem sobrepor nada, fica do tamanho que ele deixou. Dedo
+       encostado (mesmo parado) segura a espera — os 8s contam a
+       partir de soltar o dedo. maoDescendo marca a animação de
+       descida; toque/movimento nela interrompe. */
     maoIdleTimer: null,
     maoDescidaTimer: null,
     maoDescendo: false,
@@ -2127,9 +2136,12 @@
       ui.rouboAtual = null;
     }
     ui.pontosAberto = false;
+    ui.jogadoresAberto = false;
     fecharPopupTitulo();
     var balao = document.querySelector('.pontos-balao');
     if (balao) balao.remove();
+    var popJog = document.querySelector('.jogadores-popup');
+    if (popJog) popJog.remove();
     $modal.innerHTML = '<div class="modal-caixa">' + html + '</div>';
     /* v59: painel do caranguejo centralizado na página (vertical e
        horizontal), não lá no topo */
@@ -3398,7 +3410,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 59</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 60</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3459,7 +3471,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + continueHtml + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 59</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 60</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4572,13 +4584,19 @@
       (extraClass ? ' ' + extraClass : '') + '" src="' + VERSO_CARTA_IMG +
       '" alt="" aria-hidden="true">';
   }
-  /* Bloco de jogadores enxuto: só nome (com a bolinha da cor), de quem
-     é a vez e quantas cartas tem na mão (símbolo + quantidade). Pontos
-     não aparecem aqui — os dele ficam na mão embaixo e o placar atrás
-     do botão Placar. Desconectado continua, porque é essencial. */
+  /* Jogadores enxutos: só nome (com a bolinha da cor), de quem é a vez
+     e quantas cartas tem na mão (símbolo + quantidade). Pontos não
+     aparecem aqui — os dele ficam na mão embaixo e o placar atrás do
+     botão Placar. Desconectado continua, porque é essencial, com
+     Reconectar (e Remover só no saguão). Na mesa (v60) a lista mora
+     numa janela pop-up diminuta, escondida por padrão atrás da
+     palavra "Jogadores" no bloco da rodada; no saguão continua no
+     bloco da sala. */
   function playersListHtml(view, opts) {
     opts = opts || {};
-    return '<ul class="jogadores">' + view.players.map(function (p) {
+    return '<ul class="jogadores' +
+      (opts.compacto ? ' jogadores-compacta' : '') + '">' +
+      view.players.map(function (p) {
       var badges = '';
       if (!p.connected) badges += ' <span class="selo alerta">desconectado</span>';
       if (view.currentId === p.id && view.phase === 'playing') {
@@ -4639,7 +4657,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 59</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 60</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5070,7 +5088,8 @@
   }
 
   function renderGame() {
-    $app.className = 'app app-jogo';
+    $app.className = 'app app-jogo' +
+      (ui.maoExpandida ? ' mao-aberta' : '');
     var view = ui.view;
     var myTurn = view.currentId === view.youId && view.phase === 'playing';
 
@@ -5191,13 +5210,28 @@
       '. Toque para mostrar ou esconder a última ação">' +
       '<span>Rodada ' + view.round + ' · ' + vezTexto +
       ' <span class="topo-seta" aria-hidden="true">▾</span></span>' +
+      /* v60: jogadores escondidos atrás da palavra "Jogadores",
+         apagada para não chamar atenção; tocar abre a janelinha
+         resumida (cor, nome, cartas, vez, desconectado) e a mesa
+         fica com o espaço que o bloco ocupava */
+      '<button class="jogadores-botao" data-action="alternar-jogadores" ' +
+      'aria-haspopup="true" aria-expanded="' +
+      (ui.jogadoresAberto ? 'true' : 'false') + '" ' +
+      'aria-label="Jogadores: toque para ver quem está jogando, ' +
+      'quantas cartas cada um tem e de quem é a vez">Jogadores</button>' +
       '<span class="linha-info-botoes">' +
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</span></div>' +
       '<div class="topo-detalhe">' +
       (instrucao ? '<p class="instrucao">' + instrucao + '</p>' : '') +
       (view.recentActions ? recentesHtml(view) : '') +
-      '</div></section>';
+      '</div>' +
+      (ui.jogadoresAberto
+        ? '<div class="jogadores-popup" role="dialog" ' +
+          'aria-label="Jogadores">' +
+          playersListHtml(view, { compacto: true }) + '</div>'
+        : '') +
+      '</section>';
 
     if (view.phase === 'roundEnd' || view.phase === 'matchEnd') {
       html += roundResultHtml(view);
@@ -5478,9 +5512,8 @@
     }
     html += '</section>';
 
-    /* jogadores, placar, registro */
-    html += '<section class="cartao jogadores-cartao"><h2>Jogadores</h2>' +
-      playersListHtml(view, {}) + '</section>';
+    /* jogadores moram no pop-up do bloco da rodada (v60), escondidos
+       por padrão — a mesa ganha o espaço que o bloco ocupava */
 
     /* placar por rodada não aparece por padrão: o botão "Placar" do
        cabeçalho, ao lado do modo claro/escuro, mostra e esconde.
@@ -5571,7 +5604,7 @@
        link ficam só nas telas de antes da partida. */
     html +=
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
-         vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
+         vão vazio embaixo da mesa (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';
 
     $app.innerHTML = html;
@@ -5580,9 +5613,30 @@
     var maoEl = $app.querySelector('.mao-fixa');
     var espacoEl = $app.querySelector('.mao-espaco');
     if (maoEl && espacoEl) espacoEl.style.height = (maoEl.offsetHeight + 8) + 'px';
-    /* v57: mão expandida sem espera correndo (ex.: voltou à mesa com
+    if (maoEl) {
+      document.documentElement.style.setProperty('--mao-bloco-altura',
+        maoEl.offsetHeight + 'px');
+    }
+    /* v60: na vez dele, a mão expandida não pode cobrir a mesa —
+       se ela vinha grande de fora da vez, ajusta na hora até o
+       limite que deixa baralho e pilhas visíveis/alcançáveis
+       (pegar do descarte, comprar, escolher a comprada, baixar
+       dupla e declarar funcionam com o bloco para cima). Fora da
+       vez, vale a regra dos 8s: só desce se sobrepor, até liberar. */
+    if (ui.maoExpandida && myTurn && view.phase === 'playing') {
+      var elsMao = maoElementos();
+      if (elsMao.cartas && elsMao.bloco) {
+        var limMao = maoLimites(elsMao.cartas, elsMao.bloco);
+        var tetoMao = maoTetoAcoes(elsMao, limMao);
+        if (ui.maoAltura && ui.maoAltura > tetoMao + 2) {
+          aplicarMao(tetoMao > limMao.base + 2, tetoMao);
+        }
+      }
+    }
+    /* v60: mão expandida sem espera correndo (ex.: voltou à mesa com
        ela aberta) ganha a espera de 8s; redesenho com espera já
-       correndo não reinicia — só toque/movimento reinicia */
+       correndo não reinicia — só toque/movimento/girar a tela
+       reinicia. Ao zerar, só desce se estiver sobrepondo bloco. */
     if (ui.maoExpandida) agendarRecolherMao(true);
   }
 
@@ -6109,13 +6163,21 @@
         'pegue arrastando para o lado (para cima/baixo rola as ' +
         'fileiras). A ordem que você deixar é a que vale se ' +
         'roubarem de você por posição. ' +
-        'Se você ficar <strong>8 segundos sem tocar nem mexer na ' +
-        'tela</strong>, o bloco <strong>abaixa devagar sozinho</strong> ' +
-        'até o tamanho original — mesmo que você tenha aumentado só ' +
-        'um pouquinho, qualquer aumento volta; com o dedo encostado ' +
-        'na tela, mesmo parado, ele não volta — os 8 segundos contam ' +
-        'a partir de ' +
-        'soltar o dedo. Tocar durante a descida interrompe.') +
+        'Com a mão para cima, na sua vez, <strong>as ações continuam ' +
+        'funcionando</strong>: o bloco para no tamanho que deixa o ' +
+        '<strong>baralho e as pilhas visíveis</strong> (a mesa se ' +
+        'ajusta, compacta) — dá para <strong>pegar do descarte, ' +
+        'comprar do baralho, escolher/descartar a comprada, baixar ' +
+        'dupla e declarar</strong> sem recolher a mão. ' +
+        'Se o bloco aberto ficar <strong>por cima de outro bloco</strong> ' +
+        'e você ficar <strong>8 segundos sem tocar nem mexer na ' +
+        'tela</strong>, ele <strong>abaixa devagar sozinho</strong> ' +
+        'só até deixar de ficar por cima — pode parar maior que o ' +
+        'tamanho original. Se não estiver por cima de bloco nenhum, ' +
+        'ele <strong>fica do tamanho que você deixou</strong>. Com o ' +
+        'dedo encostado na tela, mesmo parado, ele não abaixa — os 8 ' +
+        'segundos contam a partir de soltar o dedo. Tocar durante a ' +
+        'descida interrompe.') +
       telaPassoHtml(
         '<span class="tela-versos">' +
         '<span class="tela-verso-num">' + versoCartaHtml('tela-verso') +
@@ -6180,7 +6242,8 @@
       telaPassoHtml(
         '<span class="tela-topo-desenho">' +
         '<span class="tela-topo-linha">Rodada 1 · Sua vez ' +
-        '<span class="tela-topo-seta">▾</span></span>' +
+        '<span class="tela-topo-seta">▾</span> ' +
+        '<span class="tela-jogadores">Jogadores</span></span>' +
         '<span class="tela-topo-detalhe">Luciane: descartou ' +
         cardImg(7, 'tela-carta-mini') + '</span></span>' +
         telaToqueHtml(),
@@ -6190,7 +6253,12 @@
         'expande</strong> mostrando a última ação — com a miniatura da ' +
         'carta quando ela é pública; carta secreta nunca aparece — e ' +
         'depois <strong>se recolhe sozinho</strong>, para a mesa ficar ' +
-        'mais alta na tela. Toque nele para abrir ou fechar na mão.') +
+        'mais alta na tela. Toque nele para abrir ou fechar na mão. ' +
+        'Os <strong>jogadores ficam escondidos</strong>: toque na ' +
+        'palavra apagada <strong>Jogadores</strong> nesse bloco para ' +
+        'abrir a janelinha resumida — cor, nome, quantas cartas cada ' +
+        'um tem, de quem é a vez e quem está desconectado (com o ' +
+        'botão <strong>Reconectar</strong>). Toque fora para fechar.') +
       telaPassoHtml(
         versoCartaHtml('tela-verso') + telaSetaHtml() +
         '<span class="tela-simbolo-num">' + cartasSimboloHtml() +
@@ -6212,7 +6280,8 @@
         '<span class="tela-tela-brilho"></span></span>',
         'Sua cor e a sua vez',
         'A bolinha ao lado do seu nome, já na tela de entrada, escolhe ' +
-        'sua cor antes de entrar; na sala e na mesa, toque nela para ' +
+        'sua cor antes de entrar; na sala e na janelinha ' +
+        '<strong>Jogadores</strong>, toque nela para ' +
         'trocar — se escolher a cor de outra pessoa, vocês trocam, e ' +
         'nunca ficam duas iguais. Quando a ' +
         'borda da tela brilhar duas vezes (com som e vibração), é a sua ' +
@@ -6258,13 +6327,19 @@
      a contagem de finalizar nem é cancelado por ela (a captura da
      contagem ignora a alça).
 
-     Recolher sozinha (v57): expandida e 8 segundos sem nenhum
-     toque/movimento na tela, o bloco abaixa devagar até o tamanho
-     original. Dedo encostado — mesmo parado, segurando uma carta ou
+     Recolher sozinha (v60, substitui a v57): expandida POR CIMA de
+     outro bloco e 8 segundos sem nenhum toque/movimento na tela, o
+     bloco abaixa devagar só até o ponto em que não sobrepõe bloco
+     nenhum — pode parar maior que o tamanho original, no tamanho
+     ajustado que caiba sem sobrepor. Expandida sem sobrepor nada,
+     fica do tamanho que ele deixou, a critério dele: não desce.
+     Dedo encostado — mesmo parado, segurando uma carta ou
      arrastando — segura a espera: os 8s só contam a partir de soltar
      o dedo e sem novo toque/movimento. Toque/movimento durante a
-     descida interrompe onde está e volta a contar os 8s. A contagem
-     de finalizar não é afetada. */
+     descida interrompe onde está e volta a contar os 8s. Girar ou
+     redimensionar a tela recomeça a espera (se passar a sobrepor,
+     vale a mesma regra a partir daí). A contagem de finalizar não é
+     afetada. */
   var maoDrag = null;
   var maoPonteiros = Object.create(null); // dedos encostados agora
   function maoDedosNaTela() {
@@ -6301,6 +6376,47 @@
     if (maoDedosNaTela() || maoDrag) { pararEsperaMao(); return; }
     agendarRecolherMao();
   }
+  /* Limite de expansão sem sobreposição (v60): a maior altura da
+     área das cartas para o topo do bloco da mão não cobrir nenhum
+     outro bloco na tela atual. Geometricamente, o topo do bloco
+     (fixo embaixo) precisa ficar abaixo da base de todos os outros
+     blocos que cruzam a faixa horizontal dele — cabeçalho, bloco do
+     topo, resultado, mesa, tubarão e placar (jogadores viraram
+     pop-up sobre a mesa, não bloco). O espaço
+     reservado (.mao-espaco) não é bloco: é o vão atrás da mão.
+     Bloco inteiramente abaixo da mão (fora da tela, rolando para
+     baixo ele aparece) não está coberto e não limita; bloco que se
+     estende para baixo da tela empurra o limite para baixo do
+     tamanho original — aí o destino é o original, o menor possível.
+     Vale igual no celular e no iPad retrato/paisagem (na paisagem a
+     mesa e a coluna lateral limitam pelo bloco mais baixo dos dois),
+     porque lê os retângulos reais na hora de descer, com a rolagem
+     atual da página. */
+  function maoLimiteSemSobrepor(els) {
+    if (!els.bloco || !els.cartas ||
+        !els.bloco.getBoundingClientRect) return null;
+    var mao = els.bloco.getBoundingClientRect();
+    if (!mao || !(mao.bottom > 0)) return null;
+    var resto = Math.max(0,
+      (els.bloco.offsetHeight || mao.height || 0) -
+      (els.cartas.offsetHeight || ui.maoAltura || 0));
+    var topoMinimo = 0; // o topo da mão não pode passar daqui p/ cima
+    var outros = document.querySelectorAll(
+      '.cabecalho, .app-jogo > .topo-popup, ' +
+      '.app-jogo > .resultado-cartao, .app-jogo > .mesa-jogo-cartao, ' +
+      '.app-jogo > .tubarao-cartao, ' +
+      '.app-jogo > .placar-bloco');
+    Array.prototype.forEach.call(outros, function (el) {
+      if (!el.getBoundingClientRect) return;
+      var r = el.getBoundingClientRect();
+      if (!r || !(r.width > 0) || !(r.height > 0)) return;
+      if (r.right <= mao.left + 1 || r.left >= mao.right - 1) return;
+      if (r.top >= mao.bottom - 1 || r.bottom <= 0) return;
+      if (r.bottom > topoMinimo) topoMinimo = r.bottom;
+    });
+    /* altura das cartas quando o topo da mão encosta em topoMinimo */
+    return mao.bottom - topoMinimo - resto;
+  }
   function iniciarDescidaMao() {
     if (!ui.maoExpandida || ui.maoDescendo || maoDrag ||
         maoDedosNaTela()) return;
@@ -6308,21 +6424,32 @@
     if (!els.cartas) { aplicarMao(false, null); return; }
     var lim = maoLimites(els.cartas, els.bloco);
     var inicio = ui.maoAltura || els.cartas.offsetHeight || lim.base;
-    /* qualquer aumento acima do original volta — mesmo um pouquinho */
-    if (inicio <= lim.base) { aplicarMao(false, null); return; }
-    /* desce devagar: alguns segundos, proporcional ao quanto abriu */
-    var duracao = Math.min(3200, 1200 + (inicio - lim.base) * 4);
+    var semSobrepor = maoLimiteSemSobrepor(els);
+    /* sem sobrepor bloco nenhum: fica do tamanho que ele deixou,
+       a critério dele — não desce (v60). A folga de 2px evita
+       descer por arredondamento quando está encostado no limite. */
+    if (semSobrepor != null && inicio <= semSobrepor + 2) return;
+    /* sobrepondo: desce só até deixar de sobrepor, podendo parar
+       maior que o original; se nem o original cabe sem sobrepor
+       (conteúdo mais alto que a tela na rolagem atual), o destino
+       é o tamanho original, recolhendo à fileira única */
+    var destino = semSobrepor == null
+      ? lim.base : Math.max(lim.base, semSobrepor);
+    if (inicio <= destino) return;
+    /* desce devagar: alguns segundos, proporcional ao quanto desce */
+    var duracao = Math.min(3200, 1200 + (inicio - destino) * 4);
     var comeco = Date.now();
     ui.maoDescendo = true;
     ui.maoDescidaTimer = setInterval(function () {
       var p = (Date.now() - comeco) / duracao;
       if (p >= 1) {
         pararDescidaMao();
-        aplicarMao(false, null); // tamanho original, fileira única
+        if (destino <= lim.base) aplicarMao(false, null);
+        else aplicarMao(true, destino); // para no limite, sem sobrepor
         return;
       }
       var suave = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-      aplicarMao(true, inicio + (lim.base - inicio) * suave);
+      aplicarMao(true, inicio + (destino - inicio) * suave);
     }, 50);
   }
   /* dedo encostado/movimento/toque em qualquer lugar da tela conta
@@ -6345,6 +6472,19 @@
   document.addEventListener('wheel', registrarUsoTelaMao,
     { capture: true, passive: true });
   document.addEventListener('keydown', registrarUsoTelaMao, true);
+  /* v60: girar/redimensionar a tela pode fazer a mão expandida
+     passar a sobrepor outro bloco — a espera de 8s recomeça a
+     partir daí (e, se não sobrepuser mais, a descida nem começa).
+     Durante a descida, o novo tamanho de tela interrompe onde está
+     e reconta, igual a um toque. */
+  function redimensionouTelaMao() {
+    if (!ui.maoExpandida) return;
+    if (ui.maoDescendo) pararDescidaMao();
+    if (maoDedosNaTela() || maoDrag) { pararEsperaMao(); return; }
+    agendarRecolherMao();
+  }
+  window.addEventListener('resize', redimensionouTelaMao);
+  window.addEventListener('orientationchange', redimensionouTelaMao);
   function maoElementos() {
     return {
       bloco: $app.querySelector('.mao-fixa'),
@@ -6363,6 +6503,18 @@
     var teto = Math.round((window.innerHeight || 700) * 0.7) - resto;
     return { base: base, teto: Math.max(base + 40, teto) };
   }
+  /* Teto da expansão na vez dele (v60): o limite sem sobrepor a
+     mesa/outros blocos — baralho e pilhas ficam visíveis e
+     alcançáveis com o bloco para cima. Fora da vez, o teto é o de
+     sempre (~70% da tela) e vale a descida após 8s se sobrepor. */
+  function maoTetoAcoes(els, lim) {
+    var view = ui.view;
+    if (!view || view.phase !== 'playing' ||
+        view.currentId !== view.youId) return lim.teto;
+    var limite = maoLimiteSemSobrepor(els);
+    if (limite == null) return lim.teto;
+    return Math.min(lim.teto, Math.max(lim.base, limite));
+  }
   function aplicarMao(expandida, altura) {
     ui.maoExpandida = !!expandida;
     ui.maoAltura = expandida ? altura : null;
@@ -6370,6 +6522,9 @@
     if (els.bloco) {
       els.bloco.classList.toggle('expandida', ui.maoExpandida);
     }
+    /* mesa se ajusta com a mão aberta (compacta e fixa no topo,
+       via CSS) para pilhas/baralho continuarem alcançáveis */
+    $app.classList.toggle('mao-aberta', ui.maoExpandida);
     if (els.cartas) {
       els.cartas.style.height = ui.maoExpandida && ui.maoAltura
         ? Math.round(ui.maoAltura) + 'px' : '';
@@ -6382,9 +6537,15 @@
     if (espaco && els.bloco) {
       espaco.style.height = (els.bloco.offsetHeight + 8) + 'px';
     }
-    /* v57: recolhida, nada de espera/descida; expandida (fora da
+    if (els.bloco) {
+      document.documentElement.style.setProperty('--mao-bloco-altura',
+        els.bloco.offsetHeight + 'px');
+    }
+    /* v60: recolhida, nada de espera/descida; expandida (fora da
        descida), a espera de 8s corre — arrastando a alça ou com o
-       dedo na tela, agendarRecolherMao segura e ela começa ao soltar */
+       dedo na tela, agendarRecolherMao segura e ela começa ao soltar.
+       Ao zerar, só desce se estiver sobrepondo outro bloco, e só até
+       deixar de sobrepor. */
     if (!ui.maoExpandida) { pararEsperaMao(); pararDescidaMao(); }
     else if (!ui.maoDescendo) agendarRecolherMao();
   }
@@ -6395,9 +6556,11 @@
     /* abre já em fileiras e mede quanto precisa para caber tudo,
        sem passar do teto; se não couber, a área rola na vertical */
     els.bloco.classList.add('expandida');
+    $app.classList.add('mao-aberta');
     var lim = maoLimites(els.cartas, els.bloco);
     var precisa = els.cartas.scrollHeight || lim.base + 120;
-    aplicarMao(true, Math.min(Math.max(precisa, lim.base + 40), lim.teto));
+    aplicarMao(true, Math.min(Math.max(precisa, lim.base + 40),
+      maoTetoAcoes(els, lim)));
   }
   /* v59: qualquer área livre do bloco da mão — fundo, espaços entre
      cartas, "Sua mão", área dos pontos — sobe/desce o bloco igual à
@@ -6424,6 +6587,8 @@
     var els = maoElementos();
     if (!els.cartas) return;
     var lim = maoLimites(els.cartas, els.bloco);
+    /* na vez dele o arrasto para no limite que não cobre a mesa */
+    lim = { base: lim.base, teto: maoTetoAcoes(els, lim) };
     maoDrag = {
       pointerId: ev.pointerId, startX: ev.clientX, startY: ev.clientY,
       startAltura: els.cartas.offsetHeight || ui.maoAltura || lim.base,
@@ -6459,7 +6624,7 @@
       maoDrag.base), maoDrag.teto);
     maoDrag.altura = altura;
     /* realoca em fileiras assim que abre espaço; qualquer aumento
-       acima do original conta como expandida (v57) */
+       acima do original conta como expandida */
     aplicarMao(altura > maoDrag.base, altura);
   }, { passive: false });
   function fimArrastoMao(ev) {
@@ -6482,7 +6647,8 @@
     ui.suppressClickUntil = Date.now() + 400;
     if (drag.modo === 'rolar') return; // rolou a fileira, bloco fica
     /* soltou no tamanho original: recolhe de vez; qualquer aumento
-       acima dele fica na altura e volta sozinho após 8s (v57) */
+       acima dele fica na altura — e só desce sozinho após 8s se
+       estiver sobrepondo outro bloco, até deixar de sobrepor (v60) */
     if (drag.altura == null || drag.altura <= drag.base) {
       aplicarMao(false, null);
     } else {
@@ -6942,10 +7108,12 @@
      esse toque não executa outra coisa (captura, antes de tudo) */
   document.addEventListener('pointerdown', function (ev) {
     if (!ui.finalizando) return;
-    /* arrastar a alça da mão (v55) e tocar no título/pop-up do
-       "Como jogar" (v56) não cancelam a contagem */
+    /* arrastar a alça da mão (v55), tocar no título/pop-up do
+       "Como jogar" (v56) e espiar os jogadores (v60) não cancelam
+       a contagem */
     if (ev.target.closest &&
-        ev.target.closest('.mao-alca, #titulo-botao, #titulo-popup')) return;
+        ev.target.closest('.mao-alca, #titulo-botao, #titulo-popup, ' +
+          '.jogadores-botao, .jogadores-popup')) return;
     /* v59: área livre do bloco da mão — toque simples continua
        cancelando a contagem, mas arrasto vertical sobe/desce o bloco
        sem cancelar, igual à alça; decide no movimento/soltar */
@@ -6986,12 +7154,15 @@
       closeModal();
     } else if (ev.key === 'Escape') {
       fecharPopupTitulo();
-    } else if (ev.key === 'Escape' && ui.pontosAberto) {
-      ui.pontosAberto = false;
-      render();
+      if (ui.jogadoresAberto || ui.pontosAberto) {
+        ui.jogadoresAberto = false;
+        ui.pontosAberto = false;
+        render();
+      }
     } else if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.closest &&
         ev.target.closest('[data-action="alternar-topo"]') &&
-        !ev.target.closest('[data-action="sair"]')) {
+        !ev.target.closest('[data-action="sair"]') &&
+        !ev.target.closest('[data-action="alternar-jogadores"]')) {
       ev.preventDefault();
       alternarTopoPopup();
     }
@@ -7019,6 +7190,13 @@
         !ev.target.closest('.pontos-balao') &&
         !ev.target.closest('[data-action="ver-pontos"]')) {
       ui.pontosAberto = false;
+      render();
+    }
+    /* v60: toque fora fecha a janelinha dos jogadores */
+    if (ui.jogadoresAberto && ev.target.closest &&
+        !ev.target.closest('.jogadores-popup') &&
+        !ev.target.closest('[data-action="alternar-jogadores"]')) {
+      ui.jogadoresAberto = false;
       render();
     }
     var el = ev.target.closest('[data-action]');
@@ -7127,6 +7305,10 @@
         break;
       }
       case 'alternar-topo': alternarTopoPopup(); break;
+      case 'alternar-jogadores':
+        ui.jogadoresAberto = !ui.jogadoresAberto;
+        render();
+        break;
       case 'alternar-mao': alternarMao(); break;
       case 'sair': confirmarSair(); break;
       case 'confirmar-sair': sairDaSala(); break;

@@ -776,7 +776,8 @@ body.arrastando { overflow: hidden; }
 @media (min-width: 1000px) and (min-height: 600px) and (orientation: landscape) {
   /* início/convite/sala: coluna centrada com respiro, sem grade */
   .app { max-width: 780px; }
-  /* jogo: grade mesa + coluna lateral */
+  /* jogo: grade mesa + coluna lateral do placar (jogadores viraram
+     pop-up na v60 — sem placar aberto, a mesa usa a largura toda) */
   .app-jogo {
     max-width: 1280px;
     display: grid;
@@ -784,20 +785,26 @@ body.arrastando { overflow: hidden; }
     grid-template-areas:
       "topo topo"
       "resultado resultado"
-      "mesa jogadores"
-      "mesa placar"
-      "tubarao placar"
+      "mesa mesa"
+      "tubarao tubarao"
       "espaco espaco";
     align-items: start;
     column-gap: 1.1rem; row-gap: 0.9rem;
     padding-top: 0.9rem;
+  }
+  .app-jogo:has(> .placar-bloco) {
+    grid-template-areas:
+      "topo topo"
+      "resultado resultado"
+      "mesa placar"
+      "tubarao placar"
+      "espaco espaco";
   }
   .app-jogo > * { min-width: 0; }
   .app-jogo > .topo { grid-area: topo; padding: 0.8rem 1.4rem; }
   .app-jogo > .resultado-cartao { grid-area: resultado; }
   .app-jogo > .mesa-jogo-cartao { grid-area: mesa; }
   .app-jogo > .tubarao-cartao { grid-area: tubarao; }
-  .app-jogo > .jogadores-cartao { grid-area: jogadores; }
   .app-jogo > .placar-bloco { grid-area: placar; }
   .app-jogo > .mao-espaco { grid-area: espaco; }
 
@@ -811,11 +818,7 @@ body.arrastando { overflow: hidden; }
     width: min(16vw, 25vh, 180px);
   }
 
-  /* lateral: jogadores empilhados na coluna, placar compacto legível */
-  .jogadores-cartao .jogadores {
-    display: flex; flex-direction: column; gap: 0.6rem;
-  }
-  .jogadores-cartao .jogadores li { padding: 0.55rem 0.8rem; }
+  /* lateral: placar compacto legível (quando aberto) */
   .placar { font-size: 1rem; }
 
   /* mão larga embaixo, altura contida para a mesa caber sem rolar.
@@ -858,7 +861,6 @@ body.arrastando { overflow: hidden; }
 .cartao { border-top: 4px solid var(--azul); }
 .cartao.destaque { border-top-color: var(--dourado); }
 .mesa-jogo-cartao { border-top-color: var(--dourado); }
-.jogadores-cartao { border-top-color: var(--verde); }
 .placar-cartao { border-top-color: var(--roxo); }
 .resultado-cartao { border-top-color: var(--dourado); }
 .tubarao-cartao { border-top-color: var(--alerta); }
@@ -1409,6 +1411,45 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 .cartao.topo-popup {
   transition: padding 0.4s ease;
   cursor: pointer; -webkit-tap-highlight-color: transparent;
+  /* v60: âncora da janelinha dos jogadores, por cima da mesa */
+  position: relative; z-index: 15;
+}
+/* v60: jogadores escondidos atrás da palavra "Jogadores" no bloco
+   da rodada — cor apagada, para não chamar atenção; tocar abre a
+   janelinha resumida e a mesa fica com o espaço do bloco antigo */
+.jogadores-botao {
+  background: none; border: none; cursor: pointer;
+  font-family: inherit; font-size: 0.92em; font-weight: 600;
+  color: var(--texto-suave); opacity: 0.85;
+  padding: 0.3rem 0.35rem; margin: -0.3rem -0.1rem;
+  -webkit-tap-highlight-color: transparent;
+}
+.jogadores-botao:focus-visible {
+  outline: 2px solid var(--azul); outline-offset: 2px; border-radius: 8px;
+}
+.jogadores-popup {
+  position: absolute; top: calc(100% + 0.45rem); right: 0.6rem;
+  z-index: 25; width: min(320px, calc(100vw - 2rem));
+  background: var(--cartao); color: var(--texto);
+  border: 1.5px solid var(--borda); border-top: 4px solid var(--verde);
+  border-radius: 14px; box-shadow: 0 10px 28px rgba(13, 42, 64, 0.35);
+  padding: 0.5rem 0.6rem; cursor: default;
+}
+/* lista diminuta/resumida dentro do pop-up: cor, nome, lequezinho
+   com a quantidade, selo de vez/desconectado e Reconectar */
+.jogadores-compacta {
+  display: flex; flex-direction: column; gap: 0.35rem;
+}
+.jogadores-compacta li {
+  padding: 0.35rem 0.55rem; border-radius: 10px;
+  border-left-width: 4px; font-size: 0.92rem;
+}
+.jogadores-compacta .jogador-cartas { font-size: 0.92rem; }
+.jogadores-compacta .cartas-simbolo { width: 1.3rem; height: 0.95rem; }
+.jogadores-compacta .selo { font-size: 0.66rem; padding: 0.08rem 0.42rem; }
+.jogadores-compacta .acoes { margin-top: 0.3rem; }
+.jogadores-compacta .botao.pequeno {
+  padding: 0.3rem 0.65rem; font-size: 0.85rem;
 }
 .cartao.topo-popup.recolhido { padding: 0.28rem 0.85rem; }
 .cartao.topo-popup.expandido { padding: 0.6rem 0.9rem; }
@@ -1517,4 +1558,39 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   .mesa-escolhendo .compradas .carta-botao.esperando .grande-carta {
     width: min(16vw, 23vh, 180px);
   }
+}
+/* desenho do Como jogar: palavra Jogadores apagada no bloco da vez */
+.tela-jogadores { color: var(--texto-suave); opacity: 0.85; font-size: 0.92em; }
+
+/* --- v60: mão aberta não bloqueia as ações da vez ---
+   Com o bloco da mão arrastado para cima, a mesa se ajusta: fica
+   fixa logo abaixo do cabeçalho e compacta na medida do espaço que
+   sobra acima da mão (--mao-bloco-altura, posto pelo app), para o
+   baralho e as duas pilhas continuarem visíveis e alcançáveis —
+   tocar/arrastar da pilha, comprar do baralho e escolher/descartar
+   a comprada funcionam com a mão para cima. Baixar dupla e declarar
+   moram no próprio bloco da mão, sempre visíveis. */
+.app-jogo.mao-aberta .mesa-jogo-cartao {
+  position: sticky; top: 4.1rem; z-index: 6;
+  padding: 0.5rem 0.6rem 0.55rem;
+}
+.app-jogo.mao-aberta .mesa-jogo .pilha-carta,
+.app-jogo.mao-aberta .mesa-jogo .carta.vazia,
+.app-jogo.mao-aberta .mesa-jogo .carta-verso {
+  width: clamp(54px,
+    calc((100dvh - var(--mao-bloco-altura, 200px) - 215px) * 0.6),
+    176px);
+}
+.app-jogo.mao-aberta .compradas {
+  margin-top: 0.45rem; padding: 0.45rem 0.5rem 0.55rem;
+}
+.app-jogo.mao-aberta .compradas .grande-carta {
+  width: clamp(64px,
+    calc((100dvh - var(--mao-bloco-altura, 200px) - 310px) * 0.62),
+    148px);
+}
+.app-jogo.mao-aberta .compradas .carta-botao.esperando .grande-carta {
+  width: clamp(56px,
+    calc((100dvh - var(--mao-bloco-altura, 200px) - 310px) * 0.55),
+    124px);
 }
