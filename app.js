@@ -1174,9 +1174,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=42 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=43 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=42#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=43#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1862,6 +1862,13 @@
     qrAberto: false,
     /* aba aberta no Como jogar: 'regras' ou 'tela' (só interface) */
     regrasAba: 'regras',
+    /* bloco do topo como pop-up (v43, só interface): expandido quando a
+       informação (vez/última ação) muda, recolhe sozinho depois de
+       alguns segundos; topoChave guarda a última informação mostrada
+       para redesenho sem novidade não reexpandir */
+    topoExpandido: false,
+    topoChave: null,
+    topoTimer: null,
     linkCopiado: false,
     linkManual: false
   };
@@ -2418,14 +2425,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 42.');
+            'recarregar a página — todos precisam estar na versão 43.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 42).' }).then(function (t) {
+                'entrar na sala (versão 43).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2767,7 +2774,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 42 — versões antigas não entram na mesma partida.' +
+              'versão 43 — versões antigas não entram na mesma partida.' +
               (savedGameV18() || savedLegacyGame()
                 ? ' Sua partida salva continua guardada neste dispositivo.'
                 : '') + '</p>' +
@@ -3303,7 +3310,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 42</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 43</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3364,7 +3371,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + continueHtml + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 42</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 43</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4594,7 +4601,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 42</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 43</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -4768,6 +4775,70 @@
     return '<p class="recentes"><span class="cor-bolinha mini" ' +
       'style="background-color:' + playerColorInfo(ra.color).hex +
       '"></span><strong>' + esc(ra.name) + ':</strong> ' + linha + '</p>';
+  }
+
+  /* Bloco do topo como área pop-up (v43): recolhido, é só uma linha
+     fininha (rodada + vez + Sair) para a mesa subir na tela; quando a
+     informação muda — vez nova, última ação de outro jogador, efeito
+     em andamento — ele se expande mostrando a novidade (instrução
+     curta + última ação com miniatura) e recolhe sozinho depois de
+     alguns segundos, com transição suave. Tocar na linha expande/
+     recolhe na mão. A chave só inclui a informação em si: redesenho
+     por presença/conexão, sem novidade, não reexpande. O aviso de
+     ÚLTIMA CHANCE e a contagem de 3s são fixos e ficam fora daqui —
+     o recolher nunca os esconde. */
+  function topoInfoChave(view, instrucao) {
+    var ra = view.recentActions;
+    var pe = view.pendingEffect;
+    return [view.round, view.phase, view.currentId,
+      view.ultimaChance ? view.ultimaChance.bettorId : '',
+      pe ? [pe.kind, pe.phase || '', pe.playerId,
+        pe.targetId || ''].join(':') : '',
+      ra ? ra.playerId + '|' + ra.lines.join('|') + '|' +
+        JSON.stringify(ra.cards || []) : '',
+      instrucao || ''].join('~');
+  }
+  function agendarRecolherTopo(ms) {
+    if (ui.topoTimer) clearTimeout(ui.topoTimer);
+    ui.topoTimer = setTimeout(function () {
+      ui.topoTimer = null;
+      ui.topoExpandido = false;
+      /* só troca a classe: redesenhar a tela inteira aqui poderia
+         interromper um arrasto ou a contagem de desfazer */
+      var el = document.querySelector('.topo-popup');
+      if (el) {
+        el.classList.remove('expandido');
+        el.classList.add('recolhido');
+        var linha = el.querySelector('[data-action="alternar-topo"]');
+        if (linha) linha.setAttribute('aria-expanded', 'false');
+      }
+    }, ms);
+  }
+  function atualizarTopoPopup(view, instrucao) {
+    var chave = topoInfoChave(view, instrucao);
+    if (chave !== ui.topoChave) {
+      ui.topoChave = chave;
+      ui.topoExpandido = true;
+      agendarRecolherTopo(4500);
+    }
+    return ui.topoExpandido;
+  }
+  function alternarTopoPopup() {
+    ui.topoExpandido = !ui.topoExpandido;
+    if (ui.topoExpandido) agendarRecolherTopo(6000);
+    else if (ui.topoTimer) {
+      clearTimeout(ui.topoTimer);
+      ui.topoTimer = null;
+    }
+    var el = document.querySelector('.topo-popup');
+    if (el) {
+      el.classList.toggle('expandido', ui.topoExpandido);
+      el.classList.toggle('recolhido', !ui.topoExpandido);
+      var linha = el.querySelector('[data-action="alternar-topo"]');
+      if (linha) {
+        linha.setAttribute('aria-expanded', String(ui.topoExpandido));
+      }
+    }
   }
 
   function glowTurnBorder() {
@@ -4949,15 +5020,27 @@
       ? (myTurn ? 'Sua vez' : 'Vez de ' + esc(playerName(view, view.currentId)))
       : view.phase === 'roundEnd' ? 'Fim da rodada' : 'Fim da partida';
     var instrucao = instructionHtml(view);
-    html += '<section class="cartao topo">' + relayStatusHtml() +
-      '<div class="linha-info"><span>Rodada ' + view.round + ' · ' +
-      vezTexto + '</span>' +
+    /* v43: bloco do topo como pop-up — expandido na novidade, recolhido
+       numa linha fininha quando a informação fica estática; tocar na
+       linha alterna (o Sair e a miniatura da última ação continuam
+       tocáveis por dentro, sem alternar) */
+    var topoAberto = atualizarTopoPopup(view, instrucao);
+    html += '<section class="cartao topo topo-popup ' +
+      (topoAberto ? 'expandido' : 'recolhido') + '">' + relayStatusHtml() +
+      '<div class="linha-info topo-linha" data-action="alternar-topo" ' +
+      'role="button" tabindex="0" aria-expanded="' + topoAberto + '" ' +
+      'aria-label="Rodada ' + view.round + ', ' +
+      (myTurn ? 'sua vez' : vezTexto) +
+      '. Toque para mostrar ou esconder a última ação">' +
+      '<span>Rodada ' + view.round + ' · ' + vezTexto +
+      ' <span class="topo-seta" aria-hidden="true">▾</span></span>' +
       '<span class="linha-info-botoes">' +
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</span></div>' +
+      '<div class="topo-detalhe">' +
       (instrucao ? '<p class="instrucao">' + instrucao + '</p>' : '') +
       (view.recentActions ? recentesHtml(view) : '') +
-      '</section>';
+      '</div></section>';
 
     if (view.phase === 'roundEnd' || view.phase === 'matchEnd') {
       html += roundResultHtml(view);
@@ -4968,7 +5051,12 @@
     var keepPhase = myTurn && view.turnPhase === 'keep' && view.pendingDraw.length > 1;
     var empty0 = view.discards[0].length === 0;
     var empty1 = view.discards[1].length === 0;
-    html += '<section class="cartao mesa-jogo-cartao"><div class="mesa-jogo">';
+    /* v43: escolhendo entre as compradas, a mesa compacta (cartas com
+       teto pela altura da tela) para as duas cartas ficarem no meio da
+       tela vendo as pilhas e a mão ao mesmo tempo */
+    html += '<section class="cartao mesa-jogo-cartao' +
+      (myTurn && view.turnPhase === 'keep' && view.pendingDraw.length
+        ? ' mesa-escolhendo' : '') + '"><div class="mesa-jogo">';
 
     html += '<div class="pilha baralho-zona">' +
       pilhaQuantidadeHtml(view.deckCount,
@@ -5285,7 +5373,7 @@
     }
 
     html += regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 42</p>' +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 43</p>' +
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
          vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';
@@ -5644,8 +5732,9 @@
         '<span class="tela-escolhida">' + cardImg(3, 'tela-carta') +
         '</span>' + cardImg(41, 'tela-carta') + '</span>',
         'Comprar do monte',
-        'Toque no baralho (o barquinho): as 2 cartas aparecem em ' +
-        'evidência. Toque na que fica com você e arraste a outra para ' +
+        'Toque no baralho (o barquinho): as 2 cartas aparecem no meio ' +
+        'da tela, com as pilhas e a sua mão ainda visíveis. Toque na ' +
+        'que fica com você e arraste a outra para ' +
         'uma pilha, ou toque na pilha. <strong>Descartou, começa a ' +
         'contagem de 3 segundos</strong> e a vez passa sozinha — ' +
         'tocar em qualquer parte da tela desfaz e as duas cartas ' +
@@ -5721,6 +5810,19 @@
         'gera um código novo para a mesma sala. O botão ' +
         '<strong>Placar</strong> mostra os pontos por rodada — toque ' +
         'numa rodada para rever o resumo dela.') +
+      telaPassoHtml(
+        '<span class="tela-topo-desenho">' +
+        '<span class="tela-topo-linha">Rodada 1 · Sua vez ' +
+        '<span class="tela-topo-seta">▾</span></span>' +
+        '<span class="tela-topo-detalhe">Luciane: descartou ' +
+        cardImg(7, 'tela-carta-mini') + '</span></span>' +
+        telaToqueHtml(),
+        'O bloco da vez abre e recolhe',
+        'O bloco fininho em cima da mesa mostra a rodada e de quem é ' +
+        'a vez. Quando a vez muda ou alguém joga, ele <strong>se ' +
+        'expande</strong> mostrando a última ação e depois <strong>se ' +
+        'recolhe sozinho</strong>, para a mesa ficar mais alta na tela. ' +
+        'Toque nele para abrir ou fechar na mão.') +
       telaPassoHtml(
         '<span class="tela-cores">' +
         '<span class="cor-bolinha tela-bolinha" ' +
@@ -5970,6 +6072,8 @@
     ui.selected = []; ui.keepChoice = null;
     /* próxima sala começa pelo código, sem QR Code de cara */
     ui.qrAberto = false; ui.linkCopiado = false; ui.linkManual = false;
+    if (ui.topoTimer) clearTimeout(ui.topoTimer);
+    ui.topoTimer = null; ui.topoChave = null; ui.topoExpandido = false;
     limparHashConvite();
     closeModal();
     renderHome();
@@ -6029,6 +6133,11 @@
     } else if (ev.key === 'Escape' && ui.pontosAberto) {
       ui.pontosAberto = false;
       render();
+    } else if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.closest &&
+        ev.target.closest('[data-action="alternar-topo"]') &&
+        !ev.target.closest('[data-action="sair"]')) {
+      ev.preventDefault();
+      alternarTopoPopup();
     }
   });
   document.addEventListener('click', function (ev) {
@@ -6150,6 +6259,7 @@
         }
         break;
       }
+      case 'alternar-topo': alternarTopoPopup(); break;
       case 'sair': confirmarSair(); break;
       case 'confirmar-sair': sairDaSala(); break;
       case 'entrar-com-codigo': {

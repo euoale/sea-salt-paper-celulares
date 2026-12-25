@@ -47,7 +47,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **42**; quem estiver numa versão antiga
+   anterior. A versão atual é a **43**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -62,15 +62,20 @@ cifrado. Precisa de **internet nos dispositivos**.
   atuais, item a item; fecha tocando fora ou de novo nos pontos.
 - Quando a **borda da tela brilha duas vezes**, é a sua vez.
 - Em cima do baralho e de cada pilha fica só o **símbolo de três
-  cartinhas com a quantidade** ao lado, sem escrito nenhum; o bloco do
-  topo mostra só **rodada e vez de quem**, sem explicar os gestos. Como
+  cartinhas com a quantidade** ao lado, sem escrito nenhum. O bloco do
+  topo funciona como **área pop-up**: recolhido, é uma linha fininha
+  com **rodada e vez de quem** (a mesa sobe na tela); quando a vez
+  muda ou alguém joga, ele **se expande** mostrando a última ação e
+  **se recolhe sozinho** depois de alguns segundos — tocar nele abre
+  e fecha na mão. Como
   mexer na tela está no **“Como jogar”**, na aba **“Como mexer na
   tela”**, com desenhos de cada ação (arrastar, tocar, segurar, roubo
   por posição, convite/código/QR e placar); a outra aba é **“Regras do
   jogo”**.
 - **Arraste** a carta de cima de um descarte para a sua mão, ou **toque no
-  baralho** para comprar 2: as duas cartas ficam em evidência na frente da
-  mesa — toque na que fica com você e a outra fica esperando um pouco acima
+  baralho** para comprar 2: as duas cartas ficam no meio da tela, com as
+  pilhas e a sua mão ainda visíveis (a mesa compacta um pouco nessa hora)
+  — toque na que fica com você e a outra fica esperando um pouco acima
   das pilhas; arraste-a até uma pilha ou toque na pilha para colocá-la.
   **Descartou a carta comprada (ou pegou do descarte), começa uma
   contagem de 3 segundos** com número e barra decrescente: sem tocar em

@@ -298,11 +298,20 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 }
 .mesa-jogo .pilha-carta, .mesa-jogo .carta.vazia { width: min(25vw, 118px); }
 /* v41: verso é a imagem exata enviada pelo Alexandre, embutida como
-   data URL — exibida inteira, na proporção original 2:3, sem recorte
-   nem moldura por cima do desenho. */
+   data URL — sem redesenhar nem moldura por cima do desenho.
+   v43: a imagem dele é 2:3, um pouco mais alta que a frente oficial
+   (360x503), e o verso aparecia maior que as outras cartas. Agora ele
+   ocupa exatamente a mesma caixa de uma frente (mesma largura e
+   altura na mesa, no roubo e no Como jogar), com o desenho inteiro
+   dentro, sem distorcer e sem aparar nada: object-fit contain, e a
+   sobra lateral de ~3% de cada lado é preenchida com o creme da
+   margem da própria imagem, como uma borda um pouco mais grossa. */
 .carta-verso {
   display: block;
-  width: min(25vw, 118px); height: auto; margin: 0 auto;
+  width: min(25vw, 118px); margin: 0 auto;
+  aspect-ratio: 360 / 503;
+  object-fit: contain;
+  background: #f3ead8;
   border-radius: 8px;
   box-shadow: var(--sombra);
 }
@@ -1213,3 +1222,123 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   .tela-desenho { width: auto; }
 }
 :root[data-tema="escuro"] .tela-selo-botao { background: #1c7a4d; }
+
+/* --- v43: bloco do topo como área pop-up + mesa mais alta ---
+   Recolhido, o bloco da vez/última ação é uma linha fininha e a mesa
+   (baralho + pilhas) sobe na tela; quando a informação muda ele se
+   expande mostrando a novidade e recolhe sozinho, com transição
+   suave. Tocar na linha alterna na mão. ÚLTIMA CHANCE e a contagem
+   de 3s são fixas e não passam por aqui. */
+.app-jogo { padding-top: 0.5rem; gap: 0.55rem; }
+.cartao.topo-popup {
+  transition: padding 0.4s ease;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.cartao.topo-popup.recolhido { padding: 0.28rem 0.85rem; }
+.cartao.topo-popup.expandido { padding: 0.6rem 0.9rem; }
+.topo-linha { outline: none; }
+.topo-linha:focus-visible {
+  outline: 2px solid var(--azul); outline-offset: 2px; border-radius: 8px;
+}
+.topo-popup.recolhido .linha-info { font-size: 0.95rem; }
+.topo-popup .botao.pequeno { padding: 0.3rem 0.7rem; font-size: 0.88rem; }
+.topo-seta {
+  display: inline-block; color: var(--texto-suave); font-size: 0.85em;
+  transition: transform 0.4s ease;
+}
+.topo-popup.recolhido .topo-seta { transform: rotate(-90deg); }
+.topo-detalhe {
+  overflow: hidden;
+  transition: max-height 0.45s ease, opacity 0.35s ease,
+    visibility 0.45s;
+}
+.topo-popup.expandido .topo-detalhe {
+  max-height: 8rem; opacity: 1; visibility: visible;
+}
+.topo-popup.recolhido .topo-detalhe {
+  max-height: 0; opacity: 0; visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cartao.topo-popup, .topo-detalhe, .topo-seta { transition: none; }
+}
+
+/* mesa mais alta: menos respiro em volta do baralho e das pilhas */
+.mesa-jogo-cartao { padding: 0.75rem 0.8rem 0.85rem; }
+.pilha-zona, .baralho-zona { padding: 0.25rem 0.15rem 0.35rem; }
+.pilha-quantidade { margin-bottom: 0.25rem; }
+
+/* escolhendo entre as compradas: tudo compacto e com teto pela altura
+   da tela, para as duas cartas ficarem no meio da tela vendo as
+   pilhas em cima e a mão embaixo ao mesmo tempo */
+.mesa-escolhendo .mesa-jogo .pilha-carta,
+.mesa-escolhendo .mesa-jogo .carta.vazia,
+.mesa-escolhendo .carta-verso { width: min(25vw, 15.5vh, 118px); }
+.mesa-escolhendo .compradas {
+  margin-top: 0.5rem; padding: 0.55rem 0.5rem 0.65rem;
+}
+.mesa-escolhendo .compradas-titulo {
+  margin-bottom: 0.35rem; font-size: 0.95rem;
+}
+.mesa-escolhendo .compradas-cartas { gap: 0.7rem; }
+.mesa-escolhendo .compradas .grande-carta {
+  width: min(33vw, 19.5vh, 148px);
+}
+.mesa-escolhendo .compradas .carta-botao.esperando {
+  transform: translateY(-8px);
+}
+.mesa-escolhendo .compradas .carta-botao.esperando .grande-carta {
+  width: min(28vw, 16.5vh, 124px);
+}
+.app-jogo:has(.mesa-escolhendo) .mao-rolavel .mao-carta {
+  width: min(19vw, 11.5vh, 84px);
+}
+
+/* desenho do bloco que abre/recolhe no Como jogar */
+.tela-topo-desenho {
+  display: inline-flex; flex-direction: column; gap: 0.3rem;
+  border: 1.5px solid var(--borda); border-top: 4px solid var(--azul);
+  border-radius: 12px; background: var(--cartao);
+  padding: 0.45rem 0.65rem; font-size: 0.82rem; text-align: left;
+  box-shadow: var(--sombra);
+}
+.tela-topo-linha { font-weight: 700; color: var(--azul-escuro); }
+.tela-topo-seta { color: var(--texto-suave); }
+.tela-topo-detalhe {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  color: var(--texto-suave);
+}
+.tela-carta-mini { width: 22px; border-radius: 3px; box-shadow: var(--sombra); }
+
+@media (min-width: 700px) and (min-height: 600px) {
+  .cartao.topo-popup.recolhido { padding: 0.38rem 1.2rem; }
+  .cartao.topo-popup.expandido { padding: 0.7rem 1.4rem; }
+  .mesa-jogo-cartao { padding: 0.9rem 1.2rem 1rem; }
+  .mesa-escolhendo .mesa-jogo .pilha-carta,
+  .mesa-escolhendo .mesa-jogo .carta.vazia,
+  .mesa-escolhendo .carta-verso { width: min(22vw, 17vh, 176px); }
+  .mesa-escolhendo .compradas { padding: 0.7rem 1rem 0.8rem; }
+  .mesa-escolhendo .compradas .grande-carta {
+    width: min(26vw, 21vh, 200px);
+  }
+  .mesa-escolhendo .compradas .carta-botao.esperando .grande-carta {
+    width: min(22vw, 18vh, 168px);
+  }
+  .app-jogo:has(.mesa-escolhendo) .mao-rolavel .mao-carta {
+    width: min(13vw, 12vh, 108px);
+  }
+}
+@media (min-width: 1000px) and (min-height: 600px) and (orientation: landscape) {
+  .app-jogo { padding-top: 0.6rem; row-gap: 0.65rem; }
+  .app-jogo > .topo-popup.recolhido { padding: 0.38rem 1.4rem; }
+  .app-jogo > .topo-popup.expandido { padding: 0.7rem 1.4rem; }
+  .mesa-escolhendo .mesa-jogo .pilha-carta,
+  .mesa-escolhendo .mesa-jogo .carta.vazia,
+  .mesa-escolhendo .carta-verso { width: min(17vw, 23vh, 196px); }
+  .mesa-escolhendo .compradas { margin-top: 0.55rem; }
+  .mesa-escolhendo .compradas .grande-carta {
+    width: min(19vw, 27vh, 216px);
+  }
+  .mesa-escolhendo .compradas .carta-botao.esperando .grande-carta {
+    width: min(16vw, 23vh, 180px);
+  }
+}
