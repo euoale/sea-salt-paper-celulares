@@ -305,18 +305,24 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
    altura na mesa, no roubo e no Como jogar), com o desenho inteiro
    dentro, sem distorcer e sem aparar nada: object-fit contain.
    v44: a sobra lateral de ~3% de cada lado era creme e parecia uma
-   borda branca, confundindo com a frente; agora o preenchimento e a
-   moldura são o azul-marinho profundo do próprio verso. */
+   borda branca, confundindo com a frente; o preenchimento virou o
+   azul-marinho profundo do próprio verso.
+   v45: marinho na moldura também não serviu — sem contorno, a carta
+   parecia menor. Testadas opções nos tamanhos reais sobre fundo
+   claro e escuro; a escolhida mantém o preenchimento marinho e
+   ganha moldura dourada fina (o dourado das linhas do desenho) com
+   filete externo bem escuro: contorno definido contra o desenho e
+   contra a mesa nos dois temas, sem borda clara de frente. */
 .carta-verso {
   display: block;
   width: min(25vw, 118px); margin: 0 auto;
   aspect-ratio: 360 / 503;
   object-fit: contain;
   background: #0a2e4f;
-  border: 2px solid #0a2e4f;
+  border: 2px solid #c9a227;
   box-sizing: border-box;
   border-radius: 8px;
-  box-shadow: var(--sombra);
+  box-shadow: 0 0 0 1px #04182b, var(--sombra);
 }
 .baralho-botao:disabled .carta-verso { filter: saturate(0.55) brightness(1.08); }
 /* compradas em evidência na frente da mesa (fundo escurecido atrás) */
