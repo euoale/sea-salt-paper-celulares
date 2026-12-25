@@ -49,7 +49,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **75**; quem estiver numa versão antiga
+   anterior. A versão atual é a **76**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -89,7 +89,7 @@ cifrado. Precisa de **internet nos dispositivos**.
   abaixa: os 8 segundos contam a partir de soltar o dedo, e tocar
   durante a descida interrompe. Girar/redimensionar a tela recomeça
   a espera (se passar a sobrepor, vale a mesma regra a partir daí). Tocando nos **pontos** da barra da mão
-  ("2 pts · faltam 5 p/ encerrar ⓘ") abre um balãozinho compacto logo
+  ("2 pts ⓘ") abre um balãozinho compacto logo
   acima da barra da mão, com o resumo de **onde vêm os seus pontos**
   atuais, item a item; fecha tocando fora ou de novo nos pontos.
 - Os **jogadores ficam escondidos** durante a partida: a palavra

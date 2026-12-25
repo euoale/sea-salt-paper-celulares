@@ -1235,9 +1235,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=75 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=76 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=75#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=76#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -3516,7 +3516,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 75</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 76</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3582,7 +3582,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 75</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 76</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4768,7 +4768,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 75</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 76</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5572,7 +5572,6 @@
     /* ---------- mão sempre visível (fixa embaixo) ---------- */
     var me = view.players.filter(function (p) { return p.id === view.youId; })[0];
     var myTable = me ? me.table : [];
-    var faltam = Math.max(0, 7 - view.yourPoints);
     html += '<section class="mao-fixa' +
       (ui.maoExpandida ? ' expandida' : '') + '" data-drop="mao">' +
       pontosBalaoHtml(view) +
@@ -5593,10 +5592,10 @@
       'title="Toque para ver de onde vêm seus pontos" ' +
       'aria-expanded="' + (ui.pontosAberto ? 'true' : 'false') + '" ' +
       'aria-label="Seus pontos: toque para ver de onde vêm">' +
+      /* v76: só a pontuação fora — o "faltam X / já pode encerrar"
+         fica só dentro do balão de pontos */
       view.yourPoints + ' pts' +
-      (view.phase === 'playing'
-        ? (faltam ? ' · faltam ' + faltam + ' p/ encerrar' : ' · já pode encerrar')
-        : '') + ' <span aria-hidden="true">ⓘ</span></button></div>';
+      ' <span aria-hidden="true">ⓘ</span></button></div>';
     /* v35: baixadas e mão numa fileira só, alinhadas pela base, sem
        rótulo "Baixadas:" — as baixadas menores já se distinguem. A
        fileira rola na horizontal quando há muitas cartas.
@@ -5980,7 +5979,7 @@
   }
 
   /* Resumo dos pontos atuais (v36/v37): tocar nos pontos da barra da
-     mão ("2 pts · faltam 5 p/ encerrar ⓘ") abre um balãozinho compacto
+     mão ("2 pts ⓘ") abre um balãozinho compacto
      ancorado logo acima da barra da mão, perto de onde ele tocou — não
      um modal lá no topo da página. Não cobre cartas nem botões da mão,
      fecha tocando fora, tocando de novo nos pontos, no × ou com Esc, e
@@ -6347,7 +6346,7 @@
         'não</strong> espera a sua decisão, e “Agora não” entra na ' +
         'contagem.') +
       telaPassoHtml(
-        '<span class="tela-pontos">7 pts · pode encerrar ⓘ</span>' +
+        '<span class="tela-pontos">7 pts ⓘ</span>' +
         telaSetaHtml() +
         '<span class="tela-balao">Dupla +1<br>Pinguins +3<br>' +
         'Sereia +3</span>',
