@@ -447,6 +447,39 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 .mao-vazia { margin: 0.35rem 0 0.15rem; }
 .mao-acoes { margin-top: 0.35rem; }
 .mao-acoes .botao { flex: 1 1 auto; }
+/* v55: alça no topo do bloco da mão — arrastar para cima expande e as
+   cartas se realocam em fileiras; para baixo recolhe; toque alterna.
+   Alvo de toque generoso, só a pílula aparece. */
+.mao-alca {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; height: 1.35rem; margin: -0.35rem 0 0.05rem;
+  background: none; border: none; padding: 0; cursor: grab;
+  touch-action: none; -webkit-tap-highlight-color: transparent;
+}
+.mao-alca:active { cursor: grabbing; }
+.mao-alca-pilula {
+  width: 3.2rem; height: 0.32rem; border-radius: 999px;
+  background: var(--borda);
+}
+.mao-fixa.expandida .mao-alca-pilula { background: var(--dourado); }
+.mao-alca:focus-visible {
+  outline: 2px solid var(--azul); outline-offset: -2px; border-radius: 8px;
+}
+/* expandida: fileiras no espaço aberto, sem rolagem horizontal;
+   se ainda não couber tudo, rola na vertical dentro do bloco.
+   O teto segura o bloco em ~70% da tela mesmo com altura guardada
+   de outra orientação. */
+.mao-fixa.expandida .mao-rolavel {
+  flex-wrap: wrap; align-content: flex-start;
+  overflow-x: hidden; overflow-y: auto;
+  max-height: calc(70vh - 7.5rem);
+  max-height: calc(70dvh - 7.5rem);
+  -webkit-overflow-scrolling: touch; scrollbar-width: thin;
+}
+/* expandida e fora da fase de ação, o dedo rola as fileiras na vertical */
+.mao-fixa.expandida .mao-rolavel [data-longpress-card]:not([data-drag-ok="1"]) {
+  touch-action: pan-y;
+}
 .sugestao-dupla {
   display: flex; flex-direction: column; gap: 0.45rem;
   background: var(--sugestao-fundo); border: 1.5px solid var(--sugestao-borda); border-radius: 12px;
@@ -1210,6 +1243,21 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 .tela-verso.carta-verso { width: 46px; border-radius: 4px; }
 .tela-mao { display: inline-flex; gap: 0.25rem; }
 .tela-mao .tela-carta { width: 38px; }
+/* v55: desenho da mão expandida — alça em cima, cartas em fileiras */
+.tela-mao-aberta {
+  position: relative; display: inline-flex; flex-direction: column;
+  align-items: center; gap: 0.35rem;
+}
+.tela-mao-alca {
+  width: 3rem; height: 0.32rem; border-radius: 999px;
+  background: var(--dourado);
+}
+.tela-mao-fileiras {
+  display: flex; flex-wrap: wrap; gap: 0.25rem; justify-content: center;
+  max-width: 7.6rem;
+}
+.tela-mao-fileiras .tela-carta { width: 34px; }
+.tela-mao-aberta .tela-toque { right: 6px; top: -8px; bottom: auto; }
 .tela-duas { display: inline-flex; gap: 0.3rem; }
 /* v46: lugar vazio da carta escolhida no desenho do Como jogar */
 .tela-vazia {

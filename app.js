@@ -1176,9 +1176,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=54 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=55 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=54#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=55#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1870,6 +1870,13 @@
        pontos da barra da mão abre; se os pontos mudarem com ele aberto,
        o conteúdo se atualiza no redesenho */
     pontosAberto: false,
+    /* mão expansível (v55, só interface, lembrado na sessão): arrastar
+       a alça do bloco "Sua mão" para cima abre espaço e as cartas se
+       realocam em fileiras; para baixo recolhe à fileira única.
+       maoAltura = altura (px) da área das cartas quando expandida.
+       Nunca expande sozinho quando a mão cresce — só no gesto dele. */
+    maoExpandida: false,
+    maoAltura: null,
     /* convite (sala e pop-up): o código aparece primeiro e o QR Code só
        quando ele toca em "Mostrar QR Code" (só interface); linkCopiado
        marca o retorno curto no botão "Link do convite" e linkManual só
@@ -2441,14 +2448,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 54.');
+            'recarregar a página — todos precisam estar na versão 55.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 54).' }).then(function (t) {
+                'entrar na sala (versão 55).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2790,7 +2797,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 54 — versões antigas não entram na mesma partida.' +
+              'versão 55 — versões antigas não entram na mesma partida.' +
               (savedGameV18() || savedLegacyGame()
                 ? ' Sua partida salva continua guardada neste dispositivo.'
                 : '') + '</p>' +
@@ -3326,7 +3333,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 54</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 55</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3387,7 +3394,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + continueHtml + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 54</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 55</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4605,7 +4612,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 54</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 55</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5340,8 +5347,18 @@
     var me = view.players.filter(function (p) { return p.id === view.youId; })[0];
     var myTable = me ? me.table : [];
     var faltam = Math.max(0, 7 - view.yourPoints);
-    html += '<section class="mao-fixa" data-drop="mao">' +
+    html += '<section class="mao-fixa' +
+      (ui.maoExpandida ? ' expandida' : '') + '" data-drop="mao">' +
       pontosBalaoHtml(view) +
+      /* v55: alça para arrastar o bloco da mão para cima/baixo; toque
+         nela alterna expandido/recolhido */
+      '<button class="mao-alca" data-action="alternar-mao" ' +
+      'aria-expanded="' + (ui.maoExpandida ? 'true' : 'false') + '" ' +
+      'aria-label="' + (ui.maoExpandida
+        ? 'Recolher sua mão: arraste para baixo ou toque'
+        : 'Expandir sua mão para ver todas as cartas: arraste para ' +
+          'cima ou toque') + '">' +
+      '<span class="mao-alca-pilula" aria-hidden="true"></span></button>' +
       duoSuggestionHtml(view, myTurn) +
       '<div class="mao-topo"><strong>Sua mão</strong>' +
       /* v36: os pontos são tocáveis — abrem o resumo de onde eles vêm
@@ -5356,11 +5373,16 @@
         : '') + ' <span aria-hidden="true">ⓘ</span></button></div>';
     /* v35: baixadas e mão numa fileira só, alinhadas pela base, sem
        rótulo "Baixadas:" — as baixadas menores já se distinguem. A
-       fileira rola na horizontal quando há muitas cartas; a barra não
-       cresce em altura nem quebra para uma linha de baixo. */
+       fileira rola na horizontal quando há muitas cartas.
+       v55: arrastando a alça para cima, o bloco cresce e as cartas se
+       realocam em fileiras no espaço aberto (altura guardada na
+       sessão); arrastando para baixo, volta à fileira única. */
     if (myTable.length || view.yourHand.length) {
       var podeArrastarMao = myTurn && view.turnPhase === 'action' && !view.pendingEffect;
-      html += '<div class="mao mao-rolavel">' +
+      html += '<div class="mao mao-rolavel"' +
+        (ui.maoExpandida && ui.maoAltura
+          ? ' style="height:' + Math.round(ui.maoAltura) + 'px"' : '') +
+        '>' +
         myTable.map(function (id, idx) {
           return '<button class="carta-botao baixada-botao' +
             (idx === myTable.length - 1 && view.yourHand.length
@@ -5500,7 +5522,7 @@
     }
 
     html += regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 54</p>' +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 55</p>' +
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
          vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';
@@ -6007,6 +6029,22 @@
         'última carta que você juntou à mão fica com um <strong>anel ' +
         'dourado</strong> em volta.') +
       telaPassoHtml(
+        '<span class="tela-mao-aberta">' +
+        '<span class="tela-mao-alca"></span>' +
+        '<span class="tela-mao-fileiras">' +
+        cardImg(7, 'tela-carta') + cardImg(15, 'tela-carta') +
+        cardImg(24, 'tela-carta') + cardImg(43, 'tela-carta') +
+        cardImg(50, 'tela-carta') + cardImg(52, 'tela-carta') +
+        '</span>' + telaToqueHtml() + '</span>',
+        'Ver todas as suas cartas',
+        'Com muitas cartas, a sua mão rola para o lado. Para ver ' +
+        'todas de uma vez, <strong>arraste para cima</strong> a ' +
+        'alçazinha no topo do bloco <strong>“Sua mão”</strong>: o ' +
+        'bloco cresce acompanhando o dedo e as cartas se ' +
+        '<strong>realocam em fileiras</strong> no espaço aberto. ' +
+        'Arraste para baixo para recolher de volta à fileira única — ' +
+        'ou só <strong>toque na alça</strong> para abrir e fechar.') +
+      telaPassoHtml(
         '<span class="tela-versos">' +
         '<span class="tela-verso-num">' + versoCartaHtml('tela-verso') +
         '<b>1</b></span>' +
@@ -6136,6 +6174,105 @@
     ui.sharkSwapSel = null;
     doAction({ type: 'sharkShuffle', order: ordem });
   }
+
+  /* ---------- mão expansível: arrastar a alça para cima/baixo (v55) ----
+     A altura acompanha o dedo e as cartas se realocam em fileiras no
+     espaço que vai abrindo; para baixo, recolhe à fileira única com
+     rolagem horizontal. Toque na alça alterna. O estado fica na sessão
+     (ui.maoExpandida/maoAltura) e sobrevive aos redesenhos; nunca
+     expande sozinho quando a mão cresce. Arrastar a alça não cancela
+     a contagem de finalizar nem é cancelado por ela (a captura da
+     contagem ignora a alça). */
+  var maoDrag = null;
+  function maoElementos() {
+    return {
+      bloco: $app.querySelector('.mao-fixa'),
+      cartas: $app.querySelector('.mao-rolavel'),
+      alca: $app.querySelector('.mao-alca')
+    };
+  }
+  /* altura de uma fileira (recolhida) e teto da área das cartas:
+     o bloco todo não passa de ~70% da tela */
+  function maoLimites(cartas, bloco) {
+    var primeira = cartas ? cartas.querySelector('.carta-botao') : null;
+    var base = primeira && primeira.offsetHeight
+      ? primeira.offsetHeight + 16 : 132;
+    var resto = bloco && cartas
+      ? Math.max(0, bloco.offsetHeight - cartas.offsetHeight) : 110;
+    var teto = Math.round((window.innerHeight || 700) * 0.7) - resto;
+    return { base: base, teto: Math.max(base + 40, teto) };
+  }
+  function aplicarMao(expandida, altura) {
+    ui.maoExpandida = !!expandida;
+    ui.maoAltura = expandida ? altura : null;
+    var els = maoElementos();
+    if (els.bloco) {
+      els.bloco.classList.toggle('expandida', ui.maoExpandida);
+    }
+    if (els.cartas) {
+      els.cartas.style.height = ui.maoExpandida && ui.maoAltura
+        ? Math.round(ui.maoAltura) + 'px' : '';
+    }
+    if (els.alca) {
+      els.alca.setAttribute('aria-expanded',
+        ui.maoExpandida ? 'true' : 'false');
+    }
+    var espaco = $app.querySelector('.mao-espaco');
+    if (espaco && els.bloco) {
+      espaco.style.height = (els.bloco.offsetHeight + 8) + 'px';
+    }
+  }
+  function alternarMao() {
+    if (ui.maoExpandida) { aplicarMao(false, null); return; }
+    var els = maoElementos();
+    if (!els.cartas) { aplicarMao(true, null); return; }
+    /* abre já em fileiras e mede quanto precisa para caber tudo,
+       sem passar do teto; se não couber, a área rola na vertical */
+    els.bloco.classList.add('expandida');
+    var lim = maoLimites(els.cartas, els.bloco);
+    var precisa = els.cartas.scrollHeight || lim.base + 120;
+    aplicarMao(true, Math.min(Math.max(precisa, lim.base + 40), lim.teto));
+  }
+  document.addEventListener('pointerdown', function (ev) {
+    var alca = ev.target.closest ? ev.target.closest('.mao-alca') : null;
+    if (!alca) return;
+    var els = maoElementos();
+    if (!els.cartas) return;
+    var lim = maoLimites(els.cartas, els.bloco);
+    maoDrag = {
+      pointerId: ev.pointerId, startY: ev.clientY,
+      startAltura: els.cartas.offsetHeight || ui.maoAltura || lim.base,
+      base: lim.base, teto: lim.teto, altura: null, moveu: false
+    };
+    try { alca.setPointerCapture(ev.pointerId); } catch (e) { /* ok */ }
+  });
+  document.addEventListener('pointermove', function (ev) {
+    if (!maoDrag || ev.pointerId !== maoDrag.pointerId) return;
+    var dy = maoDrag.startY - ev.clientY; // para cima = positivo
+    if (Math.abs(dy) > 4) maoDrag.moveu = true;
+    if (!maoDrag.moveu) return;
+    ev.preventDefault();
+    var altura = Math.min(Math.max(maoDrag.startAltura + dy,
+      maoDrag.base), maoDrag.teto);
+    maoDrag.altura = altura;
+    /* realoca em fileiras assim que abre um pouco de espaço */
+    aplicarMao(altura > maoDrag.base + 8, altura);
+  }, { passive: false });
+  function fimArrastoMao(ev) {
+    if (!maoDrag || ev.pointerId !== maoDrag.pointerId) return;
+    var drag = maoDrag;
+    maoDrag = null;
+    if (!drag.moveu) return; // foi toque: o clique alterna
+    ui.suppressClickUntil = Date.now() + 400;
+    /* soltou perto do recolhido: recolhe de vez; senão fica na altura */
+    if (drag.altura == null || drag.altura <= drag.base + 24) {
+      aplicarMao(false, null);
+    } else {
+      aplicarMao(true, drag.altura);
+    }
+  }
+  document.addEventListener('pointerup', fimArrastoMao);
+  document.addEventListener('pointercancel', fimArrastoMao);
 
   /* ---------- arrastar cartas na mesa (Pointer Events) ---------- */
   var dragState = null;
@@ -6394,6 +6531,8 @@
      esse toque não executa outra coisa (captura, antes de tudo) */
   document.addEventListener('pointerdown', function (ev) {
     if (!ui.finalizando) return;
+    /* arrastar a alça da mão (v55) não cancela a contagem */
+    if (ev.target.closest && ev.target.closest('.mao-alca')) return;
     ev.preventDefault();
     ev.stopPropagation();
     desfazerFinalizacao();
@@ -6538,6 +6677,7 @@
         break;
       }
       case 'alternar-topo': alternarTopoPopup(); break;
+      case 'alternar-mao': alternarMao(); break;
       case 'sair': confirmarSair(); break;
       case 'confirmar-sair': sairDaSala(); break;
       case 'entrar-com-codigo': {
