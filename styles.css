@@ -17,6 +17,8 @@
   --borda: #d9c9a8;
   --alerta: #c2334f;
   --alerta-texto: #a82342;
+  --contagem-alerta-borda: #d98a9b;
+  --contagem-alerta-fundo: #fdf0f3;
   --dourado: #d99a16;
   --dourado-fundo: #fbeec3;
   --dourado-texto: #7a5200;
@@ -57,6 +59,8 @@
   --borda: #2a4d68;
   --alerta: #c73a58;
   --alerta-texto: #f5a8bd;
+  --contagem-alerta-borda: #a85a6e;
+  --contagem-alerta-fundo: #2c2438;
   --dourado: #f0b93e;
   --dourado-fundo: #4a3a10;
   --dourado-texto: #ffd97a;
@@ -1065,11 +1069,18 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   border: 3px solid var(--dourado); border-radius: 18px;
   padding: 0.5rem 1rem 0.65rem; box-shadow: var(--sombra);
 }
-/* v52: contagem de 5s com STOP/ÚLTIMA CHANCE disponíveis (7+) —
-   borda na cor do alerta, para o aviso se destacar da contagem comum */
-.finalizando-declarar { border-color: var(--alerta); }
+/* v52/v67: contagem de 5s com STOP/ÚLTIMA CHANCE disponíveis (7+) —
+   só aqui a borda fica vermelha, num tom ligeiramente vermelho (fundo
+   com leve tom rosado); a contagem comum tem a borda dourada, mesma
+   cor da borda do bloco da mão */
+.finalizando-declarar {
+  border-color: var(--contagem-alerta-borda);
+  background: var(--contagem-alerta-fundo);
+}
 .finalizando-declarar .finalizando-numero { color: var(--alerta-texto); }
-.finalizando-declarar .finalizando-barra { background: var(--alerta); }
+.finalizando-declarar .finalizando-barra {
+  background: var(--contagem-alerta-borda);
+}
 .finalizando-numero {
   font-size: 2.2rem; font-weight: 800; line-height: 1;
   color: var(--dourado); min-width: 1.4rem; text-align: center;
