@@ -1235,9 +1235,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=72 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=73 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=72#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=73#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -3516,7 +3516,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 72</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 73</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3582,7 +3582,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 72</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 73</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4768,7 +4768,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 72</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 73</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5467,7 +5467,12 @@
             id + '">' +
             cardImg(id, 'grande-carta') +
             (id === esperandoId
-              ? '<span class="esperando-selo">Arraste para uma das pilhas</span>' : '') +
+              /* v73: com uma pilha vazia (destino obrigatório), o selo
+                 aponta para a área dela, não para "uma das pilhas" */
+              ? '<span class="esperando-selo">' +
+                ((empty0 || empty1)
+                  ? 'Arraste para a área de pilha vazia'
+                  : 'Arraste para uma das pilhas') + '</span>' : '') +
             '</button>';
         }).join('') + '</div>';
       if (view.pendingDraw.length === 1) {
@@ -6241,7 +6246,8 @@
         'fica <strong>vazio</strong>. Aí pegue a outra e arraste para ' +
         'uma pilha, ou toque na pilha: o tracejado sai e a carta fica ' +
         'firme na mão. Se uma pilha estiver vazia, o descarte vai ' +
-        'obrigatoriamente para ela (a outra fica apagada). Para trocar ' +
+        'obrigatoriamente para ela (a outra fica apagada) e o selo na ' +
+        'carta diz “Arraste para a área de pilha vazia”. Para trocar ' +
         'a escolha: toque na outra carta, toque na tracejada ou no ' +
         'lugar vazio, ou — já descartada — toque na ' +
         'carta que ficou na mão ou no botão <strong>Trocar a ' +

@@ -49,7 +49,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **72**; quem estiver numa versão antiga
+   anterior. A versão atual é a **73**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -125,7 +125,9 @@ cifrado. Precisa de **internet nos dispositivos**.
   — toque na que fica com você: ela já aparece na sua mão de forma
   tracejada (colocada ali, mas ainda não decidida de vez) e a outra fica
   esperando um pouco acima das pilhas, com o selo "Arraste para uma das
-  pilhas"; arraste-a até uma pilha ou toque na pilha para colocá-la — aí
+  pilhas" — se uma pilha estiver vazia (destino obrigatório), o selo diz
+  "Arraste para a área de pilha vazia"; arraste-a até uma pilha ou toque
+  na pilha para colocá-la — aí
   o tracejado sai e a carta fica firme na mão. Tocar na tracejada ou no
   lugar vazio desfaz a escolha; tocar na outra troca qual está tracejada.
   **Descartou a carta comprada (ou pegou do descarte), começa uma
