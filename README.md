@@ -47,7 +47,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **55**; quem estiver numa versão antiga
+   anterior. A versão atual é a **56**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -76,6 +76,11 @@ cifrado. Precisa de **internet nos dispositivos**.
   tela”**, com desenhos de cada ação (arrastar, tocar, segurar, roubo
   por posição, convite/código/QR e placar); a outra aba é **“Regras do
   jogo”**.
+  Durante o jogo não há link nem rodapé de versão na mesa: o **“Como
+  jogar”** fica oculto no nome **Sea Salt & Paper** lá em cima —
+  tocar nele abre um pop-upzinho para clicar em “Como jogar” (fecha
+  tocando fora). O rodapé “Sea Salt & Paper celulares · versão N” e o
+  link discreto aparecem só nas telas de antes da partida.
 - **Arraste** a carta de cima de um descarte para a sua mão, ou **toque no
   baralho** para comprar 2: as duas cartas ficam no meio da tela, com as
   pilhas e a sua mão ainda visíveis (a mesa compacta um pouco nessa hora)

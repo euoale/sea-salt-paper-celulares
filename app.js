@@ -1176,9 +1176,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=55 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=56 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=55#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=56#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2060,6 +2060,24 @@
     if (document.visibilityState === 'visible' && ui.role) requestWakeLock();
   });
 
+  /* Pop-upzinho do título (v56): tocar em "Sea Salt & Paper" no
+     cabeçalho abre só o "Como jogar"; fecha tocando fora, no título de
+     novo ou com Esc. Sucinto: nada mais dentro dele. */
+  function fecharPopupTitulo() {
+    var popup = document.getElementById('titulo-popup');
+    var botao = document.getElementById('titulo-botao');
+    if (popup) popup.classList.add('oculta');
+    if (botao) botao.setAttribute('aria-expanded', 'false');
+  }
+  function alternarPopupTitulo() {
+    var popup = document.getElementById('titulo-popup');
+    var botao = document.getElementById('titulo-botao');
+    if (!popup) return;
+    var abrir = popup.classList.contains('oculta');
+    popup.classList.toggle('oculta', !abrir);
+    if (botao) botao.setAttribute('aria-expanded', String(abrir));
+  }
+
   /* ---------- modal ---------- */
   function openModal(html, ehRoubo) {
     if (ui.rouboAtual && !ehRoubo) {
@@ -2067,6 +2085,7 @@
       ui.rouboAtual = null;
     }
     ui.pontosAberto = false;
+    fecharPopupTitulo();
     var balao = document.querySelector('.pontos-balao');
     if (balao) balao.remove();
     $modal.innerHTML = '<div class="modal-caixa">' + html + '</div>';
@@ -2448,14 +2467,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 55.');
+            'recarregar a página — todos precisam estar na versão 56.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 55).' }).then(function (t) {
+                'entrar na sala (versão 56).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2797,7 +2816,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 55 — versões antigas não entram na mesma partida.' +
+              'versão 56 — versões antigas não entram na mesma partida.' +
               (savedGameV18() || savedLegacyGame()
                 ? ' Sua partida salva continua guardada neste dispositivo.'
                 : '') + '</p>' +
@@ -3305,9 +3324,9 @@
     return renderGame();
   }
 
-  /* "Como jogar" bem discreto: linkzinho pequeno e apagado no rodapé das
-     telas (inicial, sala e mesa), sem botão grande chamando atenção.
-     Continua acessível para quem procurar; as regras não mudam. */
+  /* "Como jogar" bem discreto nas telas de antes da partida (inicial e
+     sala): linkzinho pequeno e apagado no rodapé, sem botão grande.
+     Na mesa (v56) ele fica oculto no nome do jogo, no cabeçalho. */
   function regrasDiscretoHtml() {
     return '<p class="regras-discreto"><button class="regras-link" ' +
       'data-action="regras">Como jogar</button></p>';
@@ -3333,7 +3352,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 55</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 56</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3394,7 +3413,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + continueHtml + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 55</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 56</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4612,7 +4631,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 55</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 56</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5521,8 +5540,10 @@
         '</section></div>';
     }
 
-    html += regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 55</p>' +
+    /* v56: na mesa, sem rodapé de versão e sem link "Como jogar" —
+       durante o jogo ele mora no nome do jogo, lá em cima. Rodapé e
+       link ficam só nas telas de antes da partida. */
+    html +=
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
          vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';
@@ -6146,7 +6167,9 @@
         'borda da tela brilhar duas vezes (com som e vibração), é a sua ' +
         'vez. Sua mão fica sempre visível embaixo, e o botão ' +
         '<strong>Sair</strong> volta à tela inicial sem derrubar os ' +
-        'outros: quem voltar pelo código recupera mão, pontos e vez.');
+        'outros: quem voltar pelo código recupera mão, pontos e vez. ' +
+        'Durante o jogo, tocar no nome <strong>Sea Salt &amp; Paper</strong> ' +
+        'lá em cima abre o <strong>Como jogar</strong>.');
   }
   function openRules() {
     var aba = ui.regrasAba === 'tela' ? 'tela' : 'regras';
@@ -6531,8 +6554,10 @@
      esse toque não executa outra coisa (captura, antes de tudo) */
   document.addEventListener('pointerdown', function (ev) {
     if (!ui.finalizando) return;
-    /* arrastar a alça da mão (v55) não cancela a contagem */
-    if (ev.target.closest && ev.target.closest('.mao-alca')) return;
+    /* arrastar a alça da mão (v55) e tocar no título/pop-up do
+       "Como jogar" (v56) não cancelam a contagem */
+    if (ev.target.closest &&
+        ev.target.closest('.mao-alca, #titulo-botao, #titulo-popup')) return;
     ev.preventDefault();
     ev.stopPropagation();
     desfazerFinalizacao();
@@ -6540,6 +6565,8 @@
   document.addEventListener('keydown', function (ev) {
     if (ev.key === 'Escape' && $modal.classList.contains('aberto')) {
       closeModal();
+    } else if (ev.key === 'Escape') {
+      fecharPopupTitulo();
     } else if (ev.key === 'Escape' && ui.pontosAberto) {
       ui.pontosAberto = false;
       render();
@@ -6565,6 +6592,10 @@
       return;
     }
     if (Date.now() < ui.suppressClickUntil) return;
+    if (ev.target.closest &&
+        !ev.target.closest('#titulo-botao, #titulo-popup')) {
+      fecharPopupTitulo();
+    }
     if (ui.pontosAberto && ev.target.closest &&
         !ev.target.closest('.pontos-balao') &&
         !ev.target.closest('[data-action="ver-pontos"]')) {
@@ -6718,7 +6749,8 @@
       case 'voltar-inicio':
         voltarAoInicio();
         break;
-      case 'regras': openRules(); break;
+      case 'abrir-menu-titulo': alternarPopupTitulo(); break;
+      case 'regras': fecharPopupTitulo(); openRules(); break;
       case 'regras-aba':
         ui.regrasAba = el.getAttribute('data-aba') === 'tela' ? 'tela' : 'regras';
         openRules();

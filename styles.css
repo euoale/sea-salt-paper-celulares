@@ -94,7 +94,27 @@ body {
   display: flex; align-items: baseline; gap: 0.5rem;
   position: sticky; top: 0; z-index: 5;
 }
-.cabecalho-titulo { font-weight: 700; font-size: 1.15rem; }
+.cabecalho-titulo {
+  font-weight: 700; font-size: 1.15rem;
+  /* v56: o nome do jogo é botão (abre o pop-upzinho do Como jogar),
+     mas continua parecendo só o título */
+  background: none; border: none; color: inherit; cursor: pointer;
+  font-family: inherit; padding: 0.15rem 0.1rem; text-align: left;
+}
+.titulo-popup {
+  position: absolute; top: calc(100% + 0.45rem); left: 1rem; z-index: 20;
+  background: var(--cartao); color: var(--texto);
+  border: 1px solid var(--borda); border-radius: 12px;
+  box-shadow: var(--sombra); padding: 0.35rem;
+}
+.titulo-popup.oculta { display: none; }
+.titulo-popup-item {
+  display: block; width: 100%; cursor: pointer;
+  background: none; border: none; border-radius: 8px;
+  color: var(--texto); font: inherit; font-weight: 600;
+  padding: 0.55rem 0.9rem; text-align: left; white-space: nowrap;
+}
+.titulo-popup-item:active { background: var(--azul-claro); }
 .cabecalho-sub { opacity: 0.85; font-size: 0.9rem; }
 .tema-botao {
   margin-left: auto; flex: none; cursor: pointer;
@@ -738,9 +758,7 @@ body.arrastando { overflow: hidden; }
       "mesa jogadores"
       "mesa placar"
       "tubarao placar"
-      "espaco espaco"
-      "regras regras"
-      "versao versao";
+      "espaco espaco";
     align-items: start;
     column-gap: 1.1rem; row-gap: 0.9rem;
     padding-top: 0.9rem;
@@ -753,8 +771,6 @@ body.arrastando { overflow: hidden; }
   .app-jogo > .jogadores-cartao { grid-area: jogadores; }
   .app-jogo > .placar-bloco { grid-area: placar; }
   .app-jogo > .mao-espaco { grid-area: espaco; }
-  .app-jogo > .regras-discreto { grid-area: regras; }
-  .app-jogo > .versao { grid-area: versao; }
 
   /* mesa central dimensionada também pela altura da tela */
   .mesa-jogo { gap: 1.6rem; }
