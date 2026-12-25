@@ -37,7 +37,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **33**; quem estiver numa versão antiga
+   anterior. A versão atual é a **34**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -93,7 +93,13 @@ cifrado. Precisa de **internet nos dispositivos**.
   coroa, selo e destaque (empate destaca os empatados). Nas linhas, só
   os pontos ganhos naquela rodada; tocar numa rodada abre de novo o
   **resumo de cada jogador** (cartas, pontos item a item, bônus), do
-  jeito que foi mostrado quando ela terminou.
+  jeito que foi mostrado quando ela terminou. Quando a rodada envolveu
+  **bônus de cor** (ÚLTIMA CHANCE), os pontos ganhos de verdade vêm
+  **circulados por um tracejado dourado** — no resumo e na linha do
+  placar — com a conta curta embaixo dos itens ("7 das cartas + 2 de
+  bônus = +9", ou "só o bônus: 2", com a bolinha da cor do bônus),
+  para a pessoa entender por que conquistou aqueles pontos. Quem não
+  teve bônus não ganha tracejado.
 - **Sair:** botão discreto no topo da sala e da mesa, igual para todos.
   Quem sai volta à tela inicial e **os outros continuam conectados e
   jogando** — inclusive quem criou a sala. Ainda na sala, sair tira o nome

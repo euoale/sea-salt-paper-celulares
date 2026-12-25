@@ -954,3 +954,38 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   .embaralhar-carta .mao-carta, .verso-pequeno { width: min(13vw, 108px); }
   .placar-total-numero { font-size: 2.4rem; }
 }
+
+/* --- v34: bônus de cor demonstrado no placar/resumo ---
+   Pontos ganhos com bônus de cor vêm circulados por um tracejado
+   dourado (ideia do Alexandre), com a decomposição da conta embaixo
+   dos itens. Sem bônus, nenhum tracejado. */
+.pontos-ganhos.com-bonus {
+  display: inline-block;
+  border: 2px dashed var(--dourado);
+  border-radius: 999px;
+  background: var(--dourado-fundo);
+  color: var(--dourado-texto);
+  font-weight: 800;
+  line-height: 1.25;
+  padding: 0.02em 0.5em;
+  white-space: nowrap;
+}
+.placar td .pontos-ganhos.com-bonus { padding: 0 0.42em; }
+.legenda .pontos-ganhos.com-bonus { font-size: 0.85em; }
+.decomposicao-bonus {
+  margin: 0.5rem 0 0;
+  padding: 0.45rem 0.65rem;
+  border: 1.5px dashed var(--dourado);
+  border-radius: 10px;
+  background: var(--dourado-fundo);
+  color: var(--texto);
+  line-height: 1.45;
+}
+.decomposicao-bonus .nao-contou { color: var(--texto-suave); }
+.bonus-bolinha {
+  display: inline-block;
+  width: 0.78em; height: 0.78em;
+  border-radius: 50%;
+  border: 1.5px solid var(--borda);
+  vertical-align: -0.08em;
+}

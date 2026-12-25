@@ -30,6 +30,13 @@
     amarelo: 'amarelo', verde: 'verde', roxo: 'roxo', cinza: 'cinza',
     'laranja-claro': 'laranja claro', rosa: 'rosa', laranja: 'laranja', branco: 'branco'
   };
+  /* Cor de cada cor de carta, para a bolinha do bônus de cor no resumo. */
+  var CARD_COLOR_HEX = {
+    'azul-escuro': '#14507e', 'azul-claro': '#4aa8d8', preto: '#2b2b30',
+    amarelo: '#e9b10c', verde: '#1e9e6a', roxo: '#7a56c4', cinza: '#8a979e',
+    'laranja-claro': '#f2a65a', rosa: '#e56b9a', laranja: '#e07b2a',
+    branco: '#ffffff'
+  };
   var PRESET_NAMES = ['João Paulo', 'Luciane', 'Eduardo', 'Alexandre', 'Marcele',
     'Leonardo', 'Maria Júlia'];
   var TARGETS = { 2: 40, 3: 35, 4: 30 };
@@ -1078,9 +1085,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=33 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=34 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=33#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=34#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2154,14 +2161,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 33.');
+            'recarregar a página — todos precisam estar na versão 34.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 33).' }).then(function (t) {
+                'entrar na sala (versão 34).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2417,7 +2424,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 33 — versões antigas não entram na mesma partida.' +
+              'versão 34 — versões antigas não entram na mesma partida.' +
               (savedGameV18() || savedLegacyGame()
                 ? ' Sua partida salva continua guardada neste dispositivo.'
                 : '') + '</p>' +
@@ -2832,7 +2839,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 33</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 34</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -2893,7 +2900,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + continueHtml + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 33</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 34</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -2978,7 +2985,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 33</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 34</p>';
     showQr(inviteLink());
   }
 
@@ -3561,7 +3568,17 @@
               var sc = h.scores.filter(function (x) {
                 return x.playerId === p.id;
               })[0];
-              return '<td>+' + (sc ? sc.gained : 0) + '</td>';
+              var ganho = sc ? sc.gained : 0;
+              var entrada = (h.entries || []).filter(function (x) {
+                return x.playerId === p.id;
+              })[0];
+              /* tracejado circulando o número = rodada com bônus de cor;
+                 a conta aparece ao tocar na rodada */
+              return '<td>' + (entrada && entryBonusMode(entrada, h)
+                ? '<span class="pontos-ganhos com-bonus" ' +
+                  'title="Com bônus de cor — toque na rodada para ver a conta">+' +
+                  ganho + '</span>'
+                : '+' + ganho) + '</td>';
             }).join('') + '</tr>';
         }).join('') + '</tbody>' +
         '<tfoot><tr class="linha-total"><td>Total</td>' +
@@ -3570,12 +3587,19 @@
             '">' + p.total + '</td>';
         }).join('') + '</tr></tfoot></table></div>' +
         '<p class="legenda">Cada linha é o que a pessoa ganhou naquela ' +
-        'rodada; o <strong>Total</strong> é a somatória. Toque numa rodada ' +
-        'para rever o resumo de cada jogador.</p></section></div>';
+        'rodada; o <strong>Total</strong> é a somatória.' +
+        (view.history.some(function (h) {
+          return (h.entries || []).some(function (e) {
+            return !!entryBonusMode(e, h);
+          });
+        }) ? ' Número com <span class="pontos-ganhos com-bonus">+0</span> ' +
+          'tracejado = com bônus de cor.' : '') +
+        ' Toque numa rodada para rever o resumo de cada jogador.</p>' +
+        '</section></div>';
     }
 
     html += regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 33</p>' +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 34</p>' +
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
          vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';
@@ -3601,16 +3625,69 @@
       : 'O baralho acabou: ninguém pontuou nesta rodada.';
   }
 
+  /* Como os pontos ganhos de uma entrada se formaram, quando a rodada
+     envolveu bônus de cor (ÚLTIMA CHANCE): 'cartas-bonus' (somou as
+     cartas e o bônus) ou 'so-bonus' (ficou só com o bônus). Sem bônus
+     na conta, null — e aí nenhum tracejado aparece. */
+  function entryBonusMode(e, ctx) {
+    if (!e) return null;
+    if (ctx && ctx.reason === 'ultima-chance') {
+      var apostou = e.playerId === ctx.bettorId;
+      if (apostou) return ctx.betWon ? 'cartas-bonus' : 'so-bonus';
+      return ctx.betWon ? 'so-bonus' : null;
+    }
+    /* entrada antiga/sem contexto: deduz pelos números guardados */
+    if (e.bonus > 0 && e.gained === e.cardPoints + e.bonus &&
+        e.cardPoints > 0) return 'cartas-bonus';
+    if (e.bonus > 0 && e.gained === e.bonus && e.gained !== e.cardPoints) {
+      return 'so-bonus';
+    }
+    return null;
+  }
+
+  function bonusBolinhaHtml(e) {
+    if (!e.bonusColor) return '';
+    return '<span class="bonus-bolinha" style="background-color:' +
+      (CARD_COLOR_HEX[e.bonusColor] || '#999') + '"></span> ' +
+      esc(COLOR_NAMES[e.bonusColor] || e.bonusColor);
+  }
+
+  /* A conta curta de onde vieram os pontos ganhos, quando teve bônus:
+     "7 das cartas + 2 de bônus ● laranja claro = +9" ou
+     "só o bônus: 2 ● laranja claro (cartas somavam 7, não contaram)". */
+  function bonusDecompHtml(e, mode) {
+    if (!mode) return '';
+    var bolinha = bonusBolinhaHtml(e);
+    var texto = mode === 'cartas-bonus'
+      ? '<strong>' + e.cardPoints + '</strong> das cartas + <strong>' +
+        e.bonus + '</strong> de bônus' + (bolinha ? ' ' + bolinha : '') +
+        ' = <strong>+' + e.gained + '</strong>'
+      : 'só o bônus: <strong>' + e.bonus + '</strong>' +
+        (bolinha ? ' ' + bolinha : '') +
+        (e.cardPoints > 0
+          ? ' <span class="nao-contou">(cartas somavam ' + e.cardPoints +
+            ', não contaram)</span>'
+          : '');
+    return '<p class="decomposicao-bonus">' + texto + '</p>';
+  }
+
   /* Resumo de cada jogador numa rodada (mão/cartas, item a item, bônus,
-     total ganho): o mesmo desenho do fim da rodada e da revisão no placar. */
-  function roundEntriesHtml(entries) {
+     total ganho): o mesmo desenho do fim da rodada e da revisão no placar.
+     Pontos ganhos com bônus de cor vêm circulados por um tracejado
+     dourado, com a decomposição da conta logo abaixo dos itens. */
+  function roundEntriesHtml(entries, ctx) {
     return entries.map(function (e) {
       var cards = (e.hand || []).concat(e.table || []);
+      var mode = entryBonusMode(e, ctx);
+      var ganho = mode
+        ? '<span class="pontos-ganhos com-bonus" ' +
+          'title="Com bônus de cor">+' + e.gained + '</span>'
+        : '+' + e.gained;
       return '<div class="resultado-jogador"><div class="jogador-topo">' +
         '<span class="cor-bolinha" style="background-color:' +
         playerColorInfo(e.color).hex + '"></span>' +
         '<strong>' + esc(e.name) + '</strong>' +
-        '<span class="pontos">+' + e.gained + ' · total ' + e.total + '</span></div>' +
+        '<span class="pontos">' + ganho + ' · total ' + e.total + '</span></div>' +
         '<div class="mesa">' + cards.map(function (id) {
           return cardImg(id, 'mini');
         }).join('') + '</div>' +
@@ -3618,9 +3695,9 @@
         (e.items || []).map(function (item) {
           return '<li>' + esc(item.label) + ': +' + item.points + '</li>';
         }).join('') +
-        (e.bonus ? '<li>Bônus de cor (' + esc(COLOR_NAMES[e.bonusColor] || '') +
-          '): +' + e.bonus + '</li>' : '') +
-        '<li><strong>Cartas: ' + e.cardPoints + ' pontos</strong></li></ul></div>';
+        (mode ? '' : '<li><strong>Cartas: ' + e.cardPoints +
+          ' pontos</strong></li>') +
+        '</ul>' + bonusDecompHtml(e, mode) + '</div>';
     }).join('');
   }
 
@@ -3635,7 +3712,7 @@
       : '<button class="botao grande" data-action="nova-partida">Nova partida</button>';
     return '<section class="cartao destaque resultado-cartao"><h2>' + title + '</h2>' +
       '<p class="legenda">' + roundReasonText(r.reason, r.betWon) + '</p>' +
-      roundEntriesHtml(r.entries) + controls + '</section>';
+      roundEntriesHtml(r.entries, r) + controls + '</section>';
   }
 
   /* Rever uma rodada passada pelo placar: resumo completo se foi guardado
@@ -3648,7 +3725,7 @@
     if (Array.isArray(h.entries) && h.entries.length) {
       corpo = '<p class="legenda">' +
         roundReasonText(h.reason, h.betWon) + '</p>' +
-        roundEntriesHtml(h.entries);
+        roundEntriesHtml(h.entries, h);
     } else {
       corpo = '<p class="legenda">Esta rodada é de uma versão anterior e ' +
         'o resumo detalhado não foi guardado. O que ficou:</p>' +
