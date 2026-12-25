@@ -1206,9 +1206,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=61 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=62 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=61#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=62#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -3410,7 +3410,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 61</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 62</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3476,7 +3476,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 61</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 62</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4662,7 +4662,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 61</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 62</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5322,7 +5322,7 @@
             id + '">' +
             cardImg(id, 'grande-carta') +
             (id === esperandoId
-              ? '<span class="esperando-selo">esperando a pilha</span>' : '') +
+              ? '<span class="esperando-selo">Arraste para uma das pilhas</span>' : '') +
             '</button>';
         }).join('') + '</div>';
       if (view.pendingDraw.length === 1) {
