@@ -1195,6 +1195,11 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 .caminho .legenda { margin-bottom: 0.7rem; }
 .caminho .codigo-entrada { margin-bottom: 0.2rem; }
 .caminho .botao.grande { margin-top: auto; }
+/* v84: "Entrar com link ou QR Code" no mesmo roxo do topo do bloco
+   "Entrar numa sala" (var(--roxo)); no escuro esse roxo é claro,
+   então o texto vai escuro para continuar legível */
+.caminho-entrar .botao.grande.roxo-entrar { background: var(--roxo); color: #fff; }
+:root[data-tema="escuro"] .caminho-entrar .botao.grande.roxo-entrar { color: #241040; }
 @media (min-width: 700px) and (min-height: 600px) {
   .caminhos { grid-template-columns: 1fr 1fr; align-items: stretch; }
 }
