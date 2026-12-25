@@ -131,7 +131,10 @@ cifrado. Precisa de **internet nos dispositivos**.
   (versão 108): se outro jogador agir no instante da compra e ela
   for desfeita/reaplicada no empate, ou a tela atrasar, o efeito
   recomeça inteiro quando a mesma escolha voltar — as cartas não
-  aparecem mais já finalizadas sem movimento.
+  aparecem mais já finalizadas sem movimento. As duas partem
+  **separadas, uma de cada lado do baralho**, sem uma cobrir a
+  outra no começo do voo (versão 111; antes nasciam sobrepostas e
+  só a da direita parecia fazer o efeito).
   As duas cartas compradas **flutuam na frente das outras cartas,
   ligeiramente inclinadas** (-3°/+3°), **sem bloco, fundo, moldura
   nem título** (versão 88, como na prévia aprovada): ficam ali até
@@ -158,6 +161,8 @@ cifrado. Precisa de **internet nos dispositivos**.
   pilhas** — mesmo tamanho de sempre, sem empurrar a mesa para baixo
   — mostrando a última ação e **se recolhe sozinho** depois de
   alguns segundos no mesmo lugar — tocar nele abre e fecha na mão.
+  Entre esse bloco e o bloco das cartas há um **respiro um pouco
+  maior** (versão 111).
   Como
   mexer na tela está no **“Como jogar”**, na aba **“Como mexer na
   tela”**, com desenhos de cada ação (arrastar, tocar, segurar, roubo

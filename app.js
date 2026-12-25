@@ -1278,9 +1278,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=110 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=111 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=110#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=111#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -4016,7 +4016,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 110</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 111</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -4093,7 +4093,7 @@
         'data-action="entrar-sala">Entrar com link ou QR Code</button>' +
         '</div>') +
       '</div></section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 110</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 111</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5324,7 +5324,7 @@
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 110</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 111</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -6288,7 +6288,18 @@
     efeito.ids = view.pendingDraw.slice();
     efeito.voando = true;
     limparClonesCompra();
-    ui.compraClones = botoes.map(function (botao, i) {
+    /* v111/item 127 (defeito que ele pegou: só a carta da direita
+       fazia o efeito, a da esquerda aparecia direto): os clones
+       nasciam com os centros a 12px um do outro (empurrão de ±6px
+       sobre o baralho) e o da direita, criado depois, cobria 88%
+       do da esquerda no começo do voo — ela só emergia no meio do
+       caminho. Agora cada clone parte de um lado do baralho, com
+       empurrão de meia largura escalada + 4px: centros separados
+       por uma largura escalada + 8px, sem sobreposição, e as duas
+       voam juntas, mesmo tempo e mesmo easing, sem atraso. Em
+       tela estreita o par inteiro desliza para dentro se preciso,
+       mantendo a separação. */
+    var partidas = botoes.map(function (botao) {
       var retangulo = botao.getBoundingClientRect();
       /* v88: destino inclinado (-3°/+3°) — mede o tamanho sem a
          rotação e centra no mesmo ponto, para pousar sem salto */
@@ -6297,14 +6308,57 @@
         left: retangulo.left + retangulo.width / 2 - botao.offsetWidth / 2,
         top: retangulo.top + retangulo.height / 2 - botao.offsetHeight / 2
       };
+      var escala = Math.max(0.5, Math.min(1,
+        origem.width / Math.max(1, destino.width)));
+      return { botao: botao, destino: destino, escala: escala,
+        larguraEscalada: destino.width * escala };
+    });
+    var centroOrigemX = origem.left + origem.width / 2;
+    var centrosPartida = partidas.map(function (p, i) {
+      var lado = botoes.length === 1 ? 0 : (i === 0 ? -1 : 1);
+      return centroOrigemX + lado * (p.larguraEscalada / 2 + 4);
+    });
+    if (partidas.length > 1 && window.innerWidth) {
+      var margem = 4;
+      var esquerdaMin = Math.min.apply(null, partidas.map(
+        function (p, i) {
+          return centrosPartida[i] - p.larguraEscalada / 2;
+        }));
+      var direitaMax = Math.max.apply(null, partidas.map(
+        function (p, i) {
+          return centrosPartida[i] + p.larguraEscalada / 2;
+        }));
+      var deslize = 0;
+      if (esquerdaMin < margem) deslize = margem - esquerdaMin;
+      if (direitaMax + deslize > window.innerWidth - margem) {
+        deslize = window.innerWidth - margem - direitaMax;
+      }
+      centrosPartida = centrosPartida.map(function (c) {
+        return c + deslize;
+      });
+    }
+    ui.compraClones = partidas.map(function (p, i) {
+      var botao = p.botao;
+      var destino = p.destino;
+      var escala = p.escala;
       var img = botao.querySelector('img');
       botao.classList.add('animando-compra');
+      var dx = centrosPartida[i] - (destino.left + destino.width / 2);
+      var dy = (origem.top + origem.height / 2) -
+        (destino.top + destino.height / 2);
+      var giro = i === 0 ? -3 : 3;
+      var transformInicial = 'translate(' + dx + 'px,' + dy +
+        'px) scale(' + escala + ') rotateY(180deg) rotate(' +
+        giro + 'deg)';
       var clone = document.createElement('div');
       clone.className = 'compra-clone';
       clone.style.left = destino.left + 'px';
       clone.style.top = destino.top + 'px';
       clone.style.width = destino.width + 'px';
       clone.style.height = destino.height + 'px';
+      /* v111: já nasce no primeiro quadro do voo, antes de entrar
+         na tela — nenhum frame pintado no destino */
+      clone.style.transform = transformInicial;
       var verso = document.createElement('img');
       verso.src = VERSO_CARTA_IMG;
       verso.className = 'compra-clone-face compra-clone-verso';
@@ -6316,17 +6370,9 @@
       clone.appendChild(verso);
       clone.appendChild(frente);
       document.body.appendChild(clone);
-      var dx = (origem.left + origem.width / 2) -
-        (destino.left + destino.width / 2) + (i === 0 ? -6 : 6);
-      var dy = (origem.top + origem.height / 2) -
-        (destino.top + destino.height / 2);
-      var escala = Math.max(0.5, Math.min(1,
-        origem.width / Math.max(1, destino.width)));
       if (clone.animate) {
         clone.animate([
-          { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' +
-              escala + ') rotateY(180deg) rotate(' +
-              (i === 0 ? -3 : 3) + 'deg)', opacity: 1 },
+          { transform: transformInicial, opacity: 1 },
           { transform: 'translate(' + (dx * 0.45) + 'px,' +
               (dy * 0.45 - 14) + 'px) scale(' +
               ((escala + 1) / 2) + ') rotateY(90deg) rotate(0deg)',

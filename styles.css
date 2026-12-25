@@ -1843,8 +1843,13 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   .cartao.topo-popup, .topo-detalhe, .topo-seta { transition: none; }
 }
 
-/* mesa mais alta: menos respiro em volta do baralho e das pilhas */
-.mesa-jogo-cartao { padding: 0.75rem 0.8rem 0.85rem; }
+/* mesa mais alta: menos respiro em volta do baralho e das pilhas.
+   v111/item 128: um pouco mais de respiro entre o bloco da rodada
+   (faixinha) e o bloco das cartas — estavam muito juntos. São
+   +0,45rem (~7px) além do gap de 0,55rem do .app-jogo; as
+   compradas flutuantes acompanham (absolutas neste cartão) e a
+   mão não é empurrada para fora (a página rola como antes). */
+.mesa-jogo-cartao { padding: 0.75rem 0.8rem 0.85rem; margin-top: 0.45rem; }
 .pilha-zona, .baralho-zona { padding: 0.25rem 0.15rem 0.35rem; }
 .pilha-quantidade { margin-bottom: 0.25rem; }
 
@@ -1872,7 +1877,8 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   .cartao.topo-popup.recolhido,
   .cartao.topo-popup.expandido { padding: 0.38rem 1.2rem; }
   .topo-detalhe { padding: 0 1.4rem 0.7rem; }
-  .mesa-jogo-cartao { padding: 0.9rem 1.2rem 1rem; }
+  /* v111/item 128: respiro um pouco maior também no iPad */
+  .mesa-jogo-cartao { padding: 0.9rem 1.2rem 1rem; margin-top: 0.55rem; }
 }
 @media (min-width: 1000px) and (min-height: 600px) and (orientation: landscape) {
   .app-jogo { padding-top: 0.6rem; row-gap: 0.65rem; }
