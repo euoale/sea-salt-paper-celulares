@@ -288,20 +288,17 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 }
 .pilha-dica { color: var(--texto-suave); font-size: 0.85rem; }
 .mesa-jogo .pilha-carta, .mesa-jogo .carta.vazia { width: min(25vw, 118px); }
+/* v38: verso com o barquinho de origami do logo e o nome do jogo sobre
+   azul-marinho profundo — contraste evidente com as frentes claras,
+   para não confundir verso com frente. */
 .carta-verso {
-  display: flex; align-items: center; justify-content: center;
+  display: block; overflow: hidden;
   width: min(25vw, 118px); aspect-ratio: 360 / 503; margin: 0 auto;
   border-radius: 8px; border: 3px solid #fffdf6;
-  background:
-    radial-gradient(circle at 50% 42%, rgba(242,194,48,0.55) 0 18%, transparent 19%),
-    repeating-linear-gradient(135deg, #14639e 0 10px, #0d4a78 10px 20px);
-  box-shadow: var(--sombra), inset 0 0 0 2px rgba(255,255,255,0.55);
-  color: #fff; text-align: center;
+  background: linear-gradient(180deg, #08263f 0%, #0d4a78 62%, #0f5e96 100%);
+  box-shadow: var(--sombra), inset 0 0 0 2px rgba(242,194,48,0.35);
 }
-.verso-titulo {
-  font-weight: 700; font-size: 0.82rem; line-height: 1.25;
-  text-shadow: 0 1px 3px rgba(0,0,0,0.45); padding: 0 0.3rem;
-}
+.verso-svg { display: block; width: 100%; height: 100%; }
 .baralho-botao:disabled .carta-verso { filter: saturate(0.55) brightness(1.08); }
 /* compradas em evidência na frente da mesa (fundo escurecido atrás) */
 .compradas {
@@ -559,7 +556,6 @@ body.arrastando { overflow: hidden; }
   .carta-verso { width: min(22vw, 176px); }
   .pilha-nome { font-size: 1.05rem; }
   .pilha-dica { font-size: 0.92rem; }
-  .verso-titulo { font-size: 1rem; }
 
   /* compradas em evidência proporcionais à tela */
   .compradas { padding: 1rem 1rem 1.1rem; }

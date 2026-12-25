@@ -1180,9 +1180,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=37 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=38 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=37#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=38#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2304,14 +2304,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 37.');
+            'recarregar a página — todos precisam estar na versão 38.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 37).' }).then(function (t) {
+                'entrar na sala (versão 38).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2567,7 +2567,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 37 — versões antigas não entram na mesma partida.' +
+              'versão 38 — versões antigas não entram na mesma partida.' +
               (savedGameV18() || savedLegacyGame()
                 ? ' Sua partida salva continua guardada neste dispositivo.'
                 : '') + '</p>' +
@@ -2982,7 +2982,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 37</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 38</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3043,7 +3043,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + continueHtml + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 37</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 38</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -3060,6 +3060,40 @@
       'transform="rotate(14 28 24)"></rect>' +
       '<rect x="12.5" y="3" width="13" height="19" rx="2.5"></rect></g>' +
       '<circle cx="19" cy="12" r="2.2" fill="currentColor"></circle></svg>';
+  }
+  /* Verso da carta (v38): o barquinho de origami do logo do jogo sobre
+     azul-marinho profundo, com moldura interna dourada, ondas e o nome
+     "Sea Salt & Paper" escrito — contraste bem diferente das frentes
+     oficiais (claras, com borda branca), para ficar evidente que é o
+     verso. SVG embutido, sem imagem externa; o desenho escala com a
+     carta (monte na mesa e versos do roubo por posição). */
+  function versoCartaHtml(extraClass) {
+    return '<span class="carta-verso' + (extraClass ? ' ' + extraClass : '') +
+      '" aria-hidden="true">' +
+      '<svg class="verso-svg" viewBox="0 0 360 503" focusable="false">' +
+      '<rect x="13" y="13" width="334" height="477" rx="16" fill="none" ' +
+      'stroke="#f2c230" stroke-width="3" opacity="0.85"></rect>' +
+      '<rect x="22" y="22" width="316" height="459" rx="12" fill="none" ' +
+      'stroke="#8fd0f2" stroke-width="1.6" opacity="0.5"></rect>' +
+      '<circle cx="282" cy="86" r="34" fill="#f2c230"></circle>' +
+      '<circle cx="282" cy="86" r="24" fill="#f7cd54"></circle>' +
+      '<polygon points="180,64 180,252 96,252" fill="#dceef7"></polygon>' +
+      '<polygon points="180,64 180,252 272,252" fill="#fffdf6"></polygon>' +
+      '<polygon points="180,64 180,252 212,252" fill="#eef4f0"></polygon>' +
+      '<polygon points="66,268 298,268 258,332 108,332" fill="#fff8ea"></polygon>' +
+      '<polygon points="66,268 298,268 278,296 88,296" fill="#d99a16"></polygon>' +
+      '<polygon points="180,268 258,332 108,332" fill="#f6efe0"></polygon>' +
+      '<path d="M28 356 Q 76 336 124 356 T 220 356 T 316 356 T 352 356" ' +
+      'fill="none" stroke="#8fd0f2" stroke-width="9" ' +
+      'stroke-linecap="round" opacity="0.9"></path>' +
+      '<path d="M28 384 Q 76 364 124 384 T 220 384 T 316 384 T 352 384" ' +
+      'fill="none" stroke="#1f74b5" stroke-width="9" ' +
+      'stroke-linecap="round"></path>' +
+      '<text x="180" y="438" text-anchor="middle" fill="#fffdf6" ' +
+      'font-size="37" font-weight="700" letter-spacing="0.5">Sea Salt</text>' +
+      '<text x="180" y="478" text-anchor="middle" fill="#f7cd54" ' +
+      'font-size="37" font-weight="700" letter-spacing="0.5">&amp; Paper</text>' +
+      '</svg></span>';
   }
   /* Bloco de jogadores enxuto: só nome (com a bolinha da cor), de quem
      é a vez e quantas cartas tem na mão (símbolo + quantidade). Pontos
@@ -3128,7 +3162,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 37</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 38</p>';
     showQr(inviteLink());
   }
 
@@ -3437,7 +3471,7 @@
       '<button class="carta-botao baralho-botao" data-action="comprar-duas"' +
       (podeComprar && view.deckCount > 0 ? '' : ' disabled') +
       ' aria-label="Comprar 2 do baralho">' +
-      '<span class="carta-verso"><span class="verso-titulo">Sea Salt<br>&amp; Paper</span></span>' +
+      versoCartaHtml() +
       '</button>' +
       '<div class="pilha-acoes"><span class="pilha-dica">' +
       (podeComprar ? 'toque p/ comprar 2' : '&nbsp;') + '</span></div></div>';
@@ -3577,9 +3611,8 @@
           versos += '<button class="carta-botao verso-botao" ' +
             'data-action="roubar-posicao" data-index="' + vi +
             '" aria-label="Pegar a carta da posição ' + (vi + 1) + '">' +
-            '<span class="carta-verso verso-pequeno">' +
-            '<span class="verso-titulo">Sea Salt<br>&amp; Paper</span>' +
-            '</span><span class="posicao-rotulo">' + (vi + 1) +
+            versoCartaHtml('verso-pequeno') +
+            '<span class="posicao-rotulo">' + (vi + 1) +
             'ª</span></button>';
         }
         html += '<section class="cartao destaque tubarao-cartao">' +
@@ -3752,7 +3785,7 @@
     }
 
     html += regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 37</p>' +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 38</p>' +
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
          vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';
