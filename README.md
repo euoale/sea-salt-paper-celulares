@@ -223,18 +223,27 @@ cifrado. Precisa de **internet nos dispositivos**.
   baixar (sem 7+) ou esperando a decisão dos 7+, antes de baixar dupla
   ainda dá para **arrastar a carta de volta para a
   pilha** (ou tocar em “Devolver à pilha”) e comprar de novo.
-- **Usou o efeito de uma dupla** (caranguejos, peixes ou
-  tubarão+nadador; barcos começam vez nova), **nenhuma contagem
-  regressiva roda** (versão 95): a vez espera a pessoa tocar em
-  **“Finalizar jogada”** — com 7+, espera decidir entre **STOP**,
-  **ÚLTIMA CHANCE** e **Finalizar jogada**, sem pisco, sem o ciclo
-  de espera dos 7+ e sem contagem final. Vale para efeitos
-  encadeados (dispensar outra dupla com “Agora não” depois de já
-  ter usado um efeito também não entra em contagem) e na última vez
-  da ÚLTIMA CHANCE. “Agora não” sozinho, sem ter usado efeito,
-  continua entrando na contagem de 3 segundos como sempre.
-  Declarar STOP/ÚLTIMA CHANCE e baixar dupla não têm contagem de
-  desfazer.
+- **Usou caranguejos ou tubarão+nadador** (barcos começam vez
+  nova), **nenhuma contagem regressiva roda** (versão 95): a vez
+  espera a pessoa tocar em **“Finalizar jogada”** — com 7+, espera
+  decidir entre **STOP**, **ÚLTIMA CHANCE** e **Finalizar jogada**,
+  sem pisco, sem o ciclo de espera dos 7+ e sem contagem final.
+  Vale para efeitos encadeados (dispensar outra dupla com “Agora
+  não” depois de já ter usado um desses efeitos também não entra em
+  contagem) e na última vez da ÚLTIMA CHANCE. “Agora não” sozinho,
+  sem ter usado efeito, continua entrando na contagem de 3 segundos
+  como sempre. Declarar STOP/ÚLTIMA CHANCE e baixar dupla não têm
+  contagem de desfazer.
+- **Peixes finalizam sozinhos** (versão 100): baixar a dupla de
+  peixes e comprar 1 carta já finaliza a jogada pelo fluxo comum —
+  contagem de 3 segundos, ou a espera de decisão com 7+ — sem botão
+  de finalizar. Ao comprar, uma **legenda momentânea** (“Uma carta
+  foi comprada do baralho”) aparece rapidinho **acima da mão, só
+  para quem usou** (os outros não veem), sem bloquear toques, e
+  some sozinha em ~1,6s; usar peixes de novo reexibe. Peixe depois
+  de caranguejos/tubarão na mesma vez não apaga a espera manual já
+  instaurada; caranguejos/tubarão depois do peixe viram espera
+  manual.
 - **O descarte só aparece para os outros quando a jogada termina**
   (versão 96): enquanto a contagem de 3 segundos corre, a espera dos
   7+ ou a espera manual depois de usar um efeito, a pilha na tela dos

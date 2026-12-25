@@ -1278,9 +1278,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=99 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=100 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=99#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=100#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1985,13 +1985,16 @@
     declararAvisoVistoChave: null,
     declararPiscandoAte: 0,
     declararPiscoTimer: null,
-    /* v95/item 109: usou o efeito de uma dupla nesta vez
-       (caranguejo/peixe/tubarão; barco começa vez nova): nenhuma
-       contagem regressiva roda depois — a vez espera a pessoa
-       tocar em "Finalizar jogada" (ou STOP/ÚLTIMA CHANCE com 7+),
-       sem limite nem pisco. "Agora não" sozinho NÃO marca isto:
-       dispensar a sugestão continua entrando na contagem. Só
-       interface, não replicado (PROTO 25). */
+    /* v95/item 109 + v100/item 115: usou efeito de caranguejo ou
+       tubarão nesta vez (barco começa vez nova; PEIXE é exceção —
+       comprar a carta já finaliza a jogada pela contagem/espera
+       dos 7+, como antes da v95): nenhuma contagem regressiva
+       roda depois — a vez espera a pessoa tocar em "Finalizar
+       jogada" (ou STOP/ÚLTIMA CHANCE com 7+), sem limite nem
+       pisco. Peixe depois de caranguejo/tubarão não apaga a espera
+       já instaurada. "Agora não" sozinho NÃO marca isto: dispensar
+       a sugestão continua entrando na contagem. Só interface, não
+       replicado (PROTO 25). */
     efeitoUsado: false,
     /* v95/item 110: animação da compra correndo até este instante:
        as cartas reais compradas ficam ocultas e intocáveis até os
@@ -2097,6 +2100,48 @@
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  /* v100/item 115 (adendo): legenda momentânea do peixe, só na tela
+     de quem usou — "Uma carta foi comprada do baralho", ligeiramente
+     acima do bloco da mão, sem bloquear toque e sem cobrir a pílula
+     de pontos (que mora embaixo das cartas, dentro do bloco). Some
+     sozinha em ~1,6s; usar peixe de novo reexibe do zero. */
+  var legendaPeixeTimer = null;
+  function posicionarLegendaPeixe() {
+    var el = document.getElementById('legenda-peixe');
+    if (!el || !el.classList.contains('show')) return;
+    var mao = document.querySelector('.mao-fixa');
+    var cabecalho = document.querySelector('.cabecalho');
+    var topoMin = (cabecalho
+      ? cabecalho.getBoundingClientRect().bottom : 0) + 8;
+    var topo = mao
+      ? mao.getBoundingClientRect().top - el.offsetHeight - 8
+      : window.innerHeight - el.offsetHeight - 24;
+    el.style.top = Math.round(Math.max(topoMin, topo)) + 'px';
+  }
+  function mostrarLegendaPeixe() {
+    var el = document.getElementById('legenda-peixe');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'legenda-peixe';
+      el.className = 'legenda-peixe';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      el.textContent = 'Uma carta foi comprada do baralho';
+      document.body.appendChild(el);
+    }
+    el.classList.remove('show');
+    void el.offsetWidth; // reinicia o fade ao usar peixe de novo
+    el.classList.add('show');
+    posicionarLegendaPeixe();
+    /* o redesenho seguinte pode mudar a altura da mão: reposiciona */
+    if (window.requestAnimationFrame) {
+      window.requestAnimationFrame(posicionarLegendaPeixe);
+    }
+    clearTimeout(legendaPeixeTimer);
+    legendaPeixeTimer = setTimeout(function () {
+      el.classList.remove('show');
+    }, 1600);
   }
   var toastTimer = null;
   function toast(msg, ms) {
@@ -2552,15 +2597,33 @@
       if (cause.actor !== ui.myId) {
         ui.jaAgiuNestaVez = false;
       } else if (cause.action.type === 'playDuo') {
-        var duplaBarcos = Array.isArray(cause.action.cards) &&
-          cause.action.cards.length === 2 &&
-          cause.action.cards.every(function (id) {
+        var cartasDupla = Array.isArray(cause.action.cards) &&
+          cause.action.cards.length === 2 ? cause.action.cards : [];
+        var duplaBarcos = cartasDupla.length === 2 &&
+          cartasDupla.every(function (id) {
             return cardType(id) === 'barco';
           });
+        var duplaPeixes = cartasDupla.length === 2 &&
+          cartasDupla.every(function (id) {
+            return cardType(id) === 'peixe';
+          });
         ui.jaAgiuNestaVez = !duplaBarcos;
-        /* v95/item 109: usou o efeito (não-barco) — daqui em diante
-           nenhuma contagem finaliza por ele; barco é vez nova. */
-        ui.efeitoUsado = !duplaBarcos;
+        /* v95/item 109: caranguejo/tubarão — daqui em diante nenhuma
+           contagem finaliza por ele; barco é vez nova. v100/item
+           115: peixe é exceção (a jogada finaliza sozinha pela
+           contagem/espera dos 7+), mas não apaga a espera manual
+           já instaurada por caranguejo/tubarão antes dele. */
+        if (duplaBarcos) ui.efeitoUsado = false;
+        else if (!duplaPeixes) ui.efeitoUsado = true;
+        /* legenda só minha, e só se a carta veio mesmo (baralho
+           vazio não compra nada): a faixinha do estado novo diz */
+        if (duplaPeixes && state.recentActions &&
+            state.recentActions.playerId === ui.myId &&
+            state.recentActions.lines &&
+            state.recentActions.lines[state.recentActions.lines.length - 1] ===
+              'baixou dupla de peixes e comprou 1') {
+          mostrarLegendaPeixe();
+        }
       } else if (['takeDiscard', 'drawTwo', 'keepCard', 'redoKeep',
           'undoDraw', 'crabPick', 'sharkTarget', 'sharkSteal',
           'sharkCancel']
@@ -3731,7 +3794,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 99</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 100</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3789,7 +3852,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 99</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 100</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5010,7 +5073,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 99</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 100</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5386,13 +5449,17 @@
 
   /* Contagem para desfazer antes de finalizar (v42) e espera de
      decisão com 7+ (v82, desenho aprovado pelo Alexandre):
-     - v95/item 109: USOU o efeito de uma dupla (caranguejo, peixe,
-       tubarão; barco começa vez nova), nenhuma contagem roda: a
-       vez espera a pessoa tocar em "Finalizar jogada" (ou STOP/
+     - v95/item 109 + v100/item 115: USOU o efeito de caranguejo
+       ou tubarão (barco começa vez nova), nenhuma contagem roda:
+       a vez espera a pessoa tocar em "Finalizar jogada" (ou STOP/
        ÚLTIMA CHANCE com 7+), sem limite, sem pisco e sem o ciclo
        de espera dos 7+. Vale para efeitos encadeados e na última
-       vez da ÚLTIMA CHANCE. "Agora não" sozinho não é usar: segue
-       entrando na contagem como sempre.
+       vez da ÚLTIMA CHANCE. PEIXE é a exceção: comprar a carta já
+       finaliza a jogada pelo fluxo comum (contagem de 3s, ou a
+       espera de decisão com 7+), sem botão manual — salvo se a
+       espera manual já estava instaurada por caranguejo/tubarão
+       antes, que continua mandando. "Agora não" sozinho não é
+       usar: segue entrando na contagem como sempre.
      - Sem 7+ e sem efeito usado: a ação que encerraria a vez
        (pegar do descarte, descartar a comprada) mostra a contagem
        padrão de 3s;
@@ -5595,8 +5662,8 @@
       !!ui.finalizarCancelado &&
       ui.finalizarCancelado === chaveFinalizacao(view);
   }
-  /* v95/item 109: esperando a pessoa finalizar depois de usar o
-     efeito de uma dupla — é nesse estado (além da espera dos 7+ e
+  /* v95/item 109: esperando a pessoa finalizar depois de usar
+     caranguejo/tubarão — é nesse estado (além da espera dos 7+ e
      do respiro) que o botão "Finalizar jogada" aparece. */
   function esperandoEfeito(view) {
     return !!ui.efeitoUsado && !ui.finalizando &&
@@ -5604,7 +5671,7 @@
       view.turnPhase === 'action' && !view.pendingEffect;
   }
   function iniciarFinalizacao(view, declararFinal) {
-    if (ui.efeitoUsado) return; // v95: efeito usado, sem contagem
+    if (ui.efeitoUsado) return; // v95: caranguejo/tubarão, sem contagem
     pararFinalizacao();
     pararEsperaDeclarar();
     var undo = view.canUndoDraw ? 'undoDraw'
@@ -5659,6 +5726,29 @@
       render();
     }
   }
+  /* v100: a faixinha só guarda a última ação — caranguejo/tubarão
+     seguido de peixe e depois reconectar perderia a espera manual
+     (a faixinha diz peixe). A marca fica guardada neste aparelho,
+     amarrada ao estado exato (rodada+mão+baixadas); peixe sozinho
+     nunca grava, então não ressuscita espera nenhuma. */
+  function chaveEfeitoManual(view) {
+    var eu = null;
+    view.players.forEach(function (p) { if (p.id === view.youId) eu = p; });
+    return view.youId + '|' + view.round + '|' +
+      view.yourHand.slice().sort(function (a, b) { return a - b; })
+        .join(',') + '|' + (eu ? eu.table.join(',') : '');
+  }
+  function guardarEfeitoManual(view) {
+    try {
+      localStorage.setItem('ssp-efeito-manual', chaveEfeitoManual(view));
+    } catch (e) { /* sem armazenamento: vale a sessão */ }
+  }
+  function efeitoManualGuardado(view) {
+    try {
+      return localStorage.getItem('ssp-efeito-manual') ===
+        chaveEfeitoManual(view);
+    } catch (e) { return false; }
+  }
   function atualizarFinalizacao(view, myTurn) {
     /* v69: com o aviso da carta adquirida na tela (ou na fila), a
        contagem/espera só começa depois que ele fechar */
@@ -5676,16 +5766,22 @@
       esconderAvisoDeclarar();
       return;
     }
-    /* reconectou/snapshot depois de usar o efeito: a faixinha da
-       última ação ainda diz que foi efeito meu nesta vez */
+    /* reconectou/snapshot depois de caranguejo/tubarão: a faixinha
+       da última ação ainda diz que foi efeito meu nesta vez.
+       v100: peixe NÃO entra aqui — depois dele a jogada finaliza
+       sozinha, sem ressuscitar espera manual. */
     if (!ui.efeitoUsado && view.recentActions &&
         view.recentActions.playerId === view.youId &&
         view.recentActions.lines && view.recentActions.lines.length &&
-        /^(baixou dupla de (peixes|caranguejos)|baixou tubarão|pegou uma carta do descarte|vai roubar|roubou uma carta|desistiu de roubar)/
-          .test(view.recentActions.lines[view.recentActions.lines.length - 1])) {
+        (/^(baixou dupla de caranguejos|baixou tubarão|pegou uma carta do descarte|vai roubar|roubou uma carta|desistiu de roubar)/
+          .test(view.recentActions.lines[view.recentActions.lines.length - 1]) ||
+         (/^baixou dupla de peixes/
+            .test(view.recentActions.lines[view.recentActions.lines.length - 1]) &&
+          efeitoManualGuardado(view)))) {
       ui.efeitoUsado = true;
     }
-    /* v95/item 109: depois de usar efeito, espera limpa e manual —
+    if (ui.efeitoUsado) guardarEfeitoManual(view);
+    /* v95/item 109: depois de caranguejo/tubarão, espera manual —
        mata contagem/respiro/ciclo dos 7+ que estivessem correndo
        (ex.: usou a dupla durante a contagem) e não começa nenhum. */
     if (ui.efeitoUsado) {
@@ -6022,6 +6118,7 @@
        piscando para todos, uma vez por rodada */
     anunciarFimRodadaSeNovo(view);
     atualizarFinalizacao(view, myTurn);
+    posicionarLegendaPeixe();
 
     /* fora do meu efeito caranguejo, nenhuma pilha fica "consultável" */
     if (!(myTurn && view.pendingEffect &&
@@ -7136,12 +7233,17 @@
         'não</strong> lado a lado: toque em Usar e o efeito acontece ' +
         'na hora (caranguejos abrem uma pilha, peixes compram 1, ' +
         'tubarão rouba, barcos já começam a outra vez). ' +
-        '<strong>Usou o efeito, não há contagem regressiva</strong>: ' +
-        'a vez espera você tocar em <strong>Finalizar ' +
-        'jogada</strong> — com <strong>7+ pontos</strong>, espera ' +
-        'você decidir entre <strong>STOP</strong>, <strong>ÚLTIMA ' +
-        'CHANCE</strong> e <strong>Finalizar jogada</strong>, sem ' +
-        'piscar nem passar sozinha. “Agora não” é diferente: ' +
+        '<strong>Peixes finalizam sozinhos</strong>: comprou a ' +
+        'carta — um aviso rapidinho acima da sua mão confirma, só ' +
+        'para você — e a jogada entra na contagem que passa a vez ' +
+        '(com 7+, na espera de decisão), sem botão de finalizar. ' +
+        'Já <strong>caranguejos e tubarão não têm contagem ' +
+        'regressiva</strong>: a vez espera você tocar em ' +
+        '<strong>Finalizar jogada</strong> — com <strong>7+ ' +
+        'pontos</strong>, espera você decidir entre ' +
+        '<strong>STOP</strong>, <strong>ÚLTIMA CHANCE</strong> e ' +
+        '<strong>Finalizar jogada</strong>, sem piscar nem passar ' +
+        'sozinha. “Agora não” é diferente: ' +
         'dispensa o aviso e entra na contagem que passa a vez. Na ' +
         'mão só aparecem botões que dá para usar naquele momento.') +
       telaPassoHtml(
@@ -7291,11 +7393,13 @@
         '<strong>contagem padrão de 3 segundos</strong>, que finaliza ' +
         'por você e passa a vez. Tocar nesses 3 segundos volta à ' +
         'decisão e recomeça essa espera inteira, sem repetir o aviso ' +
-        'do topo. <strong>Exceção: se você usou o efeito de uma ' +
-        'dupla</strong> (caranguejos, peixes ou tubarão), nada disso ' +
-        'acontece — sem pisco, sem espera e sem contagem final: a ' +
-        'vez fica esperando a sua decisão, e só passa quando você ' +
-        'tocar em <strong>Finalizar jogada</strong> (ou declarar). ' +
+        'do topo. <strong>Exceção: se você usou caranguejos ou ' +
+        'tubarão</strong>, nada disso acontece — sem pisco, sem ' +
+        'espera e sem contagem final: a vez fica esperando a sua ' +
+        'decisão, e só passa quando você tocar em ' +
+        '<strong>Finalizar jogada</strong> (ou declarar). Peixes ' +
+        'não são exceção: comprar a carta já finaliza a jogada ' +
+        'pelo caminho comum. ' +
         'Fora desses momentos, não há botão de finalizar: a vez ' +
         'passa pela contagem. Enquanto a jogada não termina, a ' +
         'carta que você descartou <strong>só aparece na pilha ' +

@@ -313,6 +313,24 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+/* v100/item 115: legenda momentânea do peixe, só para quem usou —
+   ligeiramente acima do bloco da mão (top calculado no app.js),
+   sem bloquear toque; some sozinha em ~1,6s */
+.legenda-peixe {
+  position: fixed; left: 50%; top: 0; z-index: 25;
+  transform: translateX(-50%) translateY(6px);
+  background: var(--toast-fundo); color: var(--toast-texto);
+  padding: 0.45rem 0.9rem; border-radius: 999px;
+  max-width: calc(100vw - 2rem); text-align: center;
+  font-size: 0.9rem; font-weight: 700; width: max-content;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.legenda-peixe.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+@media (prefers-reduced-motion: reduce) {
+  .legenda-peixe { transition: none; transform: translateX(-50%); }
+}
+
 /* --- status da conexão: só a bolinha, no cabeçalho --- */
 .status-bolinha {
   position: relative; flex: none; align-self: center;
