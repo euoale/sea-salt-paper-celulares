@@ -33,9 +33,9 @@ cifrado. Precisa de **internet nos celulares**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. Todos precisam estar na **versão 24** para jogar juntos:
-   quem estiver numa versão antiga não entra na mesma partida (o jogo
-   avisa para recarregar a página).
+   anterior. A versão atual é a **25**; quem estiver numa versão antiga
+   incompatível não entra na mesma partida (o jogo avisa para recarregar
+   a página).
 
 ## Na mesa (versão 20)
 
@@ -164,14 +164,18 @@ cifrado. Precisa de **internet nos celulares**.
 - A câmera (ler o QR Code do convite dentro do jogo) só funciona em endereço
   seguro (HTTPS), como o do GitHub Pages. Sem câmera, cole o link do convite.
 
-## Cores (versão 24)
+## Cores (versão 24) e cabeçalho (versão 25)
 
 A paleta da tela vem das cartas do jogo — azul-escuro e azul-claro,
 amarelo, verde, roxo, rosa, laranja e o branco das sereias — sobre
 papel/areia no modo claro e azul-marinho profundo no modo escuro. O azul
 segue a cor principal; dourado marca vez e destaque, verde o conectado,
 rosa-coral o alerta/STOP. Modo claro/escuro: botão no cabeçalho, escolha
-guardada em cada aparelho (sem escolha, segue o sistema). A faixa embaixo
+guardada em cada aparelho (sem escolha, segue o sistema). No cabeçalho
+ficam também os botões **Convite** (na sala e na mesa; abre QR Code,
+código e quem já entrou) e **Placar** (mostra/esconde o placar por
+rodada, escondido por padrão); em tela estreita os textos deles ficam
+curtos para caber junto do título. A faixa embaixo
 do cabeçalho é um degradê suave dessas cores, deslizando devagar.
 
 Cada jogador tem a **própria cor**, escolhida **antes de entrar** no

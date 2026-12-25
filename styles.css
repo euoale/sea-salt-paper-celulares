@@ -801,14 +801,29 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 /* placar por rodada escondido por padrão; botão no cabeçalho, ao lado
    do modo claro/escuro, mostra/esconde */
 .placar-bloco { display: flex; flex-direction: column; gap: 0.8rem; }
-#placar-botao { margin-left: auto; }
-#placar-botao.oculta { display: none; }
+/* v25: Convite também no cabeçalho, junto do Placar e do tema; o grupo
+   de botões encosta à direita, na ordem Convite · Placar · tema */
+#convite-botao, #placar-botao { margin-left: auto; }
+#convite-botao.oculta, #placar-botao.oculta { display: none; }
+#convite-botao:not(.oculta) ~ .tema-botao,
 #placar-botao:not(.oculta) + #tema-botao { margin-left: 0; }
+.tema-botao.ativo {
+  background: rgba(255, 255, 255, 0.38);
+  border-color: rgba(255, 255, 255, 0.9);
+}
 @media (max-width: 560px) {
-  /* com o botão Placar visível, o subtítulo sai para não apertar o título */
+  /* título + Convite + Placar + tema: subtítulo sai, botões e título
+     encolhem e os textos ficam curtos (no app.js) para caber sem apertar */
+  .cabecalho { gap: 0.4rem; padding-left: 0.8rem; padding-right: 0.8rem; }
+  .cabecalho:has(#convite-botao:not(.oculta)) .cabecalho-sub,
   .cabecalho:has(#placar-botao:not(.oculta)) .cabecalho-sub { display: none; }
+  .cabecalho:has(#convite-botao:not(.oculta)) .cabecalho-titulo,
+  .cabecalho:has(#placar-botao:not(.oculta)) .cabecalho-titulo {
+    font-size: 1.02rem;
+  }
+  .cabecalho:has(#convite-botao:not(.oculta)) .tema-botao,
   .cabecalho:has(#placar-botao:not(.oculta)) .tema-botao {
-    padding: 0.32rem 0.6rem; font-size: 0.82rem;
+    padding: 0.3rem 0.55rem; font-size: 0.8rem;
   }
 }
 .placar tr.rodada-clicavel { cursor: pointer; }

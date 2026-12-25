@@ -968,9 +968,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=24 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=25 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=24#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=25#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1416,12 +1416,22 @@
     return document.documentElement.getAttribute('data-tema') === 'escuro'
       ? 'escuro' : 'claro';
   }
+  /* tela estreita: cabeçalho com Convite + Placar + tema só cabe com
+     textos curtos nos botões */
+  function telaEstreita() {
+    return !!(window.matchMedia &&
+      window.matchMedia('(max-width: 560px)').matches);
+  }
   function aplicarTema(tema, guardar) {
     document.documentElement.setAttribute('data-tema', tema);
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', tema === 'escuro' ? '#08263f' : '#0f4c7c');
     var btn = document.getElementById('tema-botao');
-    if (btn) btn.textContent = tema === 'escuro' ? 'Modo claro' : 'Modo escuro';
+    if (btn) {
+      btn.textContent = telaEstreita()
+        ? (tema === 'escuro' ? 'Claro' : 'Escuro')
+        : (tema === 'escuro' ? 'Modo claro' : 'Modo escuro');
+    }
     if (guardar) {
       try { localStorage.setItem('ssp-tema', tema); } catch (e) { /* ok */ }
     }
@@ -1934,14 +1944,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 24.');
+            'recarregar a página — todos precisam estar na versão 25.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 24).' }).then(function (t) {
+                'entrar na sala (versão 25).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2182,7 +2192,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 24 — versões antigas não entram na mesma partida.</p>' +
+              'versão 25 — versões antigas não entram na mesma partida.</p>' +
               '<button class="botao" data-action="voltar-inicio">Voltar ao início</button>');
             void joining;
           }
@@ -2502,6 +2512,14 @@
   }
 
   /* ---------- telas ---------- */
+  /* botão Convite no cabeçalho, junto do Placar e do modo claro/escuro:
+     aparece na sala e na mesa (quem está numa sala pode convidar) e abre
+     o mesmo modal de sempre (QR/código/quem já entrou) */
+  function atualizarBotaoConvite() {
+    var btn = document.getElementById('convite-botao');
+    if (!btn) return;
+    btn.classList.toggle('oculta', !(ui.role && ui.view));
+  }
   /* botão Placar no cabeçalho, ao lado do modo claro/escuro: só aparece
      na mesa, quando já há rodada encerrada para mostrar */
   function atualizarBotaoPlacar() {
@@ -2510,12 +2528,22 @@
     var mostrar = !!(ui.view && ui.view.phase !== 'lobby' &&
       ui.view.history && ui.view.history.length);
     btn.classList.toggle('oculta', !mostrar);
-    btn.textContent = ui.placarAberto ? 'Esconder placar' : 'Placar';
+    btn.classList.toggle('ativo', !!ui.placarAberto);
+    /* em tela estreita o texto fica curto ("Placar" + destaque) para o
+       cabeçalho caber com Convite e tema */
+    btn.textContent = ui.placarAberto && !telaEstreita()
+      ? 'Esconder placar' : 'Placar';
     btn.setAttribute('aria-expanded', ui.placarAberto ? 'true' : 'false');
   }
+  /* girar/redimensionar muda os textos curtos do cabeçalho */
+  window.addEventListener('resize', function () {
+    aplicarTema(temaAtual(), false);
+    atualizarBotaoPlacar();
+  });
 
   function render() {
     atualizarBolinhaStatus();
+    atualizarBotaoConvite();
     atualizarBotaoPlacar();
     /* convite aberto: atualiza quem entrou sem fechar o QR Code */
     if (ui.conviteAberto && $modal.classList.contains('aberto')) {
@@ -2551,7 +2579,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 24</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 25</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -2564,6 +2592,7 @@
   }
 
   function renderHome() {
+    atualizarBotaoConvite();
     atualizarBotaoPlacar();
     if (ui.pendingInvite) return renderInviteLanding();
     $app.className = 'app';
@@ -2606,7 +2635,7 @@
       '<button class="botao grande secundario" data-action="entrar-sala">Entrar numa sala</button>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
       '</section>' + continueHtml +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 24</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 25</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -2656,12 +2685,11 @@
         '<p class="legenda">Conectando… o código já é esse; quem digitar ' +
         'entra assim que conectar.</p>') +
       inviteBlockHtml() + '</div>' +
+      /* o botão Convite mora no cabeçalho; aqui fica o bloco do convite */
       (view.players.length < 4
-        ? '<button class="botao secundario" data-action="mostrar-convite">' +
-          'Mostrar convite</button>' +
-      (ui.relayStatus === 'falhou'
-        ? '<button class="botao" data-action="tentar-servidor-de-novo">' +
-          'Tentar conectar de novo</button>' : '')
+        ? (ui.relayStatus === 'falhou'
+          ? '<button class="botao" data-action="tentar-servidor-de-novo">' +
+            'Tentar conectar de novo</button>' : '')
         : '<p class="legenda">Sala cheia: 4 jogadores.</p>') +
       '<button class="botao grande" data-action="comecar-partida"' +
       (view.players.length < 2 || disconnected ? ' disabled' : '') +
@@ -2679,7 +2707,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 24</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 25</p>';
     showQr(inviteLink());
   }
 
@@ -2886,7 +2914,8 @@
         'bônus de cor.</div>';
     }
 
-    /* bloco do topo em uma linha só: rodada + vez de quem + Convite/Sair.
+    /* bloco do topo em uma linha só: rodada + vez de quem (o Convite foi
+       para o cabeçalho, junto do Placar; Sair continua discreto aqui).
        Sem a meta (informação desnecessária aqui, a pedido dele). */
     var vezTexto = view.phase === 'playing'
       ? (myTurn ? 'Sua vez' : 'Vez de ' + esc(playerName(view, view.currentId)))
@@ -2896,8 +2925,6 @@
       '<div class="linha-info"><span>Rodada ' + view.round + ' · ' +
       vezTexto + '</span>' +
       '<span class="linha-info-botoes">' +
-      '<button class="botao pequeno secundario" data-action="mostrar-convite">' +
-      'Convite</button>' +
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</span></div>' +
       (instrucao ? '<p class="instrucao">' + instrucao + '</p>' : '') +
@@ -3098,7 +3125,7 @@
     }
 
     html += '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 24</p>' +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 25</p>' +
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
          vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';
