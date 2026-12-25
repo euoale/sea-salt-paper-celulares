@@ -30,7 +30,14 @@ cifrado. Precisa de **internet nos dispositivos**.
    botão “Entrar com link ou QR Code”). **Um expande por vez** —
    abrir um recolhe o outro, inclusive a fileira de cores — com
    animação suave. Uma pessoa abre o link, escreve o nome e toca em
-   **“Criar uma sala”**.
+   **“Criar uma sala”**. Sem o nome preenchido (versão 117), os
+   botões **“Criar uma sala”**, **“Entrar”** (código) e **“Entrar com
+   link ou QR Code”** ficam desabilitados, cinza, com o aviso curto
+   **“Preencha seu nome para entrar”** embaixo do campo do nome;
+   digitar o nome habilita na hora (sem perder o código digitado) e
+   apagar desabilita de novo. Vale também na tela do convite
+   (só o nome; os nomes predefinidos continuam entrando direto) e
+   na janela de entrar com link/QR Code.
 2. Na sala aparece primeiro o **código curto da sala** (3 letras, sempre
    só letras — nunca números nem caractere especial; ex.: `KXQ`), com quem
    já entrou logo abaixo. Ao lado do código há uma
@@ -62,7 +69,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    seguintes, continua a ordem da mesa (versão 116): começa quem iria
    jogar em seguida — no STOP, o jogador seguinte a quem declarou; na
    ÚLTIMA CHANCE, quem pediu, porque depois que todos jogam a última
-   vez a vez voltaria para ele. A versão atual é a **116**; quem estiver numa versão antiga
+   vez a vez voltaria para ele. A versão atual é a **117**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 

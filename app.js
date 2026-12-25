@@ -1372,9 +1372,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=116 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=117 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=116#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=117#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2418,6 +2418,31 @@
     if (n) localStorage.setItem('ssp-nome', n);
     return n;
   }
+  /* v117/item 134: sem nome preenchido (vazio ou só espaços) não se
+     entra nem se cria sala — os botões ficam desabilitados de verdade
+     e um aviso curto diz o que falta; digitar o nome habilita na
+     hora, apagar desabilita de novo, sem perder o código digitado
+     (só troca disabled/hidden, nada redesenha). nome explícito é o
+     que a tela está mostrando; sem ele, vale o campo atual. */
+  function nomePreenchido(nome) {
+    return !!String(nome != null ? nome : myName()).trim();
+  }
+  function avisoNomeHtml(id, nome) {
+    return '<p class="aviso-nome" id="' + id + '" role="status"' +
+      (nomePreenchido(nome) ? ' hidden' : '') +
+      '>Preencha seu nome para entrar</p>';
+  }
+  function attrsExigeNome(avisoId, nome) {
+    return ' data-exige-nome aria-describedby="' + avisoId + '"' +
+      (nomePreenchido(nome) ? '' : ' disabled');
+  }
+  function atualizarBotoesNome() {
+    var ok = nomePreenchido();
+    document.querySelectorAll('[data-exige-nome]').forEach(
+      function (botao) { botao.disabled = !ok; });
+    document.querySelectorAll('.aviso-nome').forEach(
+      function (aviso) { aviso.hidden = ok; });
+  }
   /* Cor que o seletor mostra para o nome atual: a escolhida manualmente,
      ou o padrão do nome (Luciane rosa, Eduardo laranja, Alexandre azul,
      João Paulo verde), ou a primeira da paleta para nome sem padrão. */
@@ -2577,8 +2602,12 @@
   function bindNomeCorInicial() {
     var input = document.getElementById('nome');
     if (input) {
-      input.addEventListener('input', atualizarSeletorCorInicial);
+      input.addEventListener('input', function () {
+        atualizarSeletorCorInicial();
+        atualizarBotoesNome();
+      });
     }
+    atualizarBotoesNome();
   }
   function cardImg(id, cls) {
     return '<img draggable="false" class="carta ' + (cls || '') + '" src="' + CARDS.images[id] +
@@ -3886,6 +3915,15 @@
     refreshInvite();
   }
   function enterByCode(rawCode) {
+    if (!nomePreenchido()) {
+      toast('Preencha seu nome para entrar');
+      atualizarBotoesNome();
+      var campoNome = document.getElementById('nome');
+      if (campoNome && !$modal.classList.contains('aberto')) {
+        campoNome.focus();
+      }
+      return;
+    }
     var code = normalizeRoomCode(rawCode);
     if (!code) {
       toast('O código tem 3 letras. Confira e tente de novo.');
@@ -3978,35 +4016,46 @@
       }
       acceptInvite(resultado.salas[0].invite, code);
   }
-  function codeEntryHtml() {
+  function codeEntryHtml(avisoId, nome) {
     return '<div class="codigo-entrada">' +
       '<input class="entrada codigo-sala-input" maxlength="9" ' +
       'placeholder="Código de 3 letras" aria-label="Código da sala" ' +
       'value="' + esc(ui.inicioCodigo || '') + '" ' +
       'autocomplete="off" autocapitalize="characters" spellcheck="false" ' +
       'enterkeyhint="go">' +
-      '<button class="botao codigo-entrar" data-action="entrar-com-codigo">' +
+      '<button class="botao codigo-entrar" data-action="entrar-com-codigo"' +
+      attrsExigeNome(avisoId || 'aviso-nome-inicio', nome) + '>' +
       'Entrar</button></div>';
   }
 
   /* ---------- entrar numa sala ---------- */
   function startJoin() {
+    if (!nomePreenchido()) {
+      toast('Preencha seu nome para entrar');
+      atualizarBotoesNome();
+      var campoNome = document.getElementById('nome');
+      if (campoNome) campoNome.focus();
+      return;
+    }
     saveName();
     renderJoinStep();
   }
   function renderJoinStep() {
     openModal(
       '<h2>Entrar numa sala</h2>' +
+      avisoNomeHtml('aviso-nome-entrar') +
       '<label class="rotulo">Código da sala:</label>' +
-      codeEntryHtml() +
+      codeEntryHtml('aviso-nome-entrar') +
       '<p class="legenda">Ou cole o <strong>link de convite</strong> que ' +
       'mandaram para você — ou leia o QR Code aqui mesmo.</p>' +
       '<label class="rotulo">Link do convite:</label>' +
       '<textarea id="convite-colar" class="codigo" rows="3" ' +
       'placeholder="Cole o link do convite aqui"></textarea>' +
-      '<button class="botao grande" data-action="confirmar-convite">' +
+      '<button class="botao grande" data-action="confirmar-convite"' +
+      attrsExigeNome('aviso-nome-entrar') + '>' +
       'Entrar pelo convite</button>' +
-      '<button class="botao secundario" data-action="ler-convite">' +
+      '<button class="botao secundario" data-action="ler-convite"' +
+      attrsExigeNome('aviso-nome-entrar') + '>' +
       'Ler QR Code do convite</button>' +
       '<button class="botao fantasma" data-action="cancelar-entrada">Cancelar</button>');
     bindCodeEntryEnter();
@@ -4126,18 +4175,25 @@
       'seu nome — ou escreva e toque em Entrar — e você já entra na sala ' +
       'esperando a partida começar.</p>' +
       campoNomeCorHtml(nomeSalvo, ' enterkeyhint="go"') +
+      avisoNomeHtml('aviso-nome-convite', nomeSalvo) +
       '<div class="chips">' + chips + '</div>' +
-      '<button class="botao grande" data-action="entrar-convite-link">' +
+      '<button class="botao grande" data-action="entrar-convite-link"' +
+      attrsExigeNome('aviso-nome-convite', nomeSalvo) + '>' +
       'Entrar na sala</button>' +
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 116</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 117</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
       input.addEventListener('keydown', function (ev) {
         if (ev.key === 'Enter' && ui.pendingInvite) {
+          if (!nomePreenchido()) {
+            toast('Preencha seu nome para entrar');
+            atualizarBotoesNome();
+            return;
+          }
           acceptInvite(ui.pendingInvite);
         }
       });
@@ -4193,10 +4249,13 @@
     $app.innerHTML =
       '<section class="cartao inicio-cartao">' +
       campoNomeCorHtml(nomeSalvo) +
+      avisoNomeHtml('aviso-nome-inicio', nomeSalvo) +
       coresFileiraHtml(nomeSalvo) +
       '<div class="inicio-opcoes">' + salvaHtml +
       '<button class="botao grande inicio-opcao opcao-criar" ' +
-      'data-action="criar-sala">Criar uma sala</button>' +
+      'data-action="criar-sala"' +
+      attrsExigeNome('aviso-nome-inicio', nomeSalvo) +
+      '>Criar uma sala</button>' +
       '<button class="botao grande inicio-opcao opcao-entrar" ' +
       'data-action="alternar-inicio" data-id="entrar" ' +
       'data-inicio-botao="entrar" aria-expanded="' +
@@ -4204,12 +4263,14 @@
       '">Entrar numa sala</button>' +
       inicioPainelHtml('entrar',
         '<div class="inicio-painel-caixa caixa-entrar">' +
-        codeEntryHtml() +
+        codeEntryHtml('aviso-nome-inicio', nomeSalvo) +
         '<button class="botao grande roxo-entrar" ' +
-        'data-action="entrar-sala">Entrar com link ou QR Code</button>' +
+        'data-action="entrar-sala"' +
+        attrsExigeNome('aviso-nome-inicio', nomeSalvo) +
+        '>Entrar com link ou QR Code</button>' +
         '</div>') +
       '</div></section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 116</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 117</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5513,7 +5574,7 @@
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 116</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 117</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -8188,7 +8249,9 @@
         'aparece ao tocar em “Mostrar QR Code”, e tocar em “Link do ' +
         'convite” copia o link. Quem entra pela câmera do celular cai ' +
         'direto na tela do nome; pelo código, toca em “Entrar numa ' +
-        'sala” na tela inicial e digita as 3 letras. ' +
+        'sala” na tela inicial e digita as 3 letras. Sem o nome ' +
+        'preenchido, o botão <strong>Entrar</strong> fica desativado ' +
+        'e o jogo avisa para preencher o nome. ' +
         'Se o código não funcionar, quem está na sala toca na setinha ' +
         '<strong>↻</strong> ao lado dele e gera um código novo para a ' +
         'mesma sala, sem derrubar ninguém. Qualquer um na sala pode ' +
@@ -9996,6 +10059,7 @@
         /* tocar no nome já entra na sala do convite */
         var inputConvite = document.getElementById('nome');
         if (inputConvite) inputConvite.value = el.getAttribute('data-nome');
+        atualizarBotoesNome();
         if (ui.pendingInvite) acceptInvite(ui.pendingInvite);
         break;
       }
