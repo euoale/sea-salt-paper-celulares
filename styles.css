@@ -972,6 +972,11 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   border: 3px solid var(--dourado); border-radius: 18px;
   padding: 0.5rem 1rem 0.65rem; box-shadow: var(--sombra);
 }
+/* v52: contagem de 5s com STOP/ÚLTIMA CHANCE disponíveis (7+) —
+   borda na cor do alerta, para o aviso se destacar da contagem comum */
+.finalizando-declarar { border-color: var(--alerta); }
+.finalizando-declarar .finalizando-numero { color: var(--alerta-texto); }
+.finalizando-declarar .finalizando-barra { background: var(--alerta); }
 .finalizando-numero {
   font-size: 2.2rem; font-weight: 800; line-height: 1;
   color: var(--dourado); min-width: 1.4rem; text-align: center;

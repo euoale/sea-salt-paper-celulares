@@ -47,7 +47,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **51**; quem estiver numa versão antiga
+   anterior. A versão atual é a **52**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -82,12 +82,19 @@ cifrado. Precisa de **internet nos dispositivos**.
   nada, a vez passa sozinha; **tocar em qualquer parte da tela desfaz**
   (a carta volta para onde estava e a vez continua sua, sem som/brilho
   de vez nova). A passagem só acontece ao zerar, então os outros nunca
-  veem a vez passar e voltar. Com dupla para baixar ou 7+ pontos para
-  declarar STOP/ÚLTIMA CHANCE, a contagem não começa até você resolver a
-  escolha; enquanto espera ainda dá para **trocar a escolha** tocando na
-  carta comprada ou na que foi para a pilha (as duas voltam para a
-  frente), e apertar **“Finalizar jogada”** nesse estado entra na
-  contagem (o toque volta para a escolha). A última carta
+  veem a vez passar e voltar. Com dupla para baixar e sem 7+, a contagem
+  não começa até você resolver a escolha; enquanto espera ainda dá para
+  **trocar a escolha** tocando na carta comprada ou na que foi para a
+  pilha (as duas voltam para a frente), e apertar **“Finalizar jogada”**
+  nesse estado entra na contagem de 3 segundos (o toque volta para a
+  escolha). Com **7+ pontos** (STOP/ÚLTIMA CHANCE disponíveis, mesmo
+  tendo dupla também), a contagem de finalização é de **5 segundos** e o
+  aviso diz que você pode usar **STOP** ou **ÚLTIMA CHANCE**: tocar em
+  qualquer parte da tela cancela a contagem e volta para a escolha, sem
+  desfazer a compra; sem tocar, a vez passa ao zerar. Vale ao descartar
+  a comprada, pegar do descarte, pegar a carta do caranguejo e apertar
+  “Finalizar jogada”. Na última vez da ÚLTIMA CHANCE de outro jogador,
+  onde declarar não é opção, nada muda. A última carta
   que você juntou à mão — comprada e mantida, pegada do descarte, roubada
   ou vinda do caranguejo/peixe — fica com um **anel dourado** em volta,
   só na sua tela; ao juntar outra, a marca passa para ela.
@@ -95,9 +102,10 @@ cifrado. Precisa de **internet nos dispositivos**.
   nas duas). Se você tiver uma dupla, uma faixa discreta acima da mão sugere
   usar o recurso — “Agora não” dispensa o aviso nesta vez.
 - Pegou do descarte sem querer? Toque em qualquer parte da tela durante a
-  contagem de 3 segundos e a carta volta para a pilha. Com escolha real
-  (dupla/7+), antes de baixar dupla ainda dá para **arrastar a carta de
-  volta para a pilha** (ou tocar em “Devolver à pilha”) e comprar de novo.
+  contagem de 3 segundos e a carta volta para a pilha. Com dupla para
+  baixar (sem 7+) ou depois de cancelar a contagem de 5 segundos dos 7+,
+  antes de baixar dupla ainda dá para **arrastar a carta de volta para a
+  pilha** (ou tocar em “Devolver à pilha”) e comprar de novo.
 - Depois de baixar dupla e não querer mais nada, a contagem de 3 segundos
   finaliza sozinha; tocar nela cancela a finalização automática e o botão
   **“Finalizar jogada”** volta. Declarar STOP/ÚLTIMA CHANCE e baixar dupla
@@ -114,8 +122,9 @@ cifrado. Precisa de **internet nos dispositivos**.
   topo visível). Toque na carta que você quer: forma a **contagem de 3
   segundos** — tocando fora, cancela e dá para escolher outra ali mesmo;
   sem tocar, a carta vai para a sua mão sem mostrar aos outros, o resto
-  volta na mesma ordem e a vez passa (com outra dupla para baixar ou 7+
-  para encerrar, a vez espera a sua decisão). Não há botão “Ver” debaixo
+  volta na mesma ordem e a vez passa (se ficar com 7+, entra a contagem
+  de 5 segundos avisando do STOP/ÚLTIMA CHANCE; com outra dupla para
+  baixar e sem 7+, a vez espera a sua decisão). Não há botão “Ver” debaixo
   das pilhas.
 - **Conexão:** só uma **bolinha** no canto superior esquerdo — verde
   conectado, amarela pulsando reconectando, vermelha sem conexão. Tocando
