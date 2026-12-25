@@ -43,11 +43,13 @@ cifrado. Precisa de **internet nos dispositivos**.
    sempre entra **naquela** sala, mesmo havendo uma partida salva de outra
    neste dispositivo — a salva só continua pelo botão **“Continuar partida
    salva”** (ou pelo código/convite dela mesma) e só é substituída depois
-   de entrar de fato na nova; código errado não apaga a salva.
+   de entrar de fato na nova; código errado não apaga a salva. Havendo
+   partida salva, o bloco dela é o **primeiro da tela inicial**, no topo,
+   antes de “Criar uma sala” / “Entrar numa sala”.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **60**; quem estiver numa versão antiga
+   anterior. A versão atual é a **61**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 

@@ -1206,9 +1206,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=60 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=61 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=60#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=61#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -3410,7 +3410,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 60</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 61</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3447,7 +3447,12 @@
         '<button class="botao" data-action="continuar-salva">Continuar partida salva</button>' +
         '<button class="botao fantasma" data-action="apagar-salva">Apagar partida salva</button></div>';
     }
-    $app.innerHTML =
+    /* partida salva primeiro (v61): havendo salva, o bloco dela é o
+       primeiro da tela inicial, no topo, antes de Criar uma sala /
+       Entrar numa sala — celular e iPad (lá os dois caminhos ficam
+       lado a lado dentro do cartão seguinte). Sem salva, tela como
+       sempre. */
+    $app.innerHTML = continueHtml +
       '<section class="cartao">' +
       '<h1>Sea Salt &amp; Paper</h1>' +
       '<p class="legenda">Jogo entre dispositivos: quem convida mostra o código ' +
@@ -3470,8 +3475,8 @@
       '<button class="botao grande" data-action="entrar-sala">' +
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
-      '</section>' + continueHtml + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 60</p>';
+      '</section>' + regrasDiscretoHtml() +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 61</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4657,7 +4662,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 60</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 61</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
