@@ -234,6 +234,15 @@ cifrado. Precisa de **internet nos dispositivos**.
   continua entrando na contagem de 3 segundos como sempre.
   Declarar STOP/ÚLTIMA CHANCE e baixar dupla não têm contagem de
   desfazer.
+- **O descarte só aparece para os outros quando a jogada termina**
+  (versão 96): enquanto a contagem de 3 segundos corre, a espera dos
+  7+ ou a espera manual depois de usar um efeito, a pilha na tela dos
+  outros continua como estava (topo anterior, ou vazia se estava
+  vazia) e a faixinha não mostra a carta descartada. Quem descartou
+  vê a própria carta normalmente; desfazer/trocar a escolha nessa
+  janela não mostra nada para ninguém. Ao finalizar (contagem zera,
+  “Finalizar jogada”, declarar STOP/ÚLTIMA CHANCE ou vez nova dos
+  barcos), a carta aparece na pilha para todos.
 - **Modo escuro:** botão no topo da tela; começa seguindo o sistema do
   dispositivo e a escolha fica guardada naquele aparelho.
 - **Segure numa carta da pilha ou da sua mão** (também vale nas compradas

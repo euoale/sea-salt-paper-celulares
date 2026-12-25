@@ -262,6 +262,31 @@
       cards: [cardId == null ? null : cardId]
     };
   }
+  /* Descarte ainda não finalizado (v96, item 111): quem comprou 2 e
+     descartou 1 já pôs a carta na pilha no estado, mas para os OUTROS
+     ela só aparece quando a jogada termina (contagem zera, Finalizar,
+     declarar, barco = vez nova). A janela é o próprio lastDraw da
+     compra: ele vive até o fim da vez; baixar dupla/efeito o "sela"
+     (sealed: não dá mais para trocar a escolha, mas o descarte segue
+     escondido dos outros até finalizar). Quem descartou vê normal. */
+  function pendingDiscard(state) {
+    var ld = state.lastDraw;
+    if (state.phase !== 'playing' || state.turnPhase !== 'action' || !ld ||
+        ld.kind !== 'deck' || (ld.pile !== 0 && ld.pile !== 1)) return null;
+    var atual = state.players[state.current];
+    if (!atual || atual.id !== ld.playerId) return null;
+    if (state.discards[ld.pile].indexOf(ld.discardedId) === -1) return null;
+    return ld;
+  }
+  /* Baixar dupla/efeito sela a escolha (sem trocar mais), mas não
+     finaliza a jogada: o descarte continua escondido dos outros. */
+  function sealLastDraw(state) {
+    if (state.lastDraw && state.lastDraw.kind === 'deck') {
+      state.lastDraw.sealed = true;
+    } else {
+      state.lastDraw = null;
+    }
+  }
   function allCardCount(state) {
     var c = state.deck.length + state.discards[0].length + state.discards[1].length +
       state.pendingDraw.length;
@@ -725,7 +750,7 @@
            para a frente e ele decide de novo (sem desistir da compra) */
         var rd = state.lastDraw;
         if (state.turnPhase !== 'action' || state.pendingEffect || !rd ||
-            rd.playerId !== playerId || rd.kind !== 'deck' ||
+            rd.playerId !== playerId || rd.kind !== 'deck' || rd.sealed ||
             (rd.pile !== 0 && rd.pile !== 1)) {
           return err('Não dá para trocar a escolha agora.');
         }
@@ -781,7 +806,7 @@
         if ((t0 === 'tubarao' && t1 === 'nadador') ||
             (t0 === 'nadador' && t1 === 'tubarao')) kind = 'tubarao';
         if (!kind) return err('Essas duas cartas não formam uma dupla.');
-        state.lastDraw = null;
+        sealLastDraw(state); // v96: descarte segue escondido até finalizar
         clearLastJoinedIf(player, cards); // baixada não fica marcada
         cards.forEach(function (id) {
           player.hand.splice(player.hand.indexOf(id), 1);
@@ -841,7 +866,7 @@
         player.hand.push(cardId);
         markLastJoined(player, cardId);
         state.pendingEffect = null;
-        state.lastDraw = null;
+        sealLastDraw(state);
         /* carta pega com caranguejos é escondida: a faixinha não mostra
            miniatura dela para ninguém (regra: pegar sem mostrar) */
         recent(state, player, 'pegou uma carta do descarte ' + (pile + 1));
@@ -862,7 +887,7 @@
         }
         pe.targetId = alvo.id;
         pe.phase = 'shuffle';
-        state.lastDraw = null;
+        sealLastDraw(state);
         recent(state, player, 'vai roubar uma carta de ' + alvo.name);
         log(state, player.name + ' vai roubar uma carta de ' + alvo.name +
           ': ' + alvo.name + ' embaralha a mão dele.');
@@ -916,7 +941,7 @@
         player.hand.push(cardId);
         markLastJoined(player, cardId);
         state.pendingEffect = null;
-        state.lastDraw = null;
+        sealLastDraw(state);
         /* carta roubada é escondida: a faixinha não mostra qual foi */
         recent(state, player, 'roubou uma carta de ' + vitima.name);
         log(state, player.name + ' roubou uma carta de ' + vitima.name + '.');
@@ -932,7 +957,7 @@
         }
         var alvoCancel = findPlayer(state, pe.targetId);
         state.pendingEffect = null;
-        state.lastDraw = null;
+        sealLastDraw(state);
         recent(state, player, 'desistiu de roubar' +
           (alvoCancel ? ' de ' + alvoCancel.name : ''));
         log(state, player.name + ' desistiu de roubar' +
@@ -1059,7 +1084,7 @@
   /* Só a última entrada da faixinha vai para a tela. Estado salvo/snapshot
      de versão anterior pode trazer várias ações acumuladas; as antigas são
      resíduo e não aparecem (nem a miniatura delas). */
-  function latestRecent(state, assigned) {
+  function latestRecent(state, assigned, viewerId) {
     var ra = state.recentActions;
     if (!ra || !Array.isArray(ra.lines) || !ra.lines.length) return null;
     var i = ra.lines.length - 1;
@@ -1067,6 +1092,13 @@
     /* salva antiga guardava a carta pega com caranguejos na faixinha;
        ela é escondida e não aparece para ninguém */
     if (/^pegou uma carta do descarte/.test(ra.lines[i])) card = null;
+    /* v96: descarte ainda não finalizado não aparece na faixinha dos
+       outros (nem miniatura); quem descartou vê a própria. Ao
+       finalizar, a mesma entrada passa a mostrar a carta. */
+    var pend = pendingDiscard(state);
+    if (pend && viewerId !== pend.playerId && card === pend.discardedId) {
+      card = null;
+    }
     return {
       playerId: ra.playerId,
       name: (findPlayer(state, ra.playerId) || {}).name || '?',
@@ -1085,6 +1117,15 @@
     var me = findPlayer(state, playerId);
     var assigned = assignedPlayerColors(state);
     var current = state.players[state.current];
+    /* v96: para quem não descartou, a pilha continua como estava até
+       a jogada terminar (topo anterior, ou vazia se estava vazia) */
+    var pendDesc = pendingDiscard(state);
+    var discardsView = [state.discards[0].slice(), state.discards[1].slice()];
+    if (pendDesc && playerId !== pendDesc.playerId) {
+      var pilhaView = discardsView[pendDesc.pile];
+      var idxDesc = pilhaView.lastIndexOf(pendDesc.discardedId);
+      if (idxDesc !== -1) pilhaView.splice(idxDesc, 1);
+    }
     var myScore = me ? scoreCards(playerCards(me)) : { total: 0, items: [] };
     return {
       phase: state.phase,
@@ -1100,7 +1141,7 @@
         };
       }),
       deckCount: state.deck.length,
-      discards: [state.discards[0].slice(), state.discards[1].slice()],
+      discards: discardsView,
       currentId: current ? current.id : null,
       turnPhase: state.turnPhase,
       yourHand: me ? me.hand.slice() : [],
@@ -1122,7 +1163,7 @@
           current.id === playerId && state.turnPhase === 'action' &&
           !state.pendingEffect && state.lastDraw &&
           state.lastDraw.playerId === playerId &&
-          state.lastDraw.kind === 'deck' && me &&
+          state.lastDraw.kind === 'deck' && !state.lastDraw.sealed && me &&
           me.hand.indexOf(state.lastDraw.keptId) !== -1 &&
           state.discards[state.lastDraw.pile].length > 0 &&
           state.discards[state.lastDraw.pile][
@@ -1154,7 +1195,7 @@
         bettorId: state.ultimaChance.bettorId,
         remaining: state.ultimaChance.remaining.slice()
       } : null,
-      recentActions: latestRecent(state, assigned),
+      recentActions: latestRecent(state, assigned, playerId),
       log: state.log.slice(-60),
       history: state.history,
       roundResult: (state.phase === 'roundEnd' || state.phase === 'matchEnd')
@@ -1237,9 +1278,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=95 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=96 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=95#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=96#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -3676,7 +3717,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 95</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 96</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3734,7 +3775,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 95</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 96</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4955,7 +4996,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 95</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 96</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -7127,7 +7168,10 @@
         'vez fica esperando a sua decisão, e só passa quando você ' +
         'tocar em <strong>Finalizar jogada</strong> (ou declarar). ' +
         'Fora desses momentos, não há botão de finalizar: a vez ' +
-        'passa pela contagem. Se ' +
+        'passa pela contagem. Enquanto a jogada não termina, a ' +
+        'carta que você descartou <strong>só aparece na pilha ' +
+        'para os outros quando a vez passar</strong> — desfazer ' +
+        'nessa janela não mostra nada para ninguém. Se ' +
         'alguém declarar ÚLTIMA ' +
         'CHANCE, o aviso fica ' +
         'fixo na tela com o nome de quem declarou, com uma borda em ' +
