@@ -47,7 +47,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **56**; quem estiver numa versão antiga
+   anterior. A versão atual é a **57**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -60,7 +60,12 @@ cifrado. Precisa de **internet nos dispositivos**.
   topo do bloco "Sua mão", ele cresce acompanhando o dedo e as cartas
   se **realocam em fileiras** no espaço aberto, para ver todas de uma
   vez; arrastando para baixo (ou tocando na alça) recolhe à fileira
-  única. Tocando nos **pontos** da barra da mão
+  única. Expandida — mesmo que só um pouquinho acima do original —,
+  se ficar **8 segundos sem nenhum toque/movimento na tela**, o
+  bloco **abaixa devagar sozinho** até o tamanho original; com o
+  dedo encostado na tela, mesmo parado, ele não
+  volta: os 8 segundos contam a partir de soltar o dedo, e tocar
+  durante a descida interrompe. Tocando nos **pontos** da barra da mão
   ("2 pts · faltam 5 p/ encerrar ⓘ") abre um balãozinho compacto logo
   acima da barra da mão, com o resumo de **onde vêm os seus pontos**
   atuais, item a item; fecha tocando fora ou de novo nos pontos.

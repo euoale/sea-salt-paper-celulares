@@ -1176,9 +1176,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=56 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=57 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=56#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=57#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1877,6 +1877,14 @@
        Nunca expande sozinho quando a mão cresce — só no gesto dele. */
     maoExpandida: false,
     maoAltura: null,
+    /* mão expandida recolhe sozinha (v57): 8 segundos sem nenhum
+       toque/movimento na tela e o bloco abaixa devagar até o tamanho
+       original. Dedo encostado (mesmo parado) segura a espera — os
+       8s contam a partir de soltar o dedo. maoDescendo marca a
+       animação de descida; toque/movimento nela interrompe. */
+    maoIdleTimer: null,
+    maoDescidaTimer: null,
+    maoDescendo: false,
     /* convite (sala e pop-up): o código aparece primeiro e o QR Code só
        quando ele toca em "Mostrar QR Code" (só interface); linkCopiado
        marca o retorno curto no botão "Link do convite" e linkManual só
@@ -2467,14 +2475,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 56.');
+            'recarregar a página — todos precisam estar na versão 57.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 56).' }).then(function (t) {
+                'entrar na sala (versão 57).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2816,7 +2824,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 56 — versões antigas não entram na mesma partida.' +
+              'versão 57 — versões antigas não entram na mesma partida.' +
               (savedGameV18() || savedLegacyGame()
                 ? ' Sua partida salva continua guardada neste dispositivo.'
                 : '') + '</p>' +
@@ -3352,7 +3360,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 56</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 57</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3413,7 +3421,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + continueHtml + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 56</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 57</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4631,7 +4639,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 56</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 57</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5554,6 +5562,10 @@
     var maoEl = $app.querySelector('.mao-fixa');
     var espacoEl = $app.querySelector('.mao-espaco');
     if (maoEl && espacoEl) espacoEl.style.height = (maoEl.offsetHeight + 8) + 'px';
+    /* v57: mão expandida sem espera correndo (ex.: voltou à mesa com
+       ela aberta) ganha a espera de 8s; redesenho com espera já
+       correndo não reinicia — só toque/movimento reinicia */
+    if (ui.maoExpandida) agendarRecolherMao(true);
   }
 
   function roundReasonText(reason, betWon) {
@@ -6064,7 +6076,14 @@
         'bloco cresce acompanhando o dedo e as cartas se ' +
         '<strong>realocam em fileiras</strong> no espaço aberto. ' +
         'Arraste para baixo para recolher de volta à fileira única — ' +
-        'ou só <strong>toque na alça</strong> para abrir e fechar.') +
+        'ou só <strong>toque na alça</strong> para abrir e fechar. ' +
+        'Se você ficar <strong>8 segundos sem tocar nem mexer na ' +
+        'tela</strong>, o bloco <strong>abaixa devagar sozinho</strong> ' +
+        'até o tamanho original — mesmo que você tenha aumentado só ' +
+        'um pouquinho, qualquer aumento volta; com o dedo encostado ' +
+        'na tela, mesmo parado, ele não volta — os 8 segundos contam ' +
+        'a partir de ' +
+        'soltar o dedo. Tocar durante a descida interrompe.') +
       telaPassoHtml(
         '<span class="tela-versos">' +
         '<span class="tela-verso-num">' + versoCartaHtml('tela-verso') +
@@ -6205,8 +6224,95 @@
      (ui.maoExpandida/maoAltura) e sobrevive aos redesenhos; nunca
      expande sozinho quando a mão cresce. Arrastar a alça não cancela
      a contagem de finalizar nem é cancelado por ela (a captura da
-     contagem ignora a alça). */
+     contagem ignora a alça).
+
+     Recolher sozinha (v57): expandida e 8 segundos sem nenhum
+     toque/movimento na tela, o bloco abaixa devagar até o tamanho
+     original. Dedo encostado — mesmo parado, segurando uma carta ou
+     arrastando — segura a espera: os 8s só contam a partir de soltar
+     o dedo e sem novo toque/movimento. Toque/movimento durante a
+     descida interrompe onde está e volta a contar os 8s. A contagem
+     de finalizar não é afetada. */
   var maoDrag = null;
+  var maoPonteiros = Object.create(null); // dedos encostados agora
+  function maoDedosNaTela() {
+    for (var k in maoPonteiros) return true;
+    return false;
+  }
+  function pararEsperaMao() {
+    if (ui.maoIdleTimer) clearTimeout(ui.maoIdleTimer);
+    ui.maoIdleTimer = null;
+  }
+  function pararDescidaMao() {
+    if (ui.maoDescidaTimer) clearInterval(ui.maoDescidaTimer);
+    ui.maoDescidaTimer = null;
+    ui.maoDescendo = false;
+  }
+  /* (re)começa a espera de 8s — só com a mão expandida, sem dedo na
+     tela, sem arrastar a alça e sem descida em andamento. Com
+     soSeNaoAgendado, redesenho não reinicia uma espera já correndo. */
+  function agendarRecolherMao(soSeNaoAgendado) {
+    if (soSeNaoAgendado && ui.maoIdleTimer) return;
+    pararEsperaMao();
+    if (!ui.maoExpandida || ui.maoDescendo || maoDrag ||
+        maoDedosNaTela()) return;
+    ui.maoIdleTimer = setTimeout(function () {
+      ui.maoIdleTimer = null;
+      iniciarDescidaMao();
+    }, 8000);
+  }
+  /* qualquer uso da tela: interrompe a descida onde está; com dedo
+     encostado, só segura a espera (ela recomeça ao soltar) */
+  function registrarUsoTelaMao() {
+    if (!ui.maoExpandida) return;
+    if (ui.maoDescendo) pararDescidaMao();
+    if (maoDedosNaTela() || maoDrag) { pararEsperaMao(); return; }
+    agendarRecolherMao();
+  }
+  function iniciarDescidaMao() {
+    if (!ui.maoExpandida || ui.maoDescendo || maoDrag ||
+        maoDedosNaTela()) return;
+    var els = maoElementos();
+    if (!els.cartas) { aplicarMao(false, null); return; }
+    var lim = maoLimites(els.cartas, els.bloco);
+    var inicio = ui.maoAltura || els.cartas.offsetHeight || lim.base;
+    /* qualquer aumento acima do original volta — mesmo um pouquinho */
+    if (inicio <= lim.base) { aplicarMao(false, null); return; }
+    /* desce devagar: alguns segundos, proporcional ao quanto abriu */
+    var duracao = Math.min(3200, 1200 + (inicio - lim.base) * 4);
+    var comeco = Date.now();
+    ui.maoDescendo = true;
+    ui.maoDescidaTimer = setInterval(function () {
+      var p = (Date.now() - comeco) / duracao;
+      if (p >= 1) {
+        pararDescidaMao();
+        aplicarMao(false, null); // tamanho original, fileira única
+        return;
+      }
+      var suave = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      aplicarMao(true, inicio + (lim.base - inicio) * suave);
+    }, 50);
+  }
+  /* dedo encostado/movimento/toque em qualquer lugar da tela conta
+     como uso — em captura, para valer mesmo quando o toque cancela a
+     contagem de finalizar (que para a propagação) */
+  document.addEventListener('pointerdown', function (ev) {
+    maoPonteiros[ev.pointerId == null ? 'dedo' : ev.pointerId] = true;
+    registrarUsoTelaMao();
+  }, true);
+  document.addEventListener('pointermove', function () {
+    registrarUsoTelaMao();
+  }, true);
+  function soltarDedoMao(ev) {
+    delete maoPonteiros[ev.pointerId == null ? 'dedo' : ev.pointerId];
+    /* soltou o último dedo: os 8s contam a partir daqui */
+    if (!maoDedosNaTela()) agendarRecolherMao();
+  }
+  document.addEventListener('pointerup', soltarDedoMao, true);
+  document.addEventListener('pointercancel', soltarDedoMao, true);
+  document.addEventListener('wheel', registrarUsoTelaMao,
+    { capture: true, passive: true });
+  document.addEventListener('keydown', registrarUsoTelaMao, true);
   function maoElementos() {
     return {
       bloco: $app.querySelector('.mao-fixa'),
@@ -6244,6 +6350,11 @@
     if (espaco && els.bloco) {
       espaco.style.height = (els.bloco.offsetHeight + 8) + 'px';
     }
+    /* v57: recolhida, nada de espera/descida; expandida (fora da
+       descida), a espera de 8s corre — arrastando a alça ou com o
+       dedo na tela, agendarRecolherMao segura e ela começa ao soltar */
+    if (!ui.maoExpandida) { pararEsperaMao(); pararDescidaMao(); }
+    else if (!ui.maoDescendo) agendarRecolherMao();
   }
   function alternarMao() {
     if (ui.maoExpandida) { aplicarMao(false, null); return; }
@@ -6278,8 +6389,9 @@
     var altura = Math.min(Math.max(maoDrag.startAltura + dy,
       maoDrag.base), maoDrag.teto);
     maoDrag.altura = altura;
-    /* realoca em fileiras assim que abre um pouco de espaço */
-    aplicarMao(altura > maoDrag.base + 8, altura);
+    /* realoca em fileiras assim que abre espaço; qualquer aumento
+       acima do original conta como expandida (v57) */
+    aplicarMao(altura > maoDrag.base, altura);
   }, { passive: false });
   function fimArrastoMao(ev) {
     if (!maoDrag || ev.pointerId !== maoDrag.pointerId) return;
@@ -6287,8 +6399,9 @@
     maoDrag = null;
     if (!drag.moveu) return; // foi toque: o clique alterna
     ui.suppressClickUntil = Date.now() + 400;
-    /* soltou perto do recolhido: recolhe de vez; senão fica na altura */
-    if (drag.altura == null || drag.altura <= drag.base + 24) {
+    /* soltou no tamanho original: recolhe de vez; qualquer aumento
+       acima dele fica na altura e volta sozinho após 8s (v57) */
+    if (drag.altura == null || drag.altura <= drag.base) {
       aplicarMao(false, null);
     } else {
       aplicarMao(true, drag.altura);
@@ -6495,6 +6608,7 @@
   function voltarAoInicio() {
     pararFinalizacao(); // sair no meio da contagem: nada é enviado
     pararCrabSel();
+    pararEsperaMao(); pararDescidaMao(); // mão expandida espera na mesa
     cancelCodeLookup();
     stopRelay();
     ui.role = null; ui.view = null; ui.myId = null; ui.state = null;
