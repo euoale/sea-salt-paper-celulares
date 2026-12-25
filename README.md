@@ -20,8 +20,9 @@ cifrado. Precisa de **internet nos dispositivos**.
 ## Como jogar
 
 1. Uma pessoa abre o link, escreve o nome e toca em **“Criar sala”**.
-2. Na sala aparece primeiro o **código curto da sala** (3 letras e números,
-   ex.: `K7Q`), com quem já entrou logo abaixo. Ao lado do código há uma
+2. Na sala aparece primeiro o **código curto da sala** (3 letras, sempre
+   só letras — nunca números nem caractere especial; ex.: `KXQ`), com quem
+   já entrou logo abaixo. Ao lado do código há uma
    **setinha circular ↻**: qualquer pessoa na sala pode gerar um **código
    novo para a mesma sala** (com confirmação curta) — quem já está dentro
    continua jogando sem cair, o código antigo deixa de valer com aviso de
@@ -254,6 +255,10 @@ cifrado. Precisa de **internet nos dispositivos**.
   ou reconectar numa rodada já encerrada não repete o efeito.
   Como os outros sons, o navegador só libera o áudio depois de um
   toque na página; bloqueado, a borda pisca mesmo assim.
+- **Código da sala só com letras** (versão 98): código novo (criar sala
+  ou trocar pela setinha ↻) sai sempre com 3 letras, sem número nem
+  caractere especial. Código antigo com número continua entrando, para
+  não quebrar sala já criada ou partida salva.
 - **Modo escuro:** botão no topo da tela; começa seguindo o sistema do
   dispositivo e a escolha fica guardada naquele aparelho.
 - **Segure numa carta da pilha ou da sua mão** (também vale nas compradas
@@ -396,7 +401,8 @@ cifrado. Precisa de **internet nos dispositivos**.
   nesse caso, criar uma sala nova tentará outro servidor.
 - Quem tiver o link de convite pode tentar entrar na sala (até encher os 4
   lugares ou a partida começar). Trate o convite como a chave da sala.
-- O **código curto** (3 caracteres; antigos de 5 continuam aceitos) é
+- O **código curto** (3 letras; códigos antigos de 5 caracteres e os de 3
+  com número, gerados até a versão 97, continuam aceitos na entrada) é
   conveniência para jogo entre conhecidos: o convite fica guardado no
   servidor público cifrado com chave derivada do próprio código
   (PBKDF2 + AES-GCM), num tópico derivado do hash do código — o código e

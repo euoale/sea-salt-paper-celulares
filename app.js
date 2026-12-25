@@ -1278,28 +1278,34 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=97 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=98 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=97#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=98#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
-  /* Código curto da sala: 3 caracteres (pedido dele — cinco não é
-     necessário), sem caracteres ambíguos (0/O, 1/I/L). O código é
-     independente do segredo da sala: nasce sorteado, fica guardado na
-     partida salva, viaja entre os pares e pode ser trocado pela setinha
-     ↻ sem desconectar ninguém. Códigos antigos de 5 caracteres continuam
-     aceitos na entrada e ao retomar partida salva antiga. Como 3
-     caracteres colidem mais (31^3), quem gera confere antes se o código
+  /* Código curto da sala: 3 letras (pedidos dele — cinco não é
+     necessário; e sempre letras, nunca números nem caractere especial,
+     v98), sem letras ambíguas (I/L/O ficam fora, pela legibilidade). O
+     código é independente do segredo da sala: nasce sorteado, fica
+     guardado na partida salva, viaja entre os pares e pode ser trocado
+     pela setinha ↻ sem desconectar ninguém. Códigos antigos (de 5
+     caracteres, e os de 3 com número gerados até a v97) continuam
+     aceitos na entrada e ao retomar partida salva, para não quebrar
+     sala existente — mas código novo nunca sai com número. Como 3
+     letras colidem mais (23^3), quem gera confere antes se o código
      está livre e quem entra pelo código confere os candidatos (ver
      chooseCodeCandidates): se houver mais de uma sala com o mesmo código,
      ele escolhe pela lista de quem já está nela, sem cair na sala errada. */
-  var ROOM_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  var ROOM_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
+  /* Alfabeto antigo (com números): só para reconhecer código já
+     existente — entrada, partida salva e código derivado antigo. */
+  var ROOM_CODE_CHARS_ANTIGO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   function normalizeRoomCode(text) {
     var clean = String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (clean.length !== 3 && clean.length !== 5) return null;
     for (var i = 0; i < clean.length; i++) {
-      if (ROOM_CODE_CHARS.indexOf(clean[i]) === -1) return null;
+      if (ROOM_CODE_CHARS_ANTIGO.indexOf(clean[i]) === -1) return null;
     }
     return clean;
   }
@@ -1331,7 +1337,7 @@
         var code = '';
         for (var i = 0; i < hash.length && code.length < wanted; i++) {
           /* rejeição p/ não enviesar: 248 = 31 x 8 */
-          if (hash[i] < 248) code += ROOM_CODE_CHARS[hash[i] % 31];
+          if (hash[i] < 248) code += ROOM_CODE_CHARS_ANTIGO[hash[i] % 31];
         }
         return code.length === wanted ? code : attempt(counter + 1);
       });
@@ -3515,7 +3521,7 @@
   function enterByCode(rawCode) {
     var code = normalizeRoomCode(rawCode);
     if (!code) {
-      toast('O código tem 3 letras e números. Confira e tente de novo.');
+      toast('O código tem 3 letras. Confira e tente de novo.');
       return;
     }
     saveName(); // guarda o nome digitado, se houver
@@ -3725,7 +3731,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 97</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 98</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3783,7 +3789,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 97</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 98</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5004,7 +5010,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 97</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 98</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -7296,13 +7302,13 @@
         'cor do desfecho, para todo mundo perceber. Como pontua ' +
         'cada um está na aba “Regras do jogo”.') +
       telaPassoHtml(
-        '<span class="tela-convite"><span class="tela-codigo">K7P' +
+        '<span class="tela-convite"><span class="tela-codigo">KXP' +
         '<span class="tela-codigo-seta">↻</span></span>' +
         '<span class="tela-qr" aria-hidden="true"></span>' +
         '<span class="tela-selo-botao">Placar</span></span>',
         'Convite, código e placar',
         'O botão <strong>Convite</strong>, no topo, mostra o código da ' +
-        'sala (3 letras e números) e quem já entrou; o QR Code só ' +
+        'sala (3 letras) e quem já entrou; o QR Code só ' +
         'aparece ao tocar em “Mostrar QR Code”, e tocar em “Link do ' +
         'convite” copia o link. Quem entra pela câmera do celular cai ' +
         'direto na tela do nome; pelo código, digita na tela inicial. ' +
