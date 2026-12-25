@@ -332,7 +332,13 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   box-shadow: var(--sombra);
 }
 .compradas-titulo { font-weight: 700; color: var(--azul-escuro); margin-bottom: 0.55rem; }
-.compradas-cartas { display: flex; justify-content: center; align-items: flex-start; gap: 0.9rem; }
+/* v51: reserva acima das cartas para a que espera a pilha poder
+   flutuar com a borda tracejada sem invadir o título
+   "Cartas compradas" (antes o tracejado sobrepunha a palavra). */
+.compradas-cartas {
+  display: flex; justify-content: center; align-items: flex-start;
+  gap: 0.9rem; padding-top: 0.85rem;
+}
 .compradas .grande-carta { width: min(34vw, 148px); }
 .compradas-dica { margin: 0.6rem 0 0.1rem; }
 .compradas .acoes { justify-content: center; }
@@ -1351,7 +1357,7 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 .mesa-escolhendo .compradas-titulo {
   margin-bottom: 0.35rem; font-size: 0.95rem;
 }
-.mesa-escolhendo .compradas-cartas { gap: 0.7rem; }
+.mesa-escolhendo .compradas-cartas { gap: 0.7rem; padding-top: 0.8rem; }
 .mesa-escolhendo .compradas .grande-carta {
   width: min(33vw, 19.5vh, 148px);
 }
