@@ -1432,9 +1432,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=127 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=128 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=127#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=128#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2471,10 +2471,24 @@
     return ' data-exige-nome aria-describedby="' + avisoId + '"' +
       (nomePreenchido(nome) ? '' : ' disabled');
   }
+  /* v128/item 146: o botão Entrar (código) também só habilita com
+     código completo — 3 letras, ou código antigo válido de 5
+     caracteres (com número, aceito desde sempre para não quebrar
+     sala existente). Incompleto, fica cinza e não clicável, igual
+     ao nome vazio; as duas exigências somam. */
+  function codigoSalaCompleto(texto) {
+    return !!normalizeRoomCode(texto != null ? texto : ui.inicioCodigo);
+  }
   function atualizarBotoesNome() {
     var ok = nomePreenchido();
+    var campoCodigo = document.querySelector('.codigo-sala-input');
+    var codigoOk = codigoSalaCompleto(
+      campoCodigo ? campoCodigo.value : ui.inicioCodigo);
     document.querySelectorAll('[data-exige-nome]').forEach(
-      function (botao) { botao.disabled = !ok; });
+      function (botao) {
+        botao.disabled = !ok ||
+          (botao.hasAttribute('data-exige-codigo') && !codigoOk);
+      });
     document.querySelectorAll('.aviso-nome').forEach(
       function (aviso) { aviso.hidden = ok; });
   }
@@ -3784,7 +3798,8 @@
           'dispositivo. O mesmo convite vale para todos os jogadores.</p>') +
       (opts.enxuto ? '' : joinedPlayersHtml()) +
       '<div class="convite-acoes">' +
-      '<button class="botao secundario" data-action="alternar-qr" ' +
+      '<button class="botao secundario mostrar-qr" ' +
+      'data-action="alternar-qr" ' +
       'aria-expanded="' + (ui.qrAberto ? 'true' : 'false') + '">' +
       (ui.qrAberto ? 'Esconder QR Code'
         : opts.enxuto ? 'Mostrar QR Code do convite'
@@ -4064,7 +4079,10 @@
       'autocomplete="off" autocapitalize="characters" spellcheck="false" ' +
       'enterkeyhint="go">' +
       '<button class="botao codigo-entrar" data-action="entrar-com-codigo"' +
-      attrsExigeNome(avisoId || 'aviso-nome-inicio', nome) + '>' +
+      ' data-exige-codigo' +
+      attrsExigeNome(avisoId || 'aviso-nome-inicio', nome) +
+      (nomePreenchido(nome) && !codigoSalaCompleto(ui.inicioCodigo)
+        ? ' disabled' : '') + '>' +
       'Entrar</button></div>';
   }
 
@@ -4106,10 +4124,14 @@
   function bindCodeEntryEnter() {
     document.querySelectorAll('.codigo-sala-input').forEach(function (input) {
       input.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Enter') enterByCode(input.value);
+        /* v128: código incompleto não busca sala, nem pelo Enter */
+        if (ev.key === 'Enter' && codigoSalaCompleto(input.value)) {
+          enterByCode(input.value);
+        }
       });
       input.addEventListener('input', function () {
         ui.inicioCodigo = input.value;
+        atualizarBotoesNome();
       });
     });
   }
@@ -4236,7 +4258,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 127</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 128</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -4323,7 +4345,7 @@
         '>Ler QR Code</button>' +
         '</div>') +
       '</div></section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 127</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 128</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5627,7 +5649,7 @@
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 127</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 128</p>';
     if (ui.qrAberto) showQr(inviteQrText());
   }
 

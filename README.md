@@ -37,6 +37,10 @@ cifrado. Precisa de **internet nos dispositivos**.
    digitar o nome habilita na hora (sem perder o código digitado) e
    apagar desabilita de novo. Vale também na tela do convite
    (só o nome; os nomes predefinidos continuam entrando direto).
+   O botão **“Entrar”** do código também fica desabilitado, cinza,
+   até o código estar completo (versão 128) — 3 letras, ou código
+   antigo válido de 5 caracteres; apagar uma letra desabilita de
+   novo, e o Enter com código incompleto não busca sala.
 2. Na sala aparece primeiro o **código curto da sala** (3 letras, sempre
    só letras — nunca números nem caractere especial; ex.: `KXQ`), com quem
    já entrou logo abaixo. Ao lado do código há uma
@@ -45,7 +49,8 @@ cifrado. Precisa de **internet nos dispositivos**.
    continua jogando sem cair, o código antigo deixa de valer com aviso de
    que foi trocado, e é o novo que se manda para quem for entrar. Códigos
    antigos de 5 caracteres continuam entrando. O QR Code não aparece de
-   cara: só tocando em **“Mostrar QR Code”** (tocando de novo, esconde).
+   cara: só tocando em **“Mostrar QR Code”** (tocando de novo, esconde;
+   botão estreito e baixo, contorno perto das letras, versão 128).
    Convite é só código ou QR Code (versão 127) — sem copiar nem enviar
    endereço. É o mesmo convite para todos os jogadores (até 4 no total), e o código é
    o mesmo ao retomar uma partida salva. Vale também no pop-up de convite
@@ -66,7 +71,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **127**; quem estiver numa versão antiga
+   é a **128**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -386,6 +391,12 @@ cifrado. Precisa de **internet nos dispositivos**.
   3 letras ou pelo botão **“Ler QR Code”**; saíram a opção de colar
   convite e todas as referências de copiar/enviar endereço do convite
   (sala, pop-up Convite e Como jogar).
+- **Entrar só com código completo + QR estreito** (versão 128): o
+  botão **“Entrar”** fica desabilitado até o código ter 3 letras (ou
+  ser um código antigo válido de 5 caracteres), somando com a
+  exigência do nome; e o **“Mostrar QR Code”** da sala e do pop-up
+  Convite ficou mais estreito e mais baixo, largura acompanhando o
+  texto.
 - **Segure numa carta da pilha ou da sua mão** (também vale nas compradas
   em evidência e nas duplas baixadas) para ver ela grande na frente da
   tela, com

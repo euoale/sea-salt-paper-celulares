@@ -2536,3 +2536,15 @@ button.dupla-descida:focus-visible {
     opacity: 1; margin-top: 0;
   }
 }
+
+/* --- v128/item 146: "Mostrar QR Code" mais estreito e mais baixo
+   (prévia aprovada) — largura acompanha o texto, contorno perto das
+   letras, centralizado; vale na sala e no pop-up Convite, que usam
+   o mesmo bloco. O Entrar desabilitado sem código completo já sai
+   cinza pela regra .codigo-entrar:disabled da v117. --- */
+.convite-acoes { justify-content: center; }
+.convite-acoes .botao.mostrar-qr {
+  flex: 0 1 auto; width: fit-content; max-width: 100%;
+  padding: 0.55rem 0.6rem; min-height: 40px; margin-inline: auto;
+  font-size: 0.95em;
+}
