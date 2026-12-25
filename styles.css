@@ -575,7 +575,7 @@ body.arrastando { overflow: hidden; }
   .app-jogo > .pontos-cartao { grid-area: pontos; }
   .app-jogo > .placar-bloco { grid-area: placar; }
   .app-jogo > .mao-espaco { grid-area: espaco; }
-  .app-jogo > .botao.fantasma { grid-area: regras; }
+  .app-jogo > .regras-discreto { grid-area: regras; }
   .app-jogo > .versao { grid-area: versao; }
 
   /* mesa central dimensionada também pela altura da tela */
@@ -836,3 +836,37 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 /* v24 item 8: bloco do topo numa linha só (rodada · vez + botões) */
 .linha-info { align-items: center; }
 .linha-info-botoes { display: inline-flex; gap: 0.4rem; align-items: center; }
+
+/* --- v29: dois caminhos com contorno na tela inicial + "Como jogar"
+   discreto. Criar uma sala de um lado, entrar com código do outro, cada
+   opção no seu cartãozinho; no iPad os dois ficam lado a lado. --- */
+.caminhos {
+  display: grid; grid-template-columns: 1fr; gap: 0.8rem;
+  margin-top: 0.9rem;
+}
+.caminho {
+  border: 1.5px solid var(--borda); border-radius: 14px;
+  background: var(--superficie); padding: 0.9rem;
+  display: flex; flex-direction: column;
+}
+.caminho-criar { border-top: 4px solid var(--verde); }
+.caminho-entrar { border-top: 4px solid var(--roxo); }
+.caminho-titulo { margin: 0 0 0.2rem; font-size: 1.08rem; }
+.caminho .legenda { margin-bottom: 0.7rem; }
+.caminho .codigo-entrada { margin-bottom: 0.2rem; }
+.caminho .botao.grande { margin-top: auto; }
+@media (min-width: 700px) and (min-height: 600px) {
+  .caminhos { grid-template-columns: 1fr 1fr; align-items: stretch; }
+}
+
+/* "Como jogar": linkzinho pequeno e apagado no rodapé das telas,
+   sem botão grande — acessível para quem procurar, sem chamar atenção */
+.regras-discreto { text-align: center; margin: 0; }
+.regras-link {
+  background: none; border: none; cursor: pointer;
+  color: var(--texto-suave); opacity: 0.8;
+  font-size: 0.85rem; font-weight: 500;
+  text-decoration: underline; text-underline-offset: 3px;
+  padding: 0.4rem 0.7rem;
+}
+.regras-link:active { opacity: 1; }

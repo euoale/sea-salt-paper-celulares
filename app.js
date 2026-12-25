@@ -976,9 +976,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=28 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=29 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=28#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=29#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2013,14 +2013,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 28.');
+            'recarregar a página — todos precisam estar na versão 29.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 28).' }).then(function (t) {
+                'entrar na sala (versão 29).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2261,7 +2261,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 28 — versões antigas não entram na mesma partida.</p>' +
+              'versão 29 — versões antigas não entram na mesma partida.</p>' +
               '<button class="botao" data-action="voltar-inicio">Voltar ao início</button>');
             void joining;
           }
@@ -2623,6 +2623,14 @@
     return renderGame();
   }
 
+  /* "Como jogar" bem discreto: linkzinho pequeno e apagado no rodapé das
+     telas (inicial, sala e mesa), sem botão grande chamando atenção.
+     Continua acessível para quem procurar; as regras não mudam. */
+  function regrasDiscretoHtml() {
+    return '<p class="regras-discreto"><button class="regras-link" ' +
+      'data-action="regras">Como jogar</button></p>';
+  }
+
   /* Quem abre o link/QR de convite cai direto aqui: só colocar o nome e
      entrar. Nada de "Entrar numa sala" nem ler QR Code de novo. */
   function renderInviteLanding() {
@@ -2643,7 +2651,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 28</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 29</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -2687,13 +2695,24 @@
       'da sala ou o QR Code, e os outros entram pelo nome.</p>' +
       campoNomeCorHtml(nomeSalvo) +
       '<div class="chips">' + chips + '</div>' +
+      /* dois caminhos, cada um no seu contorno: criar uma sala nova ou
+         entrar numa sala que já existe com o código */
+      '<div class="caminhos">' +
+      '<div class="caminho caminho-criar">' +
+      '<h2 class="caminho-titulo">Criar uma sala</h2>' +
+      '<p class="legenda">Você cria a sala e convida os outros pelo ' +
+      'código ou pelo QR Code.</p>' +
       '<button class="botao grande" data-action="criar-sala">Criar sala</button>' +
-      '<label class="rotulo">Já tem o código da sala?</label>' +
+      '</div>' +
+      '<div class="caminho caminho-entrar">' +
+      '<h2 class="caminho-titulo">Entrar numa sala</h2>' +
+      '<p class="legenda">Já tem o código da sala? Digite aqui:</p>' +
       codeEntryHtml() +
-      '<button class="botao grande secundario" data-action="entrar-sala">Entrar numa sala</button>' +
-      '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
-      '</section>' + continueHtml +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 28</p>';
+      '<button class="botao grande secundario" data-action="entrar-sala">' +
+      'Entrar com link ou QR Code</button>' +
+      '</div></div>' +
+      '</section>' + continueHtml + regrasDiscretoHtml() +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 29</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -2764,8 +2783,8 @@
       '<p class="legenda">' + view.players.length + ' de 4 jogadores. Meta: ' +
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
-      '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 28</p>';
+      '</section>' + regrasDiscretoHtml() +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 29</p>';
     showQr(inviteLink());
   }
 
@@ -3184,8 +3203,8 @@
       html += '</div>';
     }
 
-    html += '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 28</p>' +
+    html += regrasDiscretoHtml() +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 29</p>' +
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
          vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';
