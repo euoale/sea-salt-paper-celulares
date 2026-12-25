@@ -208,7 +208,7 @@
       players: [{
         id: creatorId || 'p1', name: creatorName,
         color: pickPlayerColor({ players: [] }, creatorName, creatorColor),
-        total: 0, hand: [], table: [], extraTurns: 0
+        total: 0, hand: [], table: [], extraTurns: 0, lastJoinedId: null
       }],
       seq: 0, // nº da última ação replicada aplicada (ordenação peer-to-peer)
       nextId: 2,
@@ -269,6 +269,35 @@
   function playerCards(p) { return p.hand.concat(p.table); }
   function playerPoints(p) { return scoreCards(playerCards(p)).total; }
 
+  /* Há dupla baixável na mão? (mesmos pares do playDuo) */
+  function hasPlayableDuo(hand) {
+    for (var i = 0; i < hand.length; i++) {
+      for (var j = i + 1; j < hand.length; j++) {
+        var t0 = cardType(hand[i]), t1 = cardType(hand[j]);
+        if (t0 === t1 && ['caranguejo', 'barco', 'peixe'].indexOf(t0) !== -1) {
+          return true;
+        }
+        if ((t0 === 'tubarao' && t1 === 'nadador') ||
+            (t0 === 'nadador' && t1 === 'tubarao')) return true;
+      }
+    }
+    return false;
+  }
+
+  /* Última carta juntada à mão de cada jogador (anel dourado na tela dele,
+     só na própria mão): roubada, comprada e mantida, pegada do descarte,
+     vinda do caranguejo ou do peixe. Só a mais recente fica marcada; ao
+     juntar outra, a marca passa para ela. Se a marcada sai da mão
+     (baixada em dupla, devolvida, escolha refeita, roubada dele), a marca
+     some — nunca marca carta baixada. */
+  function markLastJoined(player, cardId) { player.lastJoinedId = cardId; }
+  function clearLastJoinedIf(player, cardIds) {
+    if (player.lastJoinedId != null &&
+        cardIds.indexOf(player.lastJoinedId) !== -1) {
+      player.lastJoinedId = null;
+    }
+  }
+
   function startTurn(state) {
     var noDraw = state.deck.length === 0 &&
       state.discards[0].length === 0 && state.discards[1].length === 0;
@@ -283,7 +312,9 @@
     var ids = [];
     for (var i = 1; i <= 58; i++) ids.push(i);
     shuffle(state, ids);
-    state.players.forEach(function (p) { p.hand = []; p.table = []; p.extraTurns = 0; });
+    state.players.forEach(function (p) {
+      p.hand = []; p.table = []; p.extraTurns = 0; p.lastJoinedId = null;
+    });
     state.discards = [[ids.pop()], [ids.pop()]];
     state.deck = ids;
     state.current = firstIndex;
@@ -475,7 +506,7 @@
       var np = {
         id: novoId, name: name,
         color: pickPlayerColor(state, name, novo.color),
-        total: 0, hand: [], table: [], extraTurns: 0
+        total: 0, hand: [], table: [], extraTurns: 0, lastJoinedId: null
       };
       state.players.push(np);
       log(state, name + ' entrou na sala.');
@@ -542,6 +573,7 @@
         if (state.phase === 'playing') return err('A rodada está em andamento.');
         state.players.forEach(function (p) {
           p.total = 0; p.hand = []; p.table = []; p.extraTurns = 0;
+          p.lastJoinedId = null;
         });
         state.deck = []; state.discards = [[], []]; state.pendingDraw = [];
         state.pendingEffect = null; state.ultimaChance = null;
@@ -592,6 +624,7 @@
         if (state.discards[pile].length === 0) return err('Essa pilha está vazia.');
         cardId = state.discards[pile].pop();
         player.hand.push(cardId);
+        markLastJoined(player, cardId);
         state.lastDraw = { playerId: playerId, kind: 'discard',
           pile: pile, cardId: cardId };
         state.turnPhase = 'action';
@@ -630,15 +663,38 @@
         }
         state.pendingDraw = [];
         player.hand.push(cardId);
+        markLastJoined(player, cardId);
+        state.turnPhase = 'action';
+        if (other != null) {
+          recent(state, player, 'descartou na pilha ' + (pile + 1), other);
+        }
+        if (checkMermaids(state, player)) return OK;
+        if (other != null) {
+          /* Descartou a carta comprada: a vez termina sozinha, sem
+             apertar "Finalizar jogada" — a não ser que ainda haja algo
+             útil a fazer: declarar STOP/ÚLTIMA CHANCE com 7+ (fora da
+             ÚLTIMA CHANCE de outro) ou baixar uma dupla. Nesses casos a
+             vez espera a escolha dele (botões úteis + Finalizar), e é só
+             enquanto espera que trocar a escolha continua possível:
+             depois que a vez passou sozinha, não há troca (lastDraw
+             limpo e já é a vez do próximo, igual em todos os aparelhos).
+             Vale na última vez da ÚLTIMA CHANCE e na vez extra de barco:
+             finishTurn resolve os dois. Com 1 carta comprada só não há
+             descarte, então nada muda: ele finaliza quando quiser. */
+          var podeDeclarar = !state.ultimaChance && playerPoints(player) >= 7;
+          if (!podeDeclarar && !hasPlayableDuo(player.hand)) {
+            state.lastDraw = null;
+            log(state, player.name + ' descartou e a vez passou.');
+            finishTurn(state);
+            return OK;
+          }
+        }
         /* compra do monte pode ser reconsiderada (trocar a escolha)
-           até qualquer outra jogada; com 1 carta só, não há troca */
+           enquanto a vez espera a decisão dele; com 1 carta só, não há */
         state.lastDraw = other != null
           ? { playerId: playerId, kind: 'deck', keptId: cardId,
               discardedId: other, pile: pile }
           : null;
-        state.turnPhase = 'action';
-        if (other != null) recent(state, player, 'descartou na pilha ' + (pile + 1), other);
-        checkMermaids(state, player);
         return OK;
       }
       case 'redoKeep': {
@@ -657,6 +713,7 @@
           return err('A outra carta não está mais no topo da pilha.');
         }
         player.hand.splice(i, 1);
+        clearLastJoinedIf(player, [rd.keptId]);
         pilhaRd.pop();
         state.pendingDraw = [rd.keptId, rd.discardedId];
         state.lastDraw = null;
@@ -678,6 +735,7 @@
         i = player.hand.indexOf(ld.cardId);
         if (i === -1) return err('Essa carta não está mais na sua mão.');
         player.hand.splice(i, 1);
+        clearLastJoinedIf(player, [ld.cardId]);
         state.discards[ld.pile].push(ld.cardId);
         state.lastDraw = null;
         state.turnPhase = 'draw';
@@ -701,6 +759,7 @@
             (t0 === 'nadador' && t1 === 'tubarao')) kind = 'tubarao';
         if (!kind) return err('Essas duas cartas não formam uma dupla.');
         state.lastDraw = null;
+        clearLastJoinedIf(player, cards); // baixada não fica marcada
         cards.forEach(function (id) {
           player.hand.splice(player.hand.indexOf(id), 1);
           player.table.push(id);
@@ -717,7 +776,9 @@
           startTurn(state);
         } else if (kind === 'peixe') {
           if (state.deck.length > 0) {
-            player.hand.push(state.deck.pop());
+            var cartaPeixe = state.deck.pop();
+            player.hand.push(cartaPeixe);
+            markLastJoined(player, cartaPeixe);
             recent(state, player, 'baixou dupla de peixes e comprou 1', cards.slice());
             log(state, player.name + ' baixou dupla de peixes e comprou uma carta.');
             checkMermaids(state, player);
@@ -755,6 +816,7 @@
         if (i === -1) return err('Essa carta não está nessa pilha.');
         cardId = state.discards[pile].splice(i, 1)[0];
         player.hand.push(cardId);
+        markLastJoined(player, cardId);
         state.pendingEffect = null;
         state.lastDraw = null;
         /* carta pega com caranguejos é escondida: a faixinha não mostra
@@ -827,7 +889,9 @@
           return err('Escolha uma posição válida da mão dele.');
         }
         cardId = vitima.hand.splice(pos, 1)[0];
+        clearLastJoinedIf(vitima, [cardId]);
         player.hand.push(cardId);
+        markLastJoined(player, cardId);
         state.pendingEffect = null;
         state.lastDraw = null;
         /* carta roubada é escondida: a faixinha não mostra qual foi */
@@ -903,6 +967,33 @@
     }).map(function (p) { return p.id; });
   }
 
+  /* Roubo concluído contra mim entre o estado anterior e o novo (v37,
+     item 28): só a vítima recebe o aviso, com a carta certa — quem roubou
+     já vê a carta marcada na mão dele e os demais não veem qual foi.
+     Detecta pela ação sharkSteal replicada ou por snapshot que chegue
+     com o roubo já concluído (ex.: ele estava reconectando). */
+  function stolenFromMe(prev, state, myId, cause) {
+    if (!prev || !state || !myId || !cause || cause.kind === 'genesis') {
+      return null;
+    }
+    var pe = prev.pendingEffect;
+    if (!pe || pe.kind !== 'shark' || pe.phase !== 'pick' ||
+        pe.targetId !== myId || pe.playerId === myId) return null;
+    if (cause.kind === 'action' &&
+        (!cause.action || cause.action.type !== 'sharkSteal' ||
+         cause.actor !== pe.playerId)) return null;
+    var euAntes = findPlayer(prev, myId);
+    var eu = findPlayer(state, myId);
+    var ladrao = findPlayer(state, pe.playerId);
+    if (!euAntes || !eu || !ladrao) return null;
+    var saiu = euAntes.hand.filter(function (id) {
+      return eu.hand.indexOf(id) === -1;
+    });
+    if (saiu.length !== 1) return null;
+    if (playerCards(ladrao).indexOf(saiu[0]) === -1) return null;
+    return { cardId: saiu[0], thiefId: ladrao.id, thiefName: ladrao.name };
+  }
+
   function markConnected(state, playerId, connected) {
     var p = findPlayer(state, playerId);
     if (p) p.connected = connected;
@@ -956,6 +1047,10 @@
       currentId: current ? current.id : null,
       turnPhase: state.turnPhase,
       yourHand: me ? me.hand.slice() : [],
+      /* marca da última carta juntada: só a própria, e só se ela ainda
+         estiver na mão (salva antiga sem o campo vira null) */
+      yourLastJoinedId: (me && me.lastJoinedId != null &&
+          me.hand.indexOf(me.lastJoinedId) !== -1) ? me.lastJoinedId : null,
       yourPoints: myScore.total,
       yourBreakdown: myScore.items,
       pendingDraw: (current && current.id === playerId) ? state.pendingDraw.slice() : [],
@@ -1085,9 +1180,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=36 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=37 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=36#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=37#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1262,7 +1357,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo estado +
    * mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var PROTO = 21; // 21: roubo do tubarão em fases (escolher alvo, alvo embaralha, pegar pela posição)
+  var PROTO = 22; // 22: descartar a carta comprada passa a vez sozinha (sem nada útil a fazer) + marca da última carta juntada; 21: roubo do tubarão em fases
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
     var copy = cloneJson(state);
@@ -1285,6 +1380,11 @@
     }
     copy.players.forEach(function (p) {
       delete p.isHost; delete p.connected; delete p.guestToken;
+      /* marca da última carta juntada: salva antiga não tem o campo, e
+         marca de carta fora da mão não vale */
+      if (!Array.isArray(p.hand) || p.hand.indexOf(p.lastJoinedId) === -1) {
+        p.lastJoinedId = null;
+      }
     });
     /* salva antiga: roubo pendente sem fases volta para a escolha do
        oponente; fase de embaralhar/pegar sem alvo válido também */
@@ -1539,6 +1639,7 @@
     createGame: createGame, applyAction: applyAction, viewFor: viewFor,
     markConnected: markConnected, allCardCount: allCardCount,
     playerPoints: playerPoints, sharkTargets: sharkTargets,
+    stolenFromMe: stolenFromMe,
     BROKERS: BROKERS, bytesToB64url: bytesToB64url, b64urlToBytes: b64urlToBytes,
     encodeInvite: encodeInvite, decodeInvite: decodeInvite, inviteUrl: inviteUrl,
     deriveTopics: deriveTopics, importRoomKey: importRoomKey,
@@ -1645,6 +1746,10 @@
        redesenho */
     sharkSwapSel: null,
     sharkAlertKey: null,
+    /* avisos de carta roubada de mim (só interface, só na minha tela):
+       fila para não perder o aviso se outro pop-up estiver aberto */
+    rouboAvisos: [],
+    rouboAtual: null,
     /* pop-up "de onde vêm seus pontos" aberto (só interface): tocar nos
        pontos da barra da mão abre; se os pontos mudarem com ele aberto,
        o conteúdo se atualiza no redesenho */
@@ -1817,16 +1922,46 @@
   });
 
   /* ---------- modal ---------- */
-  function openModal(html) {
+  function openModal(html, ehRoubo) {
+    if (ui.rouboAtual && !ehRoubo) {
+      ui.rouboAvisos.unshift(ui.rouboAtual); // volta para a fila
+      ui.rouboAtual = null;
+    }
+    ui.pontosAberto = false;
+    var balao = document.querySelector('.pontos-balao');
+    if (balao) balao.remove();
     $modal.innerHTML = '<div class="modal-caixa">' + html + '</div>';
     $modal.classList.add('aberto');
   }
   function closeModal() {
     ui.conviteAberto = false;
     ui.pontosAberto = false;
+    ui.rouboAtual = null;
     stopScanner();
     $modal.classList.remove('aberto');
     $modal.innerHTML = '';
+    /* aviso de roubo enfileirado aparece assim que o pop-up atual fecha
+       (no próximo instante, para não atropelar outro pop-up que o mesmo
+       toque esteja abrindo) */
+    setTimeout(maybeOpenRoubo, 0);
+  }
+
+  /* Pop-up só para a vítima do roubo: qual carta foi tirada dela e quem
+     pegou, com imagem e nome — para ela ter certeza/lembrar mesmo se não
+     estava atenta. Fecha tocando fora, no Entendi ou com Esc; é só na
+     tela dela e não trava a partida dos outros. */
+  function maybeOpenRoubo() {
+    if (!ui.role || !ui.view || $modal.classList.contains('aberto') ||
+        !ui.rouboAvisos.length) return;
+    var aviso = ui.rouboAvisos.shift();
+    ui.rouboAtual = aviso;
+    openModal('<div class="roubo-aviso" data-action="fechar-roubo">' +
+      '<h2>🦈 ' + esc(aviso.thiefName) + ' pegou esta carta de você</h2>' +
+      cardImg(aviso.cardId, 'roubo-carta') +
+      '<p class="carta-ampliada-nome">' + esc(cardLabel(aviso.cardId)) +
+      '</p>' +
+      '<button class="botao" data-action="fechar-roubo">Entendi</button>' +
+      '</div>', true);
   }
 
   /* ---------- QR: mostrar e ler ---------- */
@@ -1981,6 +2116,8 @@
     } catch (e) { /* ok */ }
   }
   function onPeerChange(state, cause) {
+    var roubo = stolenFromMe(ui.state, state, ui.myId, cause);
+    if (roubo) ui.rouboAvisos.push(roubo);
     ui.state = state;
     if (ui.relay && ui.relay.joining && cause.kind === 'snapshot') {
       decidirEntrada();
@@ -1993,6 +2130,7 @@
     }
     persistGame();
     if (ui.view) render();
+    maybeOpenRoubo();
   }
   function doAction(action) {
     if (!ui.peer || !ui.peer.state || !ui.peer.joined) {
@@ -2166,14 +2304,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 36.');
+            'recarregar a página — todos precisam estar na versão 37.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 36).' }).then(function (t) {
+                'entrar na sala (versão 37).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2429,7 +2567,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 36 — versões antigas não entram na mesma partida.' +
+              'versão 37 — versões antigas não entram na mesma partida.' +
               (savedGameV18() || savedLegacyGame()
                 ? ' Sua partida salva continua guardada neste dispositivo.'
                 : '') + '</p>' +
@@ -2811,11 +2949,6 @@
     if (ui.conviteAberto && $modal.classList.contains('aberto')) {
       openInviteModal();
     }
-    /* resumo dos pontos aberto: acompanha a mão se os pontos mudarem */
-    if (ui.pontosAberto && $modal.classList.contains('aberto') &&
-        ui.role && ui.view && ui.view.phase !== 'lobby') {
-      openPointsModal();
-    }
     if (!ui.role || !ui.view) return renderHome();
     if (ui.view.phase === 'lobby') return renderLobby();
     return renderGame();
@@ -2849,7 +2982,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 36</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 37</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -2910,7 +3043,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + continueHtml + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 36</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 37</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -2995,7 +3128,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 36</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 37</p>';
     showQr(inviteLink());
   }
 
@@ -3055,7 +3188,9 @@
       (view.canRedoKeep
         ? 'Quer trocar a escolha? Toque na carta comprada ou na que foi ' +
           'para a pilha e decida de novo. ' : '') +
-      'Depois finalize a jogada — ou encerre com 7+ pontos.';
+      'Ao descartar a carta comprada, a vez passa sozinha se não houver ' +
+      'dupla para baixar nem 7+ para encerrar; nos outros casos, ' +
+      'finalize a jogada.';
   }
 
   function duoKindOf(cards) {
@@ -3460,12 +3595,14 @@
     var myTable = me ? me.table : [];
     var faltam = Math.max(0, 7 - view.yourPoints);
     html += '<section class="mao-fixa" data-drop="mao">' +
+      pontosBalaoHtml(view) +
       duoSuggestionHtml(view, myTurn) +
       '<div class="mao-topo"><strong>Sua mão</strong>' +
       /* v36: os pontos são tocáveis — abrem o resumo de onde eles vêm
          (o bloco expansível que ficava na mesa saiu, liberando espaço) */
       '<button class="mao-pontos" data-action="ver-pontos" ' +
       'title="Toque para ver de onde vêm seus pontos" ' +
+      'aria-expanded="' + (ui.pontosAberto ? 'true' : 'false') + '" ' +
       'aria-label="Seus pontos: toque para ver de onde vêm">' +
       view.yourPoints + ' pts' +
       (view.phase === 'playing'
@@ -3491,7 +3628,12 @@
             (ui.selected.indexOf(id) !== -1 ? ' selecionada' : '') +
             (view.canRedoKeep && id === view.canRedoKeep.keptId
             ? ' trocar-escolha' : '') +
+            /* v37: anel dourado na última carta juntada à mão */
+            (view.yourLastJoinedId === id ? ' recem-juntada' : '') +
             '" data-action="selecionar-carta" data-id="' + id +
+            (view.yourLastJoinedId === id
+              ? '" aria-label="' + esc(cardLabel(id)) +
+                ' (última carta juntada à sua mão)' : '') +
             '" data-drop="carta" data-carta="' + id +
             '" data-longpress-card="' + id + '"' +
             (podeArrastarMao ? ' data-drag="mao" data-drag-ok="1"' : '') +
@@ -3610,7 +3752,7 @@
     }
 
     html += regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 36</p>' +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 37</p>' +
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
          vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';
@@ -3749,32 +3891,36 @@
       '<button class="botao" data-action="fechar-modal">Fechar</button>');
   }
 
-  /* Resumo dos pontos atuais: abre tocando nos pontos da barra da mão
-     ("2 pts · faltam 5 p/ encerrar ⓘ"), na vez dele ou fora dela.
-     Fecha tocando fora, no Fechar ou Esc; se os pontos mudarem com ele
-     aberto, o render() chama de novo e o conteúdo acompanha. */
-  function openPointsModal() {
-    var view = ui.view;
-    if (!view) return;
-    ui.pontosAberto = true;
+  /* Resumo dos pontos atuais (v36/v37): tocar nos pontos da barra da
+     mão ("2 pts · faltam 5 p/ encerrar ⓘ") abre um balãozinho compacto
+     ancorado logo acima da barra da mão, perto de onde ele tocou — não
+     um modal lá no topo da página. Não cobre cartas nem botões da mão,
+     fecha tocando fora, tocando de novo nos pontos, no × ou com Esc, e
+     acompanha os pontos se eles mudarem com ele aberto (o renderGame
+     redesenha o balão junto). Na vez dele ou fora dela. */
+  function pontosBalaoHtml(view) {
+    if (!ui.pontosAberto) return '';
     var faltam = Math.max(0, 7 - view.yourPoints);
     var corpo = view.yourBreakdown.length
-      ? '<ul class="itens">' + view.yourBreakdown.map(function (item) {
-          return '<li>' + esc(item.label) + ': <strong>+' + item.points +
-            '</strong></li>';
-        }).join('') + '</ul>'
-      : '<p class="legenda">Nenhum ponto ainda — as cartas da sua mão ' +
-        'e as duplas baixadas ainda não somam.</p>';
-    openModal('<h2>De onde vêm seus pontos (' + view.yourPoints + ')</h2>' +
+      ? '<ul class="pontos-balao-itens">' + view.yourBreakdown.map(
+          function (item) {
+            return '<li>' + esc(item.label) + ': <strong>+' + item.points +
+              '</strong></li>';
+          }).join('') + '</ul>'
+      : '<p class="pontos-balao-vazio">Nenhum ponto ainda.</p>';
+    return '<div class="pontos-balao" role="dialog" ' +
+      'aria-label="De onde vêm seus pontos">' +
+      '<div class="pontos-balao-topo"><strong>Seus pontos: ' +
+      view.yourPoints + '</strong>' +
+      '<button class="pontos-balao-fechar" data-action="fechar-pontos" ' +
+      'aria-label="Fechar o resumo dos pontos">×</button></div>' +
       corpo +
       (view.phase === 'playing'
-        ? '<p class="legenda">' + (faltam
-            ? 'Faltam <strong>' + faltam + '</strong> ponto' +
-              (faltam === 1 ? '' : 's') + ' para poder encerrar a rodada.'
-            : 'Você já pode encerrar a rodada (STOP ou ÚLTIMA CHANCE).') +
-          '</p>'
+        ? '<p class="pontos-balao-faltam">' + (faltam
+            ? 'Faltam <strong>' + faltam + '</strong> para encerrar.'
+            : 'Já pode encerrar (STOP ou ÚLTIMA CHANCE).') + '</p>'
         : '') +
-      '<button class="botao" data-action="fechar-modal">Fechar</button>');
+      '</div>';
   }
 
   /* O que a carta faz / vale, numa linha curta (carta ampliada). */
@@ -3890,19 +4036,23 @@
       'pessoa, vocês trocam.</p>' +
       '<p><strong>Na mesa:</strong> sua mão fica sempre visível embaixo. Quando a ' +
       'borda da tela brilhar duas vezes, é a sua vez. Segure numa carta da ' +
-      'pilha ou da sua mão para ver ela grande e o que a dupla dela faz. ' +
+      'pilha ou da sua mão para ver ela grande e o que a dupla dela faz. A ' +
+      'última carta que você juntou à mão fica com um <strong>anel ' +
+      'dourado</strong> em volta, para você saber qual acabou de chegar. ' +
       'Não pode olhar as pilhas de descarte: só a carta do topo é visível.</p>' +
       '<p><strong>Na sua vez:</strong> arraste a carta de cima de um dos dois descartes ' +
       'para sua mão, ou toque no baralho para comprar 2: as duas cartas ficam em ' +
       'evidência na frente da mesa, toque na que fica com você e coloque a outra ' +
       'numa pilha, arrastando ou tocando na pilha (se uma pilha estiver vazia, o ' +
-      'descarte vai para ela). Depois de colocada, ainda dá para trocar: antes de ' +
-      'baixar dupla, toque na carta comprada ou na que foi para a pilha e as duas ' +
-      'voltam para a frente para decidir de novo. Pegou do ' +
-      'descarte sem querer? Antes de baixar dupla, arraste a carta de volta ' +
-      'para a pilha (ou toque em “Devolver à pilha”) e compre de novo. ' +
-      'Terminou? Toque em <strong>Finalizar jogada</strong> para passar ao ' +
-      'próximo jogador.</p>' +
+      'descarte vai para ela). <strong>Descartou a carta comprada, a vez ' +
+      'passa sozinha</strong> — sem apertar nada — a não ser que você ' +
+      'ainda tenha uma dupla para baixar ou 7+ pontos para declarar STOP/' +
+      'ÚLTIMA CHANCE: aí o jogo espera a sua escolha (e, enquanto espera, ' +
+      'ainda dá para trocar a escolha tocando na carta comprada ou na que ' +
+      'foi para a pilha). Pegou do descarte sem querer? Antes de baixar ' +
+      'dupla, arraste a carta de volta para a pilha (ou toque em “Devolver ' +
+      'à pilha”) e compre de novo. Nos outros casos, toque em ' +
+      '<strong>Finalizar jogada</strong> para passar ao próximo jogador.</p>' +
       '<p><strong>Duplas</strong> (valem 1 ponto cada, baixadas ou não): arraste uma ' +
       'carta sobre a outra na sua mão — ou toque em duas — para baixar e usar o efeito. ' +
       'Se você tiver uma dupla, o jogo sugere usar o recurso numa faixa discreta acima ' +
@@ -4200,6 +4350,9 @@
   document.addEventListener('keydown', function (ev) {
     if (ev.key === 'Escape' && $modal.classList.contains('aberto')) {
       closeModal();
+    } else if (ev.key === 'Escape' && ui.pontosAberto) {
+      ui.pontosAberto = false;
+      render();
     }
   });
   document.addEventListener('click', function (ev) {
@@ -4210,6 +4363,12 @@
     }
     if (ev.target === $modal) { closeModal(); return; }
     if (Date.now() < ui.suppressClickUntil) return;
+    if (ui.pontosAberto && ev.target.closest &&
+        !ev.target.closest('.pontos-balao') &&
+        !ev.target.closest('[data-action="ver-pontos"]')) {
+      ui.pontosAberto = false;
+      render();
+    }
     var el = ev.target.closest('[data-action]');
     /* soltar depois de segurar não pega a carta, mas tocar na fileira da
        carta ampliada funciona na hora */
@@ -4331,6 +4490,7 @@
         break;
       case 'regras': openRules(); break;
       case 'fechar-modal': closeModal(); break;
+      case 'fechar-roubo': closeModal(); break;
       case 'copiar-codigo': {
         var ta = document.getElementById('codigo-mostrar');
         if (ta) {
@@ -4394,7 +4554,12 @@
         openRoundSummary(Number(id));
         break;
       case 'ver-pontos':
-        openPointsModal();
+        ui.pontosAberto = !ui.pontosAberto;
+        render();
+        break;
+      case 'fechar-pontos':
+        ui.pontosAberto = false;
+        render();
         break;
       case 'escolher-fica':
         ui.keepChoice = Number(id);

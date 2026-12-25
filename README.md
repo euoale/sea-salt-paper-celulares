@@ -37,7 +37,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **36**; quem estiver numa versão antiga
+   anterior. A versão atual é a **37**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -47,23 +47,29 @@ cifrado. Precisa de **internet nos dispositivos**.
   As duplas baixadas (menores) e as cartas da mão ficam **na mesma
   fileira**, alinhadas pela base, sem rótulo; se forem muitas cartas, a
   fileira rola para o lado. Tocando nos **pontos** da barra da mão
-  ("2 pts · faltam 5 p/ encerrar ⓘ") abre um pop-up com o resumo de
-  **onde vêm os seus pontos** atuais, item a item.
+  ("2 pts · faltam 5 p/ encerrar ⓘ") abre um balãozinho compacto logo
+  acima da barra da mão, com o resumo de **onde vêm os seus pontos**
+  atuais, item a item; fecha tocando fora ou de novo nos pontos.
 - Quando a **borda da tela brilha duas vezes**, é a sua vez.
 - **Arraste** a carta de cima de um descarte para a sua mão, ou **toque no
   baralho** para comprar 2: as duas cartas ficam em evidência na frente da
   mesa — toque na que fica com você e a outra fica esperando um pouco acima
   das pilhas; arraste-a até uma pilha ou toque na pilha para colocá-la.
-  Depois de colocada, antes de baixar dupla ainda dá para **trocar a
-  escolha**: toque na carta comprada ou na que foi para a pilha e as duas
-  voltam para a frente para decidir de novo.
+  **Descartou a carta comprada, a vez passa sozinha**, sem apertar nada —
+  a não ser que ainda haja uma dupla para baixar ou 7+ pontos para
+  declarar STOP/ÚLTIMA CHANCE: aí o jogo espera a sua escolha, e enquanto
+  espera ainda dá para **trocar a escolha** tocando na carta comprada ou
+  na que foi para a pilha (as duas voltam para a frente). A última carta
+  que você juntou à mão — comprada e mantida, pegada do descarte, roubada
+  ou vinda do caranguejo/peixe — fica com um **anel dourado** em volta,
+  só na sua tela; ao juntar outra, a marca passa para ela.
 - Para baixar uma dupla, **arraste uma carta sobre a outra** na mão (ou toque
   nas duas). Se você tiver uma dupla, uma faixa discreta acima da mão sugere
   usar o recurso — “Agora não” dispensa o aviso nesta vez.
 - Pegou do descarte sem querer? Antes de baixar dupla, **arraste a carta de
   volta para a pilha** (ou toque em “Devolver à pilha”) e compre de novo.
-- Terminou a vez? Toque em **“Finalizar jogada”** para passar ao próximo
-  jogador.
+- Nos outros casos (pegou do descarte, baixou dupla e não quer mais nada),
+  toque em **“Finalizar jogada”** para passar ao próximo jogador.
 - **Modo escuro:** botão no topo da tela; começa seguindo o sistema do
   dispositivo e a escolha fica guardada naquele aparelho.
 - **Segure numa carta da pilha ou da sua mão** (também vale nas compradas
@@ -142,7 +148,10 @@ cifrado. Precisa de **internet nos dispositivos**.
     trocando as posições (arrastando, tocando em duas cartas ou no botão
     Embaralhar) e confirma; aí as cartas dele aparecem viradas para
     você, nas **posições exatas** que ele deixou, e você toca numa
-    posição para pegar aquela carta de verdade.
+    posição para pegar aquela carta de verdade. Quem teve a carta
+    roubada recebe um pop-up só na tela dele mostrando qual carta foi
+    tirada e quem pegou (fecha no “Entendi” ou tocando fora); os demais
+    não veem qual foi.
 - Com **7+ pontos** você pode encerrar: **STOP** (todos pontuam as próprias
   cartas) ou **ÚLTIMA CHANCE** (cada outro joga uma última vez; se ninguém
   passar você — empate ainda ganha a aposta — você soma as cartas e o
