@@ -50,24 +50,29 @@
      de pelo menos ~4,6:1 nos fundos escuros do jogo, inclusive o
      dourado de quem está ganhando). A bolinha e a borda continuam na
      cor pura (`hex`). `textoToast` é a variante escurecida para o
-     aviso momentâneo, que tem fundo claro. */
+     aviso momentâneo, que tem fundo claro. `textoAviso` (v135/item
+     153) é a variante bem clareada para o aviso passageiro da última
+     rodada, cujo fundo é rosa-coral: sem nenhum fundinho atrás do
+     nome (ele pediu para retirar), o tom clareado mantém o matiz da
+     cor e a leitura (contraste ~4,0:1 sobre o rosa-coral, nome em
+     negrito). */
   var PLAYER_COLORS = [
     { id: 'azul', name: 'Azul', hex: '#1f74b5',
-      texto: '#67aee5', textoToast: '#1d6daa' },
+      texto: '#67aee5', textoToast: '#1d6daa', textoAviso: '#d4e8f8' },
     { id: 'azul-claro', name: 'Azul claro', hex: '#3fa7dd',
-      texto: '#7cc4ec', textoToast: '#1b6f9b' },
+      texto: '#7cc4ec', textoToast: '#1b6f9b', textoAviso: '#cfe9f8' },
     { id: 'amarelo', name: 'Amarelo', hex: '#e9a90c',
-      texto: '#e9a90c', textoToast: '#886307' },
+      texto: '#e9a90c', textoToast: '#886307', textoAviso: '#f8e4b2' },
     { id: 'verde', name: 'Verde', hex: '#1e9e6a',
-      texto: '#25c081', textoToast: '#177750' },
+      texto: '#25c081', textoToast: '#177750', textoAviso: '#c6efde' },
     { id: 'roxo', name: 'Roxo', hex: '#7a56c4',
-      texto: '#b39edd', textoToast: '#7954c3' },
+      texto: '#b39edd', textoToast: '#7954c3', textoAviso: '#e9e3f5' },
     { id: 'rosa', name: 'Rosa', hex: '#e56b9a',
-      texto: '#eb8cb0', textoToast: '#c72362' },
+      texto: '#eb8cb0', textoToast: '#c72362', textoAviso: '#f9dfe9' },
     { id: 'laranja', name: 'Laranja', hex: '#e07b2a',
-      texto: '#e69554', textoToast: '#a15517' },
+      texto: '#e69554', textoToast: '#a15517', textoAviso: '#f8e2d0' },
     { id: 'cinza', name: 'Cinza', hex: '#7d8a91',
-      texto: '#a0a9ae', textoToast: '#606b71' }
+      texto: '#a0a9ae', textoToast: '#606b71', textoAviso: '#e3e6e8' }
   ];
   /* Cores já definidas pelo Alexandre para a turma dele. */
   var DEFAULT_PLAYER_COLORS = {
@@ -1712,7 +1717,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 134;
+  var VERSAO_ATUAL = 135;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -2306,6 +2311,17 @@
       ? view.players.filter(function (x) { return x.id === id; })[0]
       : null;
     return nomeDeHtml(p);
+  }
+  /* v135/item 153: nome no aviso passageiro da última rodada (fundo
+     rosa-coral), direto sobre o fundo, sem fundinho/caixa atrás —
+     variante `textoAviso`, bem clareada, para manter a leitura. */
+  function nomeIdAvisoHtml(view, id) {
+    var p = view && view.players
+      ? view.players.filter(function (x) { return x.id === id; })[0]
+      : null;
+    return '<span class="nome-jogador" style="color:' +
+      playerColorInfo(p && p.color).textoAviso + '">' +
+      esc(p ? p.name : '?') + '</span>';
   }
   /* nome dentro de frase pronta (faixinha da última ação: "roubou uma
      carta de Fulano"): escapa a frase e colore cada nome de jogador
@@ -7509,7 +7525,7 @@
     return html +
       '<div class="ultima-chance-aviso" role="alert" style="' +
       'animation-delay:' + (-decorrido) + 'ms"><strong>' +
-      nomeIdHtml(view, view.ultimaChance.bettorId) +
+      nomeIdAvisoHtml(view, view.ultimaChance.bettorId) +
       ' decidiu que esta será a última rodada</strong></div>';
   }
   function renderGame() {

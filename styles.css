@@ -1059,13 +1059,10 @@ body.arrastando { overflow: hidden; }
 /* v133/item 151: nome de cada jogador na cor que ele escolheu
    (variante clareada no app.js, legível no fundo escuro) */
 .nome-jogador { font-weight: inherit; }
-/* no aviso passageiro do "Mais uma vez de cada", o fundo é
-   rosa-coral: o nome ganha um fundinho escuro para a cor dele
-   continuar legível */
-.ultima-chance-aviso .nome-jogador {
-  background: rgba(0, 0, 0, 0.45); border-radius: 999px;
-  padding: 0.02em 0.4em;
-}
+/* v135/item 153: no aviso passageiro do "Mais uma vez de cada"
+   (fundo rosa-coral) o nome vai direto sobre o fundo, SEM fundinho
+   nem caixa atrás dele — a leitura vem da variante bem clareada da
+   cor do jogador (`textoAviso` no app.js). */
 .chip-entrou.fora .ponto { background: var(--alerta); }
 
 /* --- v22: paleta do jogo aparecendo de verdade ---

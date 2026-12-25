@@ -78,7 +78,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **134**; quem estiver numa versão antiga
+   é a **135**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -486,7 +486,8 @@ cifrado. Precisa de **internet nos dispositivos**.
   ou pega com caranguejos nunca aparece.
 - **“Mais uma vez de cada” pedido (versão 134):** um aviso passageiro em
   cima — “NOME decidiu que esta será a última rodada”, com o nome na cor de
-  quem apertou — aparece por uns 3 segundos e some, sem ficar tampando as
+  quem apertou, direto sobre o fundo do aviso, sem fundinho atrás dele
+  (versão 135) — aparece por uns 3 segundos e some, sem ficar tampando as
   informações do jogo; só continua a **borda em volta de toda a tela**
   enquanto durar as últimas vezes. Quem entra ou reconecta já na última
   rodada vê o aviso uma vez, breve, ao chegar.
