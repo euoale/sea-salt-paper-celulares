@@ -348,16 +348,19 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem;
 }
 .mao-pontos { color: var(--azul-escuro); font-weight: 600; font-size: 0.92rem; }
-.minhas-baixadas {
-  display: flex; align-items: center; gap: 0.15rem; margin-top: 0.25rem;
-  color: var(--texto-suave); font-size: 0.85rem; overflow-x: auto;
-}
+/* v35: baixadas (menores) e mão na mesma fileira, alinhadas pela base,
+   sem rótulo; muitas cartas rolam na horizontal, sem quebrar de linha
+   nem a barra crescer em altura. */
 .mao-rolavel {
-  flex-wrap: nowrap; overflow-x: auto; padding: 0.45rem 0.1rem 0.3rem;
+  flex-wrap: nowrap; align-items: flex-end;
+  overflow-x: auto; padding: 0.45rem 0.1rem 0.3rem;
   -webkit-overflow-scrolling: touch; scrollbar-width: thin;
 }
 .mao-rolavel .carta-botao { flex: none; }
 .mao-rolavel .mao-carta { width: min(19vw, 84px); }
+.mao-fixa .mini { margin: 0; display: block; }
+/* respiro um pouco maior entre as baixadas e a mão, na mesma fileira */
+.mao-rolavel .ultima-baixada { margin-right: 0.45rem; }
 .mao-vazia { margin: 0.35rem 0 0.15rem; }
 .mao-acoes { margin-top: 0.35rem; }
 .mao-acoes .botao { flex: 1 1 auto; }
@@ -932,12 +935,16 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
    Escolher o oponente (com a quantidade de cartas), alvo embaralhando
    com posições numeradas, e versos nas posições para pegar. */
 .roubar-alvo-botao .cor-bolinha { margin-right: 0.45rem; }
+/* v35: também numa fileira só (rola na horizontal se forem muitas),
+   para a ordem das posições ficar sempre da esquerda para a direita */
 .embaralhar-mao, .versos-mao {
-  display: flex; flex-wrap: wrap; justify-content: center;
-  gap: 0.55rem; margin: 0.4rem 0 0.2rem;
+  display: flex; flex-wrap: nowrap; justify-content: safe center;
+  overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin;
+  gap: 0.55rem; margin: 0.4rem 0 0.2rem; padding: 0.45rem 0.1rem 0.3rem;
 }
 .embaralhar-carta, .verso-botao {
   display: flex; flex-direction: column; align-items: center; gap: 0.25rem;
+  flex: none;
 }
 .embaralhar-carta .mao-carta { width: min(19vw, 84px); }
 .embaralhar-carta.selecionada .carta {

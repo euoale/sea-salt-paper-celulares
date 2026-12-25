@@ -1085,9 +1085,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=34 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=35 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=34#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=35#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2161,14 +2161,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 34.');
+            'recarregar a página — todos precisam estar na versão 35.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 34).' }).then(function (t) {
+                'entrar na sala (versão 35).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2424,7 +2424,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 34 — versões antigas não entram na mesma partida.' +
+              'versão 35 — versões antigas não entram na mesma partida.' +
               (savedGameV18() || savedLegacyGame()
                 ? ' Sua partida salva continua guardada neste dispositivo.'
                 : '') + '</p>' +
@@ -2839,7 +2839,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 34</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 35</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -2900,7 +2900,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + continueHtml + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 34</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 35</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -2985,7 +2985,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 34</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 35</p>';
     showQr(inviteLink());
   }
 
@@ -3456,27 +3456,31 @@
       (view.phase === 'playing'
         ? (faltam ? ' · faltam ' + faltam + ' p/ encerrar' : ' · já pode encerrar')
         : '') + '</span></div>';
-    if (myTable.length) {
-      html += '<div class="minhas-baixadas"><span>Baixadas:</span>' +
-        myTable.map(function (id) {
-          return '<button class="carta-botao baixada-botao" ' +
-            'data-longpress-card="' + id + '" aria-label="' +
-            esc(cardLabel(id)) + ' (segure para ampliar)">' +
-            cardImg(id, 'mini') + '</button>';
-        }).join('') + '</div>';
-    }
-    if (view.yourHand.length) {
+    /* v35: baixadas e mão numa fileira só, alinhadas pela base, sem
+       rótulo "Baixadas:" — as baixadas menores já se distinguem. A
+       fileira rola na horizontal quando há muitas cartas; a barra não
+       cresce em altura nem quebra para uma linha de baixo. */
+    if (myTable.length || view.yourHand.length) {
       var podeArrastarMao = myTurn && view.turnPhase === 'action' && !view.pendingEffect;
-      html += '<div class="mao mao-rolavel">' + view.yourHand.map(function (id) {
-        return '<button class="carta-botao' +
-          (ui.selected.indexOf(id) !== -1 ? ' selecionada' : '') +
-          (view.canRedoKeep && id === view.canRedoKeep.keptId
+      html += '<div class="mao mao-rolavel">' +
+        myTable.map(function (id, idx) {
+          return '<button class="carta-botao baixada-botao' +
+            (idx === myTable.length - 1 && view.yourHand.length
+              ? ' ultima-baixada' : '') +
+            '" data-longpress-card="' + id + '" aria-label="' +
+            esc(cardLabel(id)) + ' (baixada; segure para ampliar)">' +
+            cardImg(id, 'mini') + '</button>';
+        }).join('') +
+        view.yourHand.map(function (id) {
+            return '<button class="carta-botao' +
+            (ui.selected.indexOf(id) !== -1 ? ' selecionada' : '') +
+            (view.canRedoKeep && id === view.canRedoKeep.keptId
             ? ' trocar-escolha' : '') +
-          '" data-action="selecionar-carta" data-id="' + id +
-          '" data-drop="carta" data-carta="' + id +
-          '" data-longpress-card="' + id + '"' +
-          (podeArrastarMao ? ' data-drag="mao" data-drag-ok="1"' : '') +
-          '>' + cardImg(id, 'mao-carta') + '</button>';
+            '" data-action="selecionar-carta" data-id="' + id +
+            '" data-drop="carta" data-carta="' + id +
+            '" data-longpress-card="' + id + '"' +
+            (podeArrastarMao ? ' data-drag="mao" data-drag-ok="1"' : '') +
+            '>' + cardImg(id, 'mao-carta') + '</button>';
       }).join('') + '</div>';
     } else {
       html += '<p class="legenda mao-vazia">Nenhuma carta na mão.</p>';
@@ -3599,7 +3603,7 @@
     }
 
     html += regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 34</p>' +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 35</p>' +
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
          vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';
