@@ -2143,82 +2143,129 @@ button.dupla-descida:focus-visible {
 .tela-inclinada-esq { transform: rotate(-3deg); }
 .tela-inclinada-dir { transform: rotate(3deg); }
 
-/* v88: reprodutor do vídeo "como jogar" */
-.video-jogador h2 { margin: 0; }
-.video-topo {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 0.6rem; margin-bottom: 0.7rem;
+/* v88: reprodutor do vídeo "como jogar"; v124/item 142: tela
+   cheia, sem lista de capítulos — setas simples de pontas abertas
+   sempre visíveis nas laterais trocam de capítulo, dois toques
+   numa metade voltam/avançam 10s (valores da prévia aprovada) */
+.modal.modal-video {
+  padding: 0; overflow: hidden; background: #000;
 }
-.video-palco {
-  position: relative; margin: 0 auto; width: min(100%, 420px, 56dvh);
-  aspect-ratio: 9 / 16; background: #062640; border-radius: 14px;
-  overflow: hidden; box-shadow: var(--sombra);
+.modal-video .modal-caixa {
+  max-width: none; width: 100%; height: 100%;
+  height: 100dvh; margin: 0; padding: 0;
+  border-radius: 0; background: #000; color: #fff;
+}
+.video-jogador {
+  position: relative; width: 100%; height: 100%;
+  height: 100dvh; background: #000; overflow: hidden;
+  touch-action: manipulation;
+  -webkit-user-select: none; user-select: none;
 }
 .video-jogador-video {
   position: absolute; inset: 0; width: 100%; height: 100%;
-  object-fit: contain; background: #062640;
+  object-fit: contain; background: #000;
 }
-.video-lado, .video-centro {
-  position: absolute; top: 0; bottom: 0; border: none; padding: 0;
-  background: transparent; cursor: pointer;
+.video-veu {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(0,0,0,0.35),
+    transparent 18%, transparent 82%, rgba(0,0,0,0.45));
+}
+.video-toque {
+  position: absolute; inset: 0; z-index: 3; border: none;
+  padding: 0; background: transparent; cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.video-lado-esq { left: 0; width: 32%; }
-.video-lado-dir { right: 0; width: 32%; }
-.video-centro { left: 32%; width: 36%; }
-.video-feedback {
-  position: absolute; top: 50%; transform: translateY(-50%) scale(0.85);
-  background: rgba(6, 38, 64, 0.72); color: #fff; font-weight: 800;
-  font-size: 1.15rem; border-radius: 999px; padding: 0.45rem 0.95rem;
-  opacity: 0; pointer-events: none; transition: opacity 0.18s, transform 0.18s;
+.video-seta {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  z-index: 5; width: 60px; height: 88px; border: none;
+  background: rgba(0,0,0,0.28); color: rgba(255,255,255,0.92);
+  cursor: pointer; display: flex; align-items: center;
+  justify-content: center; backdrop-filter: blur(2px);
+  -webkit-tap-highlight-color: transparent;
 }
-.video-feedback.esq { left: 8%; }
-.video-feedback.dir { right: 8%; }
-.video-feedback.centro { left: 50%; transform: translate(-50%, -50%) scale(0.85); }
-.video-feedback.visivel { opacity: 1; transform: translateY(-50%) scale(1); }
-.video-feedback.centro.visivel { transform: translate(-50%, -50%) scale(1); }
+.video-seta svg { width: 44px; height: 44px; overflow: visible; }
+.video-seta polyline {
+  fill: none; stroke: currentColor; stroke-width: 4.5;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.video-seta:active { background: rgba(0,0,0,0.5); }
+.video-seta-esq { left: 0; border-radius: 0 16px 16px 0; }
+.video-seta-dir { right: 0; border-radius: 16px 0 0 16px; }
+.video-fechar {
+  position: absolute; z-index: 6;
+  top: calc(env(safe-area-inset-top, 0px) + 10px); right: 12px;
+  width: 40px; height: 40px; border: none; border-radius: 50%;
+  background: rgba(0,0,0,0.35); color: #fff; font-size: 20px;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.video-capitulo-nome {
+  position: absolute; z-index: 5; left: 50%;
+  top: calc(env(safe-area-inset-top, 0px) + 64px);
+  transform: translateX(-50%) translateY(-6px);
+  background: rgba(0,0,0,0.55); color: #fff;
+  padding: 8px 18px; border-radius: 999px;
+  font-size: 16px; font-weight: 700; white-space: nowrap;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.3s, transform 0.3s;
+}
+.video-capitulo-nome.visivel {
+  opacity: 1; transform: translateX(-50%) translateY(0);
+}
+.video-feedback {
+  position: absolute; top: 50%; z-index: 5;
+  transform: translate(-50%, -50%) scale(0.9);
+  background: rgba(0,0,0,0.55); color: #fff; font-weight: 800;
+  font-size: 20px; border-radius: 999px; padding: 10px 18px;
+  opacity: 0; pointer-events: none; white-space: nowrap;
+  transition: opacity 0.25s, transform 0.25s;
+}
+.video-feedback.esq { left: 22%; }
+.video-feedback.dir { left: 78%; }
+.video-feedback.visivel {
+  opacity: 1; transform: translate(-50%, -50%) scale(1);
+}
 .video-play-icone {
-  position: absolute; left: 50%; top: 50%;
+  position: absolute; left: 50%; top: 50%; z-index: 4;
   transform: translate(-50%, -50%);
-  width: 4rem; height: 4rem; border-radius: 50%;
-  background: rgba(6, 38, 64, 0.65); color: #fff;
+  width: 76px; height: 76px; border-radius: 50%;
+  background: rgba(0,0,0,0.45); color: #fff; font-size: 32px;
   display: none; align-items: center; justify-content: center;
-  font-size: 1.7rem; pointer-events: none;
+  pointer-events: none;
 }
 .video-play-icone.visivel { display: flex; }
-.video-controles {
-  display: flex; align-items: center; gap: 0.6rem;
-  width: min(100%, 420px); margin: 0.65rem auto 0;
+.video-baixo {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 6;
+  padding: 10px 14px calc(env(safe-area-inset-bottom, 0px) + 12px);
 }
-.video-play { flex: none; min-width: 2.6rem; }
-.video-tempo { flex: none; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
-.video-progresso { flex: 1; min-width: 0; accent-color: var(--azul); }
-.video-capitulos {
-  display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: center;
-  width: min(100%, 460px); margin: 0.75rem auto 0;
+.video-tempo {
+  display: block; color: rgba(255,255,255,0.9); font-size: 12px;
+  font-weight: 600; margin-bottom: 6px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.8);
 }
-.video-capitulo {
-  border: 1.5px solid var(--borda); background: var(--cartao);
-  color: var(--texto); border-radius: 999px; cursor: pointer;
-  font: inherit; font-size: 0.85rem; font-weight: 600;
-  padding: 0.32rem 0.7rem;
+.video-progresso {
+  display: block; width: 100%; height: 4px; margin: 0;
+  accent-color: #f2c230; cursor: pointer;
 }
-.video-capitulo span { opacity: 0.65; font-weight: 500; }
-.video-capitulo.atual {
-  background: var(--azul); border-color: var(--azul); color: #fff;
+.video-espera {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 0.8rem; padding: 1rem;
+  text-align: center;
 }
-.video-capitulo.atual span { opacity: 0.85; }
-.video-preparando { text-align: center; font-weight: 700; margin: 1.2rem 0 0.6rem; }
+.video-espera .legenda { color: rgba(255,255,255,0.85); }
+.video-preparando { text-align: center; font-weight: 700; margin: 0; }
 .video-preparando-trilho {
   height: 0.65rem; border-radius: 999px; overflow: hidden;
-  background: var(--borda); width: min(100%, 420px); margin: 0 auto 1rem;
+  background: rgba(255,255,255,0.25);
+  width: min(100%, 420px); margin: 0 auto;
 }
 .video-preparando-barra {
   display: block; height: 100%; background: var(--verde);
   border-radius: 999px; transition: width 0.2s ease;
 }
-@media (min-width: 700px) and (min-height: 600px) {
-  .video-palco { width: min(100%, 480px, 62dvh); }
+@media (prefers-reduced-motion: reduce) {
+  .video-capitulo-nome, .video-feedback,
+  .video-preparando-barra { transition: none; }
 }
 
 /* v89: descarte direto da comprada — pilha mirando por toque e a

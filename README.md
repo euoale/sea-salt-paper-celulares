@@ -70,7 +70,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **123**; quem estiver numa versão antiga
+   é a **124**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -201,10 +201,13 @@ cifrado. Precisa de **internet nos dispositivos**.
   vídeo”** (fecha tocando fora). O vídeo animado de como jogar
   (versão 88) só baixa quando a pessoa toca para ver
   (“Preparando o vídeo… X%”; 8 arquivos separados `video-parte-1.js`…`video-parte-8.js` (~1,2MB cada), fora
-  da abertura da página), com **capítulos tocáveis**, toque à
-  esquerda/direita para **voltar/avançar 10 segundos**, play/pause
-  e barra de progresso; abrir/fechar não cancela a contagem de
-  finalizar. Nas telas de antes da partida, **“Como jogar”** (livrinho
+  da abertura da página), em **tela cheia** (versão 124), sem
+  lista de capítulos embaixo: **setas simples de pontas abertas**
+  sempre visíveis nas laterais trocam de capítulo (nome do
+  capítulo aparece rapidinho no topo), **dois toques** numa metade
+  **voltam/avançam 10 segundos**, toque no centro pausa/toca,
+  barra de progresso fina com tempo e ✕ discreto para fechar;
+  abrir/fechar não cancela a contagem de finalizar. Nas telas de antes da partida, **“Como jogar”** (livrinho
   aberto com interrogação) e **“Ver o vídeo”** (telinha com play)
   aparecem como desenho singelo com o nome embaixo, lado a lado e
   centrados embaixo dos botões principais — sem contorno de botão,
