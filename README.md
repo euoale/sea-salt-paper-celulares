@@ -154,7 +154,13 @@ cifrado. Precisa de **internet nos dispositivos**.
   baralho e das pilhas — só o comecinho de baixo das cartas da mesa
   fica coberto, elas continuam identificáveis —, sem bloco em volta
   (a mesa não muda de tamanho; versão 90)
-  — **arraste uma delas direto para uma pilha** e a outra entra na
+  — **arraste uma delas para a sua mão** e solte em qualquer ponto do
+  bloco (sobre as cartas que já estão lá, no título, na pílula de
+  pontos ou na borda; basta parte da carta estar sobre o bloco): ela
+  encaixa tracejada na posição indicada pelo arrasto (barrinha
+  dourada mostra onde), e ao descartar a outra ela firma naquela
+  posição (versão 91; antes, soltar sobre uma carta da mão recusava
+  a escolha). Ou **arraste uma delas direto para uma pilha** e a outra entra na
   sua mão sozinha, sem escolher antes (versão 89). Como a carta já
   nasce sobrepondo a mesa, tocar nela, arrastar só um pouquinho ou
   soltar no lugar **não descarta**: a pilha só acende e aceita

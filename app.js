@@ -1237,9 +1237,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=90 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=91 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=90#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=91#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1880,6 +1880,9 @@
     pendingInvite: null, // convite vindo do link (#entrar=...)
     selected: [],        // cartas da mão selecionadas p/ dupla
     keepChoice: null,    // carta comprada escolhida para ficar
+    /* v91: posição na mão onde a escolhida foi solta (tracejada
+       encaixa ali; ao firmar, a ordem da mão acompanha) */
+    keepChoicePos: null,
     /* v89: pilha tocada antes de escolher (caminho por toque do
        descarte direto): a próxima carta comprada tocada vai para
        essa pilha e a outra entra na mão sozinha. Só interface. */
@@ -2527,6 +2530,7 @@
     if (!result.ok) { toast(result.error); return; }
     ui.selected = [];
     ui.keepChoice = null;
+    ui.keepChoicePos = null;
     ui.descartarPilha = null;
     refreshView();
     render();
@@ -3637,7 +3641,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 90</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 91</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3695,7 +3699,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 90</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 91</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4881,7 +4885,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 90</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 91</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -6090,7 +6094,8 @@
         (ui.maoExpandida && ui.maoAltura
           ? ' style="height:' + Math.round(ui.maoAltura) + 'px"' : '') +
         '>' +
-        view.yourHand.map(function (id, idxMao) {
+        (function () {
+        var itensMao = view.yourHand.map(function (id, idxMao) {
             return '<button class="carta-botao' +
             (embaralhandoNaMao ? ' embaralhando-mao-carta' : '') +
             (ui.selected.indexOf(id) !== -1 ||
@@ -6117,17 +6122,26 @@
               ? '<span class="posicao-rotulo mao-posicao">' +
                 (idxMao + 1) + 'ª</span>' : '') +
             '</button>';
-      }).join('') +
-        (tracejadaId != null
-          ? '<button class="carta-botao tracejada-botao" ' +
+        });
+        /* v91: a tracejada encaixa na posição onde ele soltou a
+           comprada na mão (keepChoicePos); sem posição (escolha por
+           toque), vai no fim da mão, como antes */
+        if (tracejadaId != null) {
+          var posTracejada = ui.keepChoicePos == null
+            ? itensMao.length
+            : Math.max(0, Math.min(itensMao.length, ui.keepChoicePos));
+          itensMao.splice(posTracejada, 0,
+            '<button class="carta-botao tracejada-botao" ' +
             'data-action="desfazer-escolha-fica" ' +
             'data-longpress-card="' + tracejadaId + '" ' +
             'aria-label="' + esc(cardLabel(tracejadaId)) +
             ' (escolhida, ainda não decidida de vez; ' +
             'toque para escolher de novo)">' +
             cardImg(tracejadaId, 'mao-carta tracejada-carta') +
-            '</button>'
-          : '') +
+            '</button>');
+        }
+        return itensMao.join('');
+        })() +
         /* v85: deitadas por último, depois da mão (e da tracejada) */
         (embaralhandoNaMao ? [] : myTable).map(function (id, idx) {
           return '<button class="carta-botao baixada-botao' +
@@ -6743,8 +6757,11 @@
         'pronto: a outra entra na sua mão sozinha, sem precisar ' +
         'escolher antes — ou toque numa pilha e depois na carta que ' +
         'quer descartar nela. Também dá para tocar na ' +
-        'que fica com você (ou arrastar ela para a mão): ela já aparece ' +
-        'na sua mão de forma <strong>tracejada</strong> — colocada ali, ' +
+        'que fica com você (ou arrastar ela para a mão, soltando em ' +
+        'qualquer ponto do bloco, inclusive sobre as cartas que já ' +
+        'estão lá): ela já aparece ' +
+        'na sua mão de forma <strong>tracejada</strong>, encaixada na ' +
+        'posição onde você soltou — colocada ali, ' +
         'mas ainda não decidida de vez — e o lugar dela nas compradas ' +
         'fica <strong>vazio</strong>. Aí pegue a outra e arraste para ' +
         'uma pilha, ou toque na pilha: o tracejado sai e a carta fica ' +
@@ -7782,7 +7799,11 @@
      intersecção do retângulo da carta (o fantasma, centrado no dedo)
      com o bloco da mão; o destaque acende nesse mesmo momento. */
   function retanguloArrasto(drag, x, y) {
-    if (drag.ghost) return drag.ghost.getBoundingClientRect();
+    if (drag.ghost) {
+      var gr = drag.ghost.getBoundingClientRect();
+      return { left: x - gr.width / 2, right: x + gr.width / 2,
+        top: y - gr.height / 2, bottom: y + gr.height / 2 };
+    }
     var r = drag.origem ? drag.origem.getBoundingClientRect() : null;
     var w = r && r.width ? r.width : 92;
     var h = r && r.height ? r.height : w * 1.4;
@@ -7810,11 +7831,37 @@
        pegue onde pegar) cresceu bem além da sobreposição de
        repouso. Arrastar para baixo/lado errado diminui a
        sobreposição e nunca descarta; arrastar curto para cima, em
-       direção à pilha, acende a pilha e soltar descarta. */
+       direção à pilha, acende a pilha e soltar descarta.
+       v91 (defeito do vídeo dele): soltar a comprada na mão nem
+       sempre aceitava. Causa: o alvo era só o ponto do dedo
+       (elementFromPoint + closest('[data-drop]')) — sobre uma carta
+       já na mão, o alvo mais próximo é a carta (data-drop="carta",
+       inválido p/ comprada), não o bloco da mão; e a regra de
+       "qualquer parte sobre a mão" da v72 só valia p/ pegar do
+       descarte. Mexendo a carta dentro da mão, aceitava nos vãos/
+       título/pílula e recusava sobre as cartas. Agora, como no
+       descarte: dedo em qualquer ponto do bloco da mão (inclusive
+       sobre as cartas dela, título, pílula e bordas) ou qualquer
+       parte da carta arrastada sobre o bloco aceita a escolha.
+       Só não aceita sobre alvo válido de pilha (dedo na parte
+       visível dela) ou claramente fora da mão. */
     if (drag.kind === 'comprada' && ui.view &&
-        ui.view.pendingDraw.length > 1) {
+        ui.view.pendingDraw.length >= 1) {
       var sobDedo = alvoSobDedo(x, y);
-      if (sobDedo && dropValido(drag, sobDedo)) return sobDedo;
+      if (sobDedo && sobDedo.getAttribute('data-drop') === 'pilha' &&
+          dropValido(drag, sobDedo)) return sobDedo;
+      var mao = document.querySelector('[data-drop="mao"]');
+      if (mao && dropValido(drag, mao)) {
+        var elDedo = document.elementFromPoint(x, y);
+        var dedoNaMao = !!(elDedo && elDedo.closest &&
+          elDedo.closest('[data-drop="mao"]'));
+        var c = retanguloArrasto(drag, x, y);
+        var m = mao.getBoundingClientRect();
+        if (dedoNaMao ||
+            (c.left < m.right && c.right > m.left &&
+             c.top < m.bottom && c.bottom > m.top)) return mao;
+      }
+      if (ui.view.pendingDraw.length < 2) return null;
       var dx = x - drag.startX, dy = y - drag.startY;
       if (dx * dx + dy * dy < 18 * 18) return null;
       var origem = drag.origem
@@ -7839,12 +7886,14 @@
       return null;
     }
     if (drag.kind === 'descarte') {
-      var mao = document.querySelector('[data-drop="mao"]');
-      if (mao && dropValido(drag, mao)) {
-        var c = retanguloArrasto(drag, x, y);
-        var m = mao.getBoundingClientRect();
-        if (c.left < m.right && c.right > m.left &&
-            c.top < m.bottom && c.bottom > m.top) return mao;
+      var maoDesc = document.querySelector('[data-drop="mao"]');
+      if (maoDesc && dropValido(drag, maoDesc)) {
+        var cDesc = retanguloArrasto(drag, x, y);
+        var mDesc = maoDesc.getBoundingClientRect();
+        if (cDesc.left < mDesc.right && cDesc.right > mDesc.left &&
+            cDesc.top < mDesc.bottom && cDesc.bottom > mDesc.top) {
+          return maoDesc;
+        }
       }
     }
     return alvoSobDedo(x, y);
@@ -7894,12 +7943,45 @@
     return { index: idx, cartasEl: cartasEl, rects: rects,
       fileira: fileira, containerRect: cr };
   }
+  /* v91: onde a comprada encaixaria na mão se soltasse aqui —
+     como insercaoMao, mas sem exigir o dedo dentro da fileira:
+     soltando sobre o título, a pílula ou a borda do bloco, vale a
+     fileira mais próxima e a posição pelo x do dedo. Mão vazia:
+     posição 0 (sem barrinha para desenhar). */
+  function insercaoComprada(x, y) {
+    var cartasEl = document.querySelector('.mao-rolavel');
+    var botoes = botoesMao();
+    if (!cartasEl || !botoes.length) return { index: 0, rects: [] };
+    var rects = botoes.map(function (b) { return b.getBoundingClientRect(); });
+    var fileiras = [];
+    rects.forEach(function (r, i) {
+      var f = fileiras[fileiras.length - 1];
+      if (!f || Math.abs(r.top - f.top) > r.height / 2) {
+        f = { top: r.top, bottom: r.bottom, itens: [] };
+        fileiras.push(f);
+      }
+      f.itens.push(i);
+      f.bottom = Math.max(f.bottom, r.bottom);
+    });
+    var fileira = fileiras[0], menorDist = Infinity;
+    fileiras.forEach(function (f) {
+      var dist = y < f.top ? f.top - y : y > f.bottom ? y - f.bottom : 0;
+      if (dist < menorDist) { menorDist = dist; fileira = f; }
+    });
+    var idx = fileira.itens[fileira.itens.length - 1] + 1;
+    for (var k = 0; k < fileira.itens.length; k++) {
+      var r = rects[fileira.itens[k]];
+      if (x < r.left + r.width / 2) { idx = fileira.itens[k]; break; }
+    }
+    return { index: idx, cartasEl: cartasEl, rects: rects,
+      fileira: fileira, containerRect: cartasEl.getBoundingClientRect() };
+  }
   function mostrarInsercao(ins) {
     var drag = dragState;
     if (!drag) return;
-    if (!ins) {
+    if (!ins || !ins.rects || !ins.rects.length) {
       if (drag.insercaoEl) drag.insercaoEl.style.display = 'none';
-      drag.insercao = null;
+      drag.insercao = ins ? ins.index : null;
       return;
     }
     if (!drag.insercaoEl) {
@@ -7977,6 +8059,26 @@
     dragState = null;
   }
 
+  /* v91: firma a escolha (keepCard) mantendo a carta na posição da
+     mão onde ela foi solta tracejada: depois do keepCard (que junta
+     no fim), reordena a mão com ela encaixada na posição — mesma
+     ação reorderHand de sempre, protocolo inalterado, e reordenar
+     não reinicia contagem/espera (mesmaChaveFinalizacao). Sem
+     posição ou posição no fim, nada muda. */
+  function confirmarEscolha(keepId, pile, pos) {
+    var ordemAntes = ui.view ? ui.view.yourHand.slice() : [];
+    doAction({ type: 'keepCard', cardId: keepId, pile: pile });
+    if (pos == null || pos >= ordemAntes.length) return;
+    var v = ui.view;
+    if (!v || v.pendingDraw.length ||
+        v.yourHand.indexOf(keepId) === -1) return;
+    var ordem = ordemAntes.slice();
+    ordem.splice(Math.max(0, pos), 0, keepId);
+    if (ordem.join(',') !== v.yourHand.join(',')) {
+      doAction({ type: 'reorderHand', order: ordem });
+    }
+  }
+
   function soltarCarta(drag, alvo, x, y) {
     var view = ui.view;
     if (!view) return;
@@ -8021,20 +8123,26 @@
     if (drag.kind === 'descarte' && tipo === 'mao') {
       doAction({ type: 'takeDiscard', pile: drag.pile });
     } else if (drag.kind === 'comprada' && tipo === 'mao') {
+      /* v91: aceita em qualquer ponto do bloco da mão e a
+         tracejada encaixa na posição indicada pelo arrasto */
+      var insComprada = insercaoComprada(x, y);
       if (view.pendingDraw.length === 1) {
-        doAction({ type: 'keepCard', cardId: drag.id, pile: 0 });
+        confirmarEscolha(drag.id, 0, insComprada.index);
       } else {
         ui.keepChoice = drag.id;
+        ui.keepChoicePos = insComprada.index;
         ui.descartarPilha = null;
         render();
       }
     } else if (drag.kind === 'comprada' && tipo === 'pilha') {
       /* v89: descartou direto, sem escolher antes — a outra é a da
-         mão e entra sozinha (mesma ação keepCard de sempre) */
+         mão e entra sozinha (mesma ação keepCard de sempre).
+         Arrastando a que esperava (já havia escolha tracejada na
+         mão), a posição dela na mão se mantém ao firmar (v91) */
       var fica = view.pendingDraw.filter(function (id) { return id !== drag.id; })[0];
       if (ui.keepChoice == null) guardarVooCartaFica(fica);
-      doAction({ type: 'keepCard', cardId: fica,
-        pile: Number(alvo.getAttribute('data-pile')) });
+      confirmarEscolha(fica, Number(alvo.getAttribute('data-pile')),
+        ui.keepChoice === fica ? ui.keepChoicePos : null);
     }
   }
 
@@ -8158,6 +8266,16 @@
       } else {
         mostrarInsercao(insercaoMao(ev.clientX, ev.clientY));
       }
+    } else if (dragState.kind === 'comprada') {
+      /* v91: sobre a mão, destaque do bloco + barrinha mostrando
+         onde a tracejada vai encaixar, sem piscar ao mexer dentro
+         dela; sobre a pilha, destaque da pilha como antes */
+      if (alvo && dropValido(dragState, alvo)) {
+        alvo.classList.add('alvo-hover');
+      }
+      mostrarInsercao(alvo &&
+        alvo.getAttribute('data-drop') === 'mao'
+        ? insercaoComprada(ev.clientX, ev.clientY) : null);
     } else if (alvo && dropValido(dragState, alvo)) {
       alvo.classList.add('alvo-hover');
     }
@@ -8241,7 +8359,8 @@
     ui.role = null; ui.view = null; ui.myId = null; ui.state = null;
     ui.peer = null;
     ui.pendingInvite = null; ui.disconnected = false;
-    ui.selected = []; ui.keepChoice = null; ui.descartarPilha = null;
+    ui.selected = []; ui.keepChoice = null; ui.keepChoicePos = null;
+    ui.descartarPilha = null;
     /* próxima sala começa pelo código, sem QR Code de cara */
     ui.qrAberto = false; ui.linkCopiado = false; ui.linkManual = false;
     if (ui.topoTimer) clearTimeout(ui.topoTimer);
@@ -8736,20 +8855,23 @@
           break;
         }
         ui.keepChoice = tocadaId;
+        ui.keepChoicePos = null; // por toque, tracejada no fim da mão
         render();
         break;
       }
       case 'desfazer-escolha-fica':
         /* tocou no lugar vazio: as duas cartas voltam para escolher */
         ui.keepChoice = null;
+        ui.keepChoicePos = null;
         ui.descartarPilha = null;
         render();
         break;
       case 'confirmar-fica': {
         var keepId = ui.view.pendingDraw.length === 1
           ? ui.view.pendingDraw[0] : ui.keepChoice;
-        doAction({ type: 'keepCard', cardId: keepId,
-          pile: pile == null ? 0 : Number(pile) });
+        /* v91: tocar na pilha firma mantendo a posição da tracejada */
+        confirmarEscolha(keepId, pile == null ? 0 : Number(pile),
+          ui.keepChoice === keepId ? ui.keepChoicePos : null);
         break;
       }
       case 'trocar-escolha':
