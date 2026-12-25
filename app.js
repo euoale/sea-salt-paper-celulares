@@ -1278,9 +1278,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=96 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=97 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=96#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=97#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1993,6 +1993,14 @@
        e um redesenho no meio perdia o opacity:0 dos botões). */
     compraAnimandoAte: 0,
     compraAnimacaoTimer: null,
+    /* v97/item 112: fim de rodada com som + borda piscando, uma vez
+       por rodada. fimRodadaFaseAnterior é a fase do desenho anterior
+       (null ao entrar/voltar ao início: entrar numa rodada/partida
+       já encerrada só marca, não anuncia) e fimRodadaAnunciada é a
+       chave da rodada já anunciada, para redesenho/reconexão/
+       snapshot da mesma rodada não repetir. Só interface. */
+    fimRodadaFaseAnterior: null,
+    fimRodadaAnunciada: null,
     /* toque em área livre do bloco da mão durante a contagem (v59):
        espera para saber se é toque (cancela a contagem) ou arrasto
        vertical (sobe/desce o bloco, contagem continua, igual à alça) */
@@ -3717,7 +3725,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 96</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 97</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3775,7 +3783,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 96</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 97</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4996,7 +5004,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 96</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 97</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5160,6 +5168,109 @@
         osc.start(start); osc.stop(start + 0.48);
       });
     } catch (e) { /* som é bônus; o aviso na tela continua */ }
+  }
+
+  /* Fim de rodada (v97/item 112): som próprio + borda da tela
+     piscando, para todos perceberem que a rodada acabou — STOP,
+     ÚLTIMA CHANCE resolvida, 4 sereias ou baralho acabado. Três
+     notas de sino descendentes (dó–sol–mi), bem diferentes do
+     sininho da vez (dois toques subindo) e do alerta do roubo
+     (três toques graves); se a partida também acabou, uma quarta
+     nota aguda fecha, um pouco mais forte, sem duplicar o efeito.
+     A borda pisca na cor do desfecho: STOP rosa-coral, ÚLTIMA
+     CHANCE roxo, sereias/baralho dourado. Mesmo limite dos outros
+     sons: o navegador só libera áudio depois de um toque na página
+     (o contexto destravado pelos sons existentes é reutilizado);
+     bloqueado, a borda pisca mesmo assim. */
+  function chaveFimRodada(view) {
+    var r = view.roundResult || {};
+    return [view.round, view.phase, r.reason || '',
+      (view.history || []).length, view.winnerId || ''].join('|');
+  }
+  function corFimRodada(reason) {
+    return reason === 'stop' ? 'stop'
+      : reason === 'ultima-chance' ? 'uc' : 'dourada';
+  }
+  /* Decisão pura de anunciar: só na transição jogando -> encerrada
+     que este aparelho viu acontecer, e uma vez por chave. Entrar/
+     voltar com a rodada já encerrada (fase anterior null/sala)
+     só marca como anunciada; redesenho/reconexão/snapshot da
+     mesma rodada encerrada não repete. Rodada nova jogando limpa
+     a marca para o próximo fim anunciar. */
+  function decisaoFimRodada(faseAnterior, anunciada, view) {
+    if (view.phase === 'playing') {
+      return { anunciar: false, anunciada: null, fase: 'playing' };
+    }
+    if (view.phase !== 'roundEnd' && view.phase !== 'matchEnd') {
+      return { anunciar: false, anunciada: anunciada, fase: view.phase };
+    }
+    var chave = chaveFimRodada(view);
+    return {
+      anunciar: faseAnterior === 'playing' && anunciada !== chave,
+      anunciada: chave,
+      fase: view.phase
+    };
+  }
+  function playRoundEndSound(fimPartida) {
+    try {
+      if (navigator.vibrate) {
+        navigator.vibrate(fimPartida ? [140, 80, 140, 80, 260]
+          : [140, 80, 200]);
+      }
+    } catch (e) { /* sem vibração */ }
+    try {
+      unlockAudio();
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      var t0 = audioCtx.currentTime + 0.02;
+      var notas = fimPartida
+        ? [1046.5, 784, 659.25, 1318.5]
+        : [1046.5, 784, 659.25];
+      notas.forEach(function (freq, i) {
+        var osc = audioCtx.createOscillator();
+        var harm = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        var gainHarm = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        harm.type = 'sine';
+        harm.frequency.value = freq * 2;
+        var start = t0 + i * 0.26;
+        var volume = fimPartida && i === notas.length - 1 ? 0.24 : 0.2;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(volume, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.55);
+        gainHarm.gain.setValueAtTime(0.0001, start);
+        gainHarm.gain.exponentialRampToValueAtTime(volume * 0.35,
+          start + 0.015);
+        gainHarm.gain.exponentialRampToValueAtTime(0.0001, start + 0.3);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        harm.connect(gainHarm); gainHarm.connect(audioCtx.destination);
+        osc.start(start); osc.stop(start + 0.6);
+        harm.start(start); harm.stop(start + 0.35);
+      });
+    } catch (e) { /* som é bônus; a borda pisca mesmo assim */ }
+  }
+  function piscarBordaFimRodada(reason) {
+    var el = document.getElementById('borda-fim-rodada');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'borda-fim-rodada';
+      el.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(el);
+    }
+    el.className = 'borda-fim-rodada cor-' + corFimRodada(reason);
+    void el.offsetWidth; // reinicia a animação
+    el.classList.add('piscando');
+  }
+  function anunciarFimRodadaSeNovo(view) {
+    var d = decisaoFimRodada(ui.fimRodadaFaseAnterior,
+      ui.fimRodadaAnunciada, view);
+    ui.fimRodadaFaseAnterior = d.fase;
+    ui.fimRodadaAnunciada = d.anunciada;
+    if (!d.anunciar) return false;
+    piscarBordaFimRodada(view.roundResult && view.roundResult.reason);
+    playRoundEndSound(view.phase === 'matchEnd');
+    return true;
   }
 
   /* Borda da tela brilha duas vezes quando a vez chega ao jogador. */
@@ -5901,6 +6012,9 @@
     ui.wasMyTurn = myTurn;
     ui.wasMyBoats = meusBarcos;
     ui.wasRound = view.round;
+    /* v97/item 112: rodada acabou (qualquer caminho) — som + borda
+       piscando para todos, uma vez por rodada */
+    anunciarFimRodadaSeNovo(view);
     atualizarFinalizacao(view, myTurn);
 
     /* fora do meu efeito caranguejo, nenhuma pilha fica "consultável" */
@@ -7176,7 +7290,11 @@
         'CHANCE, o aviso fica ' +
         'fixo na tela com o nome de quem declarou, com uma borda em ' +
         'volta da tela enquanto durar, e cada outro joga uma última ' +
-        'vez. Como pontua cada um está na aba “Regras do jogo”.') +
+        'vez. Quando a rodada termina — STOP, ÚLTIMA CHANCE ' +
+        'resolvida, 4 sereias ou baralho acabado — <strong>toca um ' +
+        'som de fim de rodada e a borda da tela pisca</strong> na ' +
+        'cor do desfecho, para todo mundo perceber. Como pontua ' +
+        'cada um está na aba “Regras do jogo”.') +
       telaPassoHtml(
         '<span class="tela-convite"><span class="tela-codigo">K7P' +
         '<span class="tela-codigo-seta">↻</span></span>' +
@@ -8591,6 +8709,9 @@
     ui.descartarPilha = null;
     /* próxima sala começa pelo código, sem QR Code de cara */
     ui.qrAberto = false; ui.linkCopiado = false; ui.linkManual = false;
+    /* v97: voltar ao início zera a detecção de fim de rodada —
+       reentrar numa rodada já encerrada não anuncia de novo */
+    ui.fimRodadaFaseAnterior = null; ui.fimRodadaAnunciada = null;
     if (ui.topoTimer) clearTimeout(ui.topoTimer);
     ui.topoTimer = null; ui.topoChave = null; ui.topoExpandido = false;
     limparHashConvite();

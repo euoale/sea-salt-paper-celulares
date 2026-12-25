@@ -707,6 +707,51 @@ body.arrastando { overflow: hidden; }
   }
 }
 
+/* v97/item 112: fim de rodada — moldura grossa em volta da tela
+   piscando três vezes (~2,1s), na cor do desfecho (STOP rosa-coral,
+   ÚLTIMA CHANCE roxo, sereias/baralho dourado). Dentro da área
+   segura, sem capturar toque. Movimento reduzido: brilho fixo
+   breve, sem piscar. */
+.borda-fim-rodada {
+  position: fixed; z-index: 36; pointer-events: none; opacity: 0;
+  top: env(safe-area-inset-top); right: env(safe-area-inset-right);
+  bottom: env(safe-area-inset-bottom); left: env(safe-area-inset-left);
+  --fim-cor: #f2c230; --fim-cor-suave: rgba(242, 194, 48, 0.55);
+}
+.borda-fim-rodada.cor-stop {
+  --fim-cor: #e04a63; --fim-cor-suave: rgba(224, 74, 99, 0.55);
+}
+.borda-fim-rodada.cor-uc {
+  --fim-cor: #8b3fc0; --fim-cor-suave: rgba(139, 63, 192, 0.55);
+}
+.borda-fim-rodada.cor-dourada {
+  --fim-cor: #f2c230; --fim-cor-suave: rgba(242, 194, 48, 0.55);
+}
+.borda-fim-rodada.piscando { animation: borda-fim-rodada 2.1s ease-in-out 1; }
+@keyframes borda-fim-rodada {
+  0%, 28%, 56%, 100% {
+    opacity: 0; box-shadow: inset 0 0 0 0 transparent;
+  }
+  14%, 42%, 72% {
+    opacity: 1;
+    box-shadow: inset 0 0 0 10px var(--fim-cor),
+      inset 0 0 54px var(--fim-cor-suave);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .borda-fim-rodada.piscando {
+    animation: borda-fim-rodada-suave 1.2s ease-in-out 1;
+  }
+  @keyframes borda-fim-rodada-suave {
+    0%, 100% { opacity: 0; box-shadow: inset 0 0 0 0 transparent; }
+    25%, 75% {
+      opacity: 0.75;
+      box-shadow: inset 0 0 0 8px var(--fim-cor),
+        inset 0 0 36px var(--fim-cor-suave);
+    }
+  }
+}
+
 /* --- versão 11: código da sala, sair, carta ampliada --- */
 .codigo-sala-destaque {
   text-align: center; margin: 0.2rem 0 0.6rem;
