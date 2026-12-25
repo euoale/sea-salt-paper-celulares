@@ -78,7 +78,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **135**; quem estiver numa versão antiga
+   é a **138**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -658,7 +658,15 @@ ficam também os botões **Convite** (na sala e na mesa; abre QR Code,
 código e quem já entrou) e **Placar** (mostra/esconde o placar por
 rodada, escondido por padrão; com o placar aberto o botão vira
 **Esconder placar** em qualquer tela — celular e iPad —, versão 137).
-Em tela estreita título e botões encolhem para caber. A faixa embaixo
+Em tela estreita título e botões encolhem para caber. Na sua vez, o
+**Sua vez** da linha do topo fica **piscando suave, luminoso, em
+vermelho** (versão 138) enquanto durar a vez; com movimento reduzido,
+fica vermelho luminoso parado. A **aleatoriedade da compra** também
+mudou na versão 138: gerador xoshiro128** com semente de 128 bits
+(crypto) e o baralho restante **reembaralhado no momento de cada
+compra** (comprar 2 e peixe), sem ordem pré-fixada da rodada —
+determinístico a partir do estado replicado, igual em todos os
+aparelhos. A faixa embaixo
 do cabeçalho é um degradê suave dessas cores, deslizando devagar.
 
 Cada jogador tem a **própria cor**, escolhida **antes de entrar**: na

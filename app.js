@@ -180,13 +180,64 @@
     return TYPE_NAMES[cardType(id)] + ' ' + COLOR_NAMES[cardColor(id)];
   }
 
-  /* ---------------- RNG com estado (persiste junto da partida) ---------------- */
+  /* ---------------- RNG com estado (persiste junto da partida) ----------------
+     v138/item 157: a aleatoriedade que importa é a do MOMENTO DA
+     COMPRA — quais cartas vêm do baralho quando o jogador compra.
+     Antes: mulberry32 de 32 bits (só 2^32 ordens possíveis do
+     baralho), semente de 4 bytes uma vez por partida e a ordem da
+     rodada inteira pré-fixada no embaralhamento inicial. Agora:
+     xoshiro128** (estado de 128 bits, período 2^128-1, qualidade
+     bem acima do mulberry32), semente de 16 bytes do
+     crypto.getRandomValues na criação da sala e o baralho
+     restante REEMBARALHADO no momento de cada compra (comprar 2
+     e peixe), então nenhuma carta fica favorecida pela posição
+     em que caiu no começo da rodada. Tudo continua determinístico
+     a partir do estado replicado: mesmo estado + mesma ação =
+     mesmas cartas em todos os aparelhos (PROTO 25 inalterado).
+     O estado guarda a 1ª palavra em rngState (número, como
+     sempre) e as outras três em rngExtra — partida salva antiga,
+     sem rngExtra, expande a semente antiga de forma determinística
+     (splitmix32) na primeira compra/embaralhamento. */
+  function rotl32(x, k) { return ((x << k) | (x >>> (32 - k))) >>> 0; }
+  function expandirSemente(seed) {
+    var z = seed >>> 0, palavras = [];
+    for (var i = 0; i < 4; i++) {
+      z = (z + 0x9E3779B9) >>> 0;
+      var t = z;
+      t = Math.imul(t ^ (t >>> 16), 0x21F0AAAD);
+      t = Math.imul(t ^ (t >>> 15), 0x735A2D97);
+      palavras.push((t ^ (t >>> 15)) >>> 0);
+    }
+    if (!palavras[0] && !palavras[1] && !palavras[2] && !palavras[3]) {
+      palavras[0] = 0x9E3779B9; // xoshiro não pode ficar todo zero
+    }
+    return palavras;
+  }
+  function palavrasRng(state) {
+    var e = state.rngExtra;
+    if (!Array.isArray(e) || e.length !== 3 ||
+        e.some(function (w) { return typeof w !== 'number'; })) {
+      var p = expandirSemente(
+        typeof state.rngState === 'number' ? state.rngState : 0);
+      state.rngState = p[0];
+      state.rngExtra = [p[1], p[2], p[3]];
+    }
+    return [state.rngState >>> 0, state.rngExtra[0] >>> 0,
+      state.rngExtra[1] >>> 0, state.rngExtra[2] >>> 0];
+  }
   function rand(state) {
-    state.rngState = (state.rngState + 0x6D2B79F5) >>> 0;
-    var t = state.rngState;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    var s = palavrasRng(state);
+    var resultado = Math.imul(rotl32(Math.imul(s[1], 5), 7), 9) >>> 0;
+    var t = (s[1] << 9) >>> 0;
+    s[2] = (s[2] ^ s[0]) >>> 0;
+    s[3] = (s[3] ^ s[1]) >>> 0;
+    s[1] = (s[1] ^ s[2]) >>> 0;
+    s[0] = (s[0] ^ s[3]) >>> 0;
+    s[2] = (s[2] ^ t) >>> 0;
+    s[3] = rotl32(s[3], 11);
+    state.rngState = s[0];
+    state.rngExtra = [s[1], s[2], s[3]];
+    return resultado / 4294967296;
   }
   function shuffle(state, arr) {
     for (var i = arr.length - 1; i > 0; i--) {
@@ -255,6 +306,20 @@
 
   /* ------------- Estado e motor (roda igual em todos os celulares) ------------- */
   function createGame(creatorName, seed, creatorId, creatorColor) {
+    /* semente: 4 palavras (16 bytes de crypto na criação da sala),
+       um número (testes/salva antiga, expandido) ou nada (crypto
+       aqui mesmo — nunca mais relógio, que é previsível) */
+    var palavras = Array.isArray(seed) && seed.length === 4
+      ? seed.map(function (w) { return w >>> 0; })
+      : expandirSemente(typeof seed === 'number' ? seed
+          : (global.crypto && global.crypto.getRandomValues
+              ? randomBytes(4).reduce(function (a, b) {
+                  return ((a << 8) | b) >>> 0;
+                }, 0)
+              : Date.now()));
+    if (!palavras[0] && !palavras[1] && !palavras[2] && !palavras[3]) {
+      palavras = expandirSemente(0x9E3779B9);
+    }
     return {
       version: 1,
       phase: 'lobby', // lobby | playing | roundEnd | matchEnd
@@ -277,7 +342,7 @@
       log: [], history: [], roundResult: null,
       recentActions: null, // {playerId, lines:[última ação], cards:[carta pública dela]}
       winnerId: null, tie: false,
-      rngState: (seed == null ? (Date.now() % 2147483647) : seed) >>> 0
+      rngState: palavras[0], rngExtra: [palavras[1], palavras[2], palavras[3]]
     };
   }
   function findPlayer(state, id) {
@@ -819,6 +884,10 @@
         if (state.turnPhase !== 'draw') return err('Você já comprou nesta vez.');
         if (state.deck.length === 0) return err('O baralho acabou.');
         state.lastDraw = null;
+        /* v138/item 157: sorteio no momento da compra — o baralho
+           restante é reembaralhado agora, então as 2 cartas vêm de
+           um sorteio novo, não da ordem fixada no início da rodada */
+        shuffle(state, state.deck);
         state.pendingDraw = [state.deck.pop()];
         if (state.deck.length > 0) state.pendingDraw.push(state.deck.pop());
         state.turnPhase = 'keep';
@@ -948,6 +1017,7 @@
           startTurn(state);
         } else if (kind === 'peixe') {
           if (state.deck.length > 0) {
+            shuffle(state, state.deck); // idem: sorteio no momento da compra
             var cartaPeixe = state.deck.pop();
             player.hand.push(cartaPeixe);
             markLastJoined(player, cartaPeixe);
@@ -1745,7 +1815,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 137;
+  var VERSAO_ATUAL = 138;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -1786,6 +1856,13 @@
       }
     }
     ensurePlayerColors(copy); // snapshot/salva antiga já sai com cores
+    /* v138/item 157: rngExtra válido é 3 números; salva antiga sem
+       ele fica sem (o motor expande a semente antiga ao sortear) */
+    if (!Array.isArray(copy.rngExtra) || copy.rngExtra.length !== 3 ||
+        copy.rngExtra.some(function (w) { return typeof w !== 'number'; })) {
+      delete copy.rngExtra;
+    }
+    if (typeof copy.rngState !== 'number') copy.rngState = 0;
     return copy;
   }
   /* Partida salva antiga (modelo anfitrião) vira o snapshot inicial do
@@ -2072,7 +2149,8 @@
     pickPlayerColor: pickPlayerColor,
     assignedPlayerColors: assignedPlayerColors,
     ensurePlayerColors: ensurePlayerColors,
-    sanitizeState: sanitizeState, convertLegacyState: convertLegacyState
+    sanitizeState: sanitizeState, convertLegacyState: convertLegacyState,
+    rand: rand, shuffle: shuffle
   };
   global.SSP = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -3775,9 +3853,14 @@
       relay.codePronto = false; // confere se o código está livre
       ui.role = 'peer';
       ui.myId = relay.peerId;
-      var seedBytes = randomBytes(4);
-      var seed = (seedBytes[0] * 16777216 + seedBytes[1] * 65536 +
-        seedBytes[2] * 256 + seedBytes[3]) >>> 0;
+      /* v138/item 157: semente de 128 bits (16 bytes de crypto)
+         para o gerador do baralho — viaja no estado da partida */
+      var seedBytes = randomBytes(16), seed = [];
+      for (var si = 0; si < 4; si++) {
+        seed.push((seedBytes[si * 4] * 16777216 +
+          seedBytes[si * 4 + 1] * 65536 + seedBytes[si * 4 + 2] * 256 +
+          seedBytes[si * 4 + 3]) >>> 0);
+      }
       ui.peer.setGenesis(createGame(name, seed, relay.peerId, corParaEntrar()));
       connectRelay(relay);
       conferirCodigoLivre(relay, 0);
@@ -7550,6 +7633,33 @@
       nomeIdAvisoHtml(view, view.ultimaChance.bettorId) +
       ' decidiu que esta será a última rodada</strong></div>';
   }
+  /* v138/item 156: "Sua vez" piscando suave, luminoso, em vermelho,
+     só para quem é a vez — ciclo calmo de 1,8s, contínuo enquanto
+     durar a vez, sem capturar toque (é só texto na linha do topo).
+     O relógio mora em ui.suaVezPisca, fora do desenho: redesenho
+     recria o texto com atraso negativo pelo já decorrido no ciclo
+     (continua do ponto onde estava, não reinicia o piscar), e
+     flicker curto de snapshot/empate (<3s) mantém a fase.
+     Movimento reduzido: vermelho luminoso parado (CSS). */
+  var SUA_VEZ_CICLO_MS = 1800;
+  function suaVezHtml(myTurn) {
+    var agora = Date.now();
+    var marca = ui.suaVezPisca;
+    if (!myTurn) {
+      if (marca && !marca.saiuEm) marca.saiuEm = agora;
+      return 'Sua vez';
+    }
+    if (!marca) {
+      marca = { inicio: agora, saiuEm: 0 };
+      ui.suaVezPisca = marca;
+    } else if (marca.saiuEm) {
+      if (agora - marca.saiuEm >= DECISAO_FLICKER_MS) marca.inicio = agora;
+      marca.saiuEm = 0;
+    }
+    var fase = (agora - marca.inicio) % SUA_VEZ_CICLO_MS;
+    return '<span class="sua-vez-pisca" style="animation-delay:' +
+      (-fase) + 'ms">Sua vez</span>';
+  }
   function renderGame() {
     /* v63: a mesa NÃO muda de tamanho com a mão aberta — as cartas e
        o bloco da mesa ficam sempre do mesmo tamanho e o bloco da mão
@@ -7669,8 +7779,11 @@
     var vezTexto = view.phase === 'playing'
       ? (myTurn ? 'Sua vez' : 'Vez de ' + playerName(view, view.currentId))
       : view.phase === 'roundEnd' ? 'Fim da rodada' : 'Fim da partida';
-    var vezHtml = view.phase === 'playing' && !myTurn
-      ? 'Vez de ' + nomeIdHtml(view, view.currentId) : esc(vezTexto);
+    var vezHtml = view.phase === 'playing' && myTurn
+      ? suaVezHtml(true)
+      : view.phase === 'playing'
+        ? 'Vez de ' + nomeIdHtml(view, view.currentId)
+        : (suaVezHtml(false), esc(vezTexto));
     var instrucao = instructionHtml(view);
     /* v43: bloco do topo como pop-up — expandido na novidade, recolhido
        numa linha fininha quando a informação fica estática; tocar na
@@ -9299,7 +9412,8 @@
         telaToqueHtml(),
         'O bloco da vez abre e recolhe',
         'O bloco fininho em cima da mesa mostra a rodada e de quem é ' +
-        'a vez. Quando a vez muda ou alguém joga, ele <strong>se ' +
+        'a vez — na sua vez, o <strong>Sua vez</strong> fica piscando ' +
+        'em vermelho luminoso. Quando a vez muda ou alguém joga, ele <strong>se ' +
         'expande por cima do baralho e das pilhas</strong>, sem empurrar ' +
         'a mesa para baixo, mostrando a última ação — com a miniatura ' +
         'da carta quando ela é pública; carta secreta nunca aparece — ' +
@@ -11581,9 +11695,14 @@
         doAction({ type: 'sharkTarget', targetId: id });
         break;
       case 'embaralhar-botao': {
+        /* v138/item 157: embaralhar da vítima com crypto e rejeição
+           (sem viés de módulo); a ordem nova é replicada na ação,
+           então todos os aparelhos veem a mesma mão embaralhada */
         var ordemNova = ui.view ? ui.view.yourHand.slice() : [];
         for (var bi = ordemNova.length - 1; bi > 0; bi--) {
-          var bj = Math.floor(Math.random() * (bi + 1));
+          var limite = Math.floor(256 / (bi + 1)) * (bi + 1), sorteio;
+          do { sorteio = randomBytes(1)[0]; } while (sorteio >= limite);
+          var bj = sorteio % (bi + 1);
           var btmp = ordemNova[bi];
           ordemNova[bi] = ordemNova[bj]; ordemNova[bj] = btmp;
         }

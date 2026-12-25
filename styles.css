@@ -722,6 +722,33 @@ body.arrastando { overflow: hidden; }
 }
 .carta-botao.alvo-hover .carta { transform: translateY(-6px) scale(1.05); }
 
+/* v138/item 156: "Sua vez" piscando suave e luminoso em vermelho,
+   só na tela de quem é a vez — ciclo calmo de 1,8s (opacidade e
+   brilho sobem e descem, sem piscar duro), contínuo enquanto durar
+   a vez. O atraso negativo (app.js) mantém a fase nos redesenhos.
+   Movimento reduzido: vermelho luminoso parado, sem piscar. */
+.sua-vez-pisca {
+  color: #ff453a; font-weight: 700;
+  text-shadow: 0 0 10px rgba(255, 59, 48, 0.85),
+    0 0 22px rgba(255, 59, 48, 0.45);
+  animation: sua-vez-pisca 1.8s ease-in-out infinite;
+}
+@keyframes sua-vez-pisca {
+  0%, 100% {
+    opacity: 1; color: #ff5a4e;
+    text-shadow: 0 0 12px rgba(255, 59, 48, 0.95),
+      0 0 26px rgba(255, 59, 48, 0.55);
+  }
+  50% {
+    opacity: 0.62; color: #e5322a;
+    text-shadow: 0 0 5px rgba(255, 59, 48, 0.45),
+      0 0 12px rgba(255, 59, 48, 0.22);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sua-vez-pisca { animation: none; opacity: 1; }
+}
+
 .brilho-vez {
   position: fixed; inset: 0; z-index: 35; pointer-events: none; opacity: 0;
 }
