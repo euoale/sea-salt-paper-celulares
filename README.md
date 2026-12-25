@@ -19,7 +19,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 
 ## Como jogar
 
-1. A **tela inicial** (versão 104) tem o nome editável com o **círculo
+1. A **tela inicial** (versão 104; cores dos três botões corrigidas na versão 105) tem o nome editável com o **círculo
    da cor ao lado** (tocar nele abre a fileira das 8 cores embaixo do
    campo; a borda acompanha a cor escolhida) e **três botões do mesmo
    tamanho**, um embaixo do outro: **“Continuar partida salva”**

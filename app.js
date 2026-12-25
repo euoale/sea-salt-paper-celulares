@@ -1278,9 +1278,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=104 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=105 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=104#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=105#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -3838,7 +3838,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 104</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 105</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3915,7 +3915,7 @@
         'data-action="entrar-sala">Entrar com link ou QR Code</button>' +
         '</div>') +
       '</div></section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 104</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 105</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5146,7 +5146,7 @@
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 104</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 105</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 

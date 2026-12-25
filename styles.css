@@ -1973,11 +1973,35 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 .inicio-opcao { margin-top: 0; }
 .inicio-opcoes .inicio-opcao + .inicio-opcao,
 .inicio-opcoes .inicio-painel + .inicio-opcao { margin-top: 0.65rem; }
-.botao.grande.opcao-salva { background: var(--dourado); color: #1a1400; }
-.botao.grande.opcao-entrar,
-.botao.grande.roxo-entrar { background: var(--roxo); color: #fff; }
-:root[data-tema="escuro"] .botao.grande.opcao-entrar,
-:root[data-tema="escuro"] .botao.grande.roxo-entrar { color: #241040; }
+/* v105/item 121: cada botão na sua cor, como na prévia aprovada.
+   A regra do tema escuro (:root[data-tema="escuro"] .botao.grande,
+   verde fechado) tem especificidade maior que .botao.grande.opcao-*
+   e pintava os três de verde no escuro; por isso as regras abaixo
+   são ancoradas em .inicio-opcoes e repetidas no escuro. */
+.inicio-opcoes .botao.grande.opcao-salva {
+  background: var(--dourado); color: #1a1400;
+}
+.inicio-opcoes .botao.grande.opcao-criar {
+  /* verde fechado nos dois temas: branco sobre ele dá 5,33:1
+     (sobre var(--verde) do claro seriam só 4,34:1) */
+  background: #1c7a4d; color: #fff;
+}
+.inicio-opcoes .botao.grande.opcao-entrar,
+.inicio-opcoes .botao.grande.roxo-entrar,
+.inicio-opcoes .caixa-entrar .codigo-entrar {
+  background: var(--roxo); color: #fff;
+}
+:root[data-tema="escuro"] .inicio-opcoes .botao.grande.opcao-salva {
+  background: var(--dourado); color: #1a1400;
+}
+:root[data-tema="escuro"] .inicio-opcoes .botao.grande.opcao-criar {
+  background: #1c7a4d; color: #fff;
+}
+:root[data-tema="escuro"] .inicio-opcoes .botao.grande.opcao-entrar,
+:root[data-tema="escuro"] .inicio-opcoes .botao.grande.roxo-entrar,
+:root[data-tema="escuro"] .inicio-opcoes .caixa-entrar .codigo-entrar {
+  background: var(--roxo); color: #241040;
+}
 .inicio-painel {
   display: grid; grid-template-rows: 0fr; opacity: 0;
   visibility: hidden;
