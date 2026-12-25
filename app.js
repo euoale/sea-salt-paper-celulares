@@ -1235,9 +1235,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=82 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=83 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=82#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=83#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2055,9 +2055,9 @@
   function campoNomeCorHtml(name, extraAttrs) {
     var atual = corInicialEfetiva(name);
     var info = playerColorInfo(atual);
-    return '<label class="rotulo" for="nome">Seu nome</label>' +
-      '<div class="nome-linha">' +
+    return '<div class="nome-linha">' +
       '<input id="nome" class="entrada nome-entrada" maxlength="30" ' +
+      'aria-label="Seu nome" ' +
       'placeholder="Escreva seu nome" value="' + esc(name || '') + '" ' +
       'autocomplete="name"' + (extraAttrs || '') +
       ' style="--cor-escolhida:' + info.hex + ';border-color:' +
@@ -3553,7 +3553,6 @@
     var chips = chipsNomeHtml('nome-preset-entrar', nomeSalvo);
     $app.innerHTML =
       '<section class="cartao destaque">' +
-      '<h1>Sea Salt &amp; Paper</h1>' +
       '<p class="legenda"><strong>Você foi convidado para uma sala.</strong> ' +
       'Toque na bolinha ao lado do nome para escolher sua cor e toque no ' +
       'seu nome — ou escreva e toque em Entrar — e você já entra na sala ' +
@@ -3565,7 +3564,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 82</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 83</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3607,7 +3606,6 @@
        sempre. */
     $app.innerHTML = continueHtml +
       '<section class="cartao">' +
-      '<h1>Sea Salt &amp; Paper</h1>' +
       campoNomeCorHtml(nomeSalvo) +
       '<div class="chips">' + chips + '</div>' +
       /* dois caminhos, cada um no seu contorno: criar uma sala nova ou
@@ -3624,7 +3622,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 82</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 83</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4810,7 +4808,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 82</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 83</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
