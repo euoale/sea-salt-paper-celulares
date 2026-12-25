@@ -380,14 +380,29 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 .baralho-botao:disabled .carta-verso { filter: saturate(0.55) brightness(1.08); }
 /* v88: compradas flutuando sobre a mesa, ligeiramente inclinadas
    (-3°/+3°, como na prévia), sem bloco/fundo/moldura/título.
-   Absolutas logo abaixo da mesa: não empurram o layout nem mudam
-   o tamanho da mesa/pilhas. z-index 9: acima da mesa e das pilhas,
-   abaixo do bloco da mão (10) — puxar a mão para cima cobre as
-   duas, sem elas voltarem para o baralho. Abaixo do cabeçalho (18),
-   da contagem (16) e dos modais (20). */
+   Absolutas: não empurram o layout nem mudam o tamanho da
+   mesa/pilhas. z-index 9: acima da mesa e das pilhas, abaixo do
+   bloco da mão (10) — puxar a mão para cima cobre as duas, sem
+   elas voltarem para o baralho. Abaixo do cabeçalho (18), da
+   contagem (16) e dos modais (20).
+   v90 (prévia aprovada por ele): a pontinha de cima das compradas
+   fica por cima do baralho e das pilhas — sobreposição de 20% da
+   altura da carta comprada sobre a parte de baixo das cartas da
+   mesa, reforçando que estão sobre a mesa sem esconder as pilhas
+   (só o comecinho de baixo delas fica coberto). A conta: o fundo
+   das cartas da mesa fica a (padding de baixo do cartão 0,85rem +
+   padding de baixo da zona 0,35rem) do fundo do cartão; somando o
+   padding-top das compradas (0,55rem), o topo do bloco fica a
+   1,75rem + 20% da altura acima do fundo do cartão. Na faixa
+   sobreposta quem recebe o toque é a comprada (está por cima,
+   pointer-events auto só nos botões dela). */
 .mesa-jogo-cartao { position: relative; }
 .compradas {
-  position: absolute; left: 0; right: 0; top: calc(100% + 0.35rem);
+  --comprada-largura: min(33vw, 142px, 19dvh);
+  --comprada-altura: calc(var(--comprada-largura) * 503 / 360);
+  --compradas-respiro: 1.75rem;
+  position: absolute; left: 0; right: 0;
+  top: calc(100% - var(--compradas-respiro) - var(--comprada-altura) * 0.2);
   z-index: 9; text-align: center; pointer-events: none;
 }
 .compradas-cartas {
@@ -396,7 +411,7 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 }
 .compradas .carta-botao { pointer-events: auto; }
 .compradas .grande-carta {
-  width: min(33vw, 142px, 19dvh);
+  width: var(--comprada-largura);
   box-shadow: 0 16px 32px rgba(13, 42, 64, 0.5);
 }
 .compradas .comprada-esq { transform: rotate(-3deg); }
@@ -429,7 +444,9 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   margin: 0; background: transparent;
   border: 2px dashed var(--borda); box-shadow: none;
 }
-/* a que não fica flutua um pouco acima, esperando a pilha.
+/* a que não fica espera a pilha, com o topo alinhado ao lugar
+   vazio (v90: sem levantar mais 10px, senão a sobreposição sobre
+   as pilhas passava da pontinha aprovada).
    v70: o selo "Arraste para uma das pilhas" ficava deslocado em
    relação à carta — o botão alargava para caber a frase numa linha
    e a carta (bloco) encostava à esquerda. Agora carta e selo têm
@@ -440,13 +457,11 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   --esperando-carta: min(29vw, 124px, 17dvh);
   display: flex; flex-direction: column; align-items: center;
 }
-.compradas .comprada-esq.esperando { transform: translateY(-10px) rotate(-3deg); }
-.compradas .comprada-dir.esperando { transform: translateY(-10px) rotate(3deg); }
 .compradas .comprada-esq.esperando.tocada {
-  transform: translateY(-10px) rotate(-3deg) scale(0.97);
+  transform: rotate(-3deg) scale(0.97);
 }
 .compradas .comprada-dir.esperando.tocada {
-  transform: translateY(-10px) rotate(3deg) scale(0.97);
+  transform: rotate(3deg) scale(0.97);
 }
 .compradas .carta-botao.esperando .grande-carta {
   width: var(--esperando-carta);
@@ -819,8 +834,13 @@ body.arrastando { overflow: hidden; }
   .pilha-quantidade { font-size: 1.1rem; }
   .pilha-quantidade .cartas-simbolo { width: 1.8rem; height: 1.33rem; }
 
-  /* compradas flutuantes proporcionais à tela */
-  .compradas .grande-carta { width: min(24vw, 190px, 21dvh); }
+  /* compradas flutuantes proporcionais à tela (v90: a sobreposição
+     de 20% acompanha a largura; o respiro cresce porque o padding
+     de baixo do cartão da mesa aqui é 1rem) */
+  .compradas {
+    --comprada-largura: min(24vw, 190px, 21dvh);
+    --compradas-respiro: 1.9rem;
+  }
   .compradas .carta-botao.esperando {
     --esperando-carta: min(21vw, 165px, 19dvh);
   }
@@ -905,7 +925,7 @@ body.arrastando { overflow: hidden; }
   .mesa-jogo { gap: 1.6rem; }
   .mesa-jogo .pilha-carta, .mesa-jogo .carta.vazia,
   .carta-verso { width: min(17vw, 27vh, 196px); }
-  .compradas .grande-carta { width: min(17vw, 24dvh, 200px); }
+  .compradas { --comprada-largura: min(17vw, 24dvh, 200px); }
   .compradas .carta-botao.esperando {
     --esperando-carta: min(15vw, 21dvh, 175px);
   }
@@ -1675,6 +1695,24 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
    cartas e bloco da mesa sempre iguais; o bloco da mão se sobrepõe.
    Na vez dele, a expansão para antes de cobrir baralho/pilhas (teto
    no app), para as ações de pegar cartas continuarem alcançáveis. */
+
+/* v90: desenho do Como jogar — compradas com a pontinha (20% da
+   altura) por cima do baralho e das pilhas, inclinadas */
+.tela-compra-mesa {
+  position: relative; display: inline-flex; flex-direction: column;
+  align-items: center;
+}
+.tela-compra-mesa-fileira { display: inline-flex; gap: 0.3rem; }
+.tela-compra-mesa-fileira .tela-carta,
+.tela-compra-mesa-fileira .tela-verso.carta-verso { width: 38px; }
+.tela-compra-mesa-compradas {
+  display: inline-flex; gap: 0.55rem; z-index: 1;
+  /* carta de 46px de largura = ~64px de altura; 20% ≈ 13px */
+  margin-top: -13px;
+}
+.tela-compra-mesa-compradas .tela-carta {
+  box-shadow: 0 6px 14px rgba(13, 42, 64, 0.4);
+}
 
 /* v88: "Como jogar · Ver o vídeo" discreto pré-partida */
 .regras-discreto-sep { opacity: 0.55; margin: 0 0.35rem; }

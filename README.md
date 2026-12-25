@@ -150,10 +150,17 @@ cifrado. Precisa de **internet nos dispositivos**.
   dedo chegar lá (o bloco acende quando a carta já está sobre ele) — ou
   **toque no baralho** para comprar 2: as duas cartas descem e ficam
   flutuando na frente das outras, lado a lado e ligeiramente
-  inclinadas, sem bloco em volta (a mesa não muda de tamanho)
+  inclinadas, com a pontinha de cima (20% da altura) por cima do
+  baralho e das pilhas — só o comecinho de baixo das cartas da mesa
+  fica coberto, elas continuam identificáveis —, sem bloco em volta
+  (a mesa não muda de tamanho; versão 90)
   — **arraste uma delas direto para uma pilha** e a outra entra na
-  sua mão sozinha, sem escolher antes (versão 89; vale qualquer
-  parte da carta sobre a pilha ao soltar); por toque, toque numa
+  sua mão sozinha, sem escolher antes (versão 89). Como a carta já
+  nasce sobrepondo a mesa, tocar nela, arrastar só um pouquinho ou
+  soltar no lugar **não descarta**: a pilha só acende e aceita
+  quando o arrasto avança de verdade sobre ela (ou o dedo chega na
+  parte visível da pilha); na faixa sobreposta, o toque é da carta
+  comprada. Por toque, toque numa
   pilha e depois na carta que quer descartar nela. Também dá para
   tocar na que fica com você: ela já aparece na sua mão de forma
   tracejada (colocada ali, mas ainda não decidida de vez) e a outra fica

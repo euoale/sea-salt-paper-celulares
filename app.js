@@ -1237,9 +1237,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=89 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=90 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=89#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=90#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -3637,7 +3637,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 89</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 90</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3695,7 +3695,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 89</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 90</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4881,7 +4881,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 89</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 90</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5905,7 +5905,11 @@
        fundo, moldura nem título — fica óbvio que são as cartas da
        decisão. Ficam ali até decidir; o bloco da mão (z-index 10)
        cobre as duas ao ser puxado para cima, sem elas voltarem
-       para o baralho. Não empurram o layout (absolutas). */
+       para o baralho. Não empurram o layout (absolutas).
+       v90: a pontinha de cima (20% da altura, prévia aprovada)
+       fica por cima do baralho e das pilhas; na faixa sobreposta
+       o toque é da comprada, e soltar sem avançar sobre a pilha
+       não descarta (ver alvoArrasto). */
     if (myTurn && view.turnPhase === 'keep' && view.pendingDraw.length) {
       var esperandoId = (view.pendingDraw.length > 1 && ui.keepChoice != null)
         ? view.pendingDraw.filter(function (id) { return id !== ui.keepChoice; })[0]
@@ -6719,16 +6723,20 @@
         'declarar (veja “Encerrar a rodada”). Fora desse momento, ' +
         'não há botão de finalizar: a vez passa pela contagem.') +
       telaPassoHtml(
-        '<span class="tela-com-toque">' + versoCartaHtml('tela-verso') +
-        telaToqueHtml() + '</span>' + telaSetaHtml() +
-        '<span class="tela-duas">' +
+        '<span class="tela-compra-mesa">' +
+        '<span class="tela-compra-mesa-fileira">' +
+        versoCartaHtml('tela-verso') + cardImg(7, 'tela-carta') +
+        cardImg(10, 'tela-carta') + '</span>' +
+        '<span class="tela-compra-mesa-compradas">' +
         '<span class="tela-vazia tela-inclinada-esq"></span>' +
-        cardImg(41, 'tela-carta tela-inclinada-dir') + '</span>',
+        cardImg(41, 'tela-carta tela-inclinada-dir') +
+        '</span></span>',
         'Comprar do monte',
         'Toque no baralho (o barquinho) — ele afunda de leve ao ' +
         'tocar, igual a qualquer carta: as 2 cartas saem de cima do ' +
         'baralho e descem para a frente das outras cartas, uma ao ' +
-        'lado da outra e ligeiramente inclinadas, sem bloco em ' +
+        'lado da outra e ligeiramente inclinadas, com a pontinha ' +
+        'por cima do baralho e das pilhas, sem bloco em ' +
         'volta — elas ficam ali até você decidir, e puxar a sua ' +
         'mão para cima cobre as duas sem elas voltarem ao baralho. ' +
         '<strong>Arraste uma delas direto para uma pilha</strong> e ' +
@@ -7781,33 +7789,54 @@
     return { left: x - w / 2, right: x + w / 2,
       top: y - h / 2, bottom: y + h / 2 };
   }
+  function areaSobreposicao(a, b) {
+    var ox = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    var oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    return ox > 0 && oy > 0 ? ox * oy : 0;
+  }
   function alvoArrasto(drag, x, y) {
-    /* v89: arrastar uma comprada direto para a pilha vale assim que
-       QUALQUER parte da carta arrastada ocupa a área da pilha (igual
-       ao pegar do descarte para a mão, v72) — soltar descarta ela e
-       a outra entra na mão sozinha. Entre pilhas sobrepostas vale a
-       de maior sobreposição; pilha proibida (a outra vazia) nunca é
-       alvo, mesmo sobreposta. */
+    /* v89: arrastar uma comprada direto para a pilha descarta ela e
+       a outra entra na mão sozinha. Entre pilhas vale a de maior
+       avanço; pilha proibida (a outra vazia) nunca é alvo.
+       v90: as compradas já nascem com a pontinha (20% da altura)
+       por cima do baralho e das pilhas, então sobreposição sozinha
+       não pode valer descarte — tocar, arrastinho curto ou soltar
+       no lugar não descarta nada. A pilha só vira alvo quando:
+       (a) o dedo está sobre a parte visível dela (fora da faixa
+       coberta pela comprada — ali quem recebe o toque é a
+       comprada, que está por cima), ou (b) o arrasto andou pelo
+       menos 18px E a carta avançou de verdade sobre a pilha: a
+       sobreposição da carta (retângulo dela deslocado pelo arrasto,
+       pegue onde pegar) cresceu bem além da sobreposição de
+       repouso. Arrastar para baixo/lado errado diminui a
+       sobreposição e nunca descarta; arrastar curto para cima, em
+       direção à pilha, acende a pilha e soltar descarta. */
     if (drag.kind === 'comprada' && ui.view &&
         ui.view.pendingDraw.length > 1) {
       var sobDedo = alvoSobDedo(x, y);
       if (sobDedo && dropValido(drag, sobDedo)) return sobDedo;
-      var carta = retanguloArrasto(drag, x, y);
-      var melhor = null, melhorArea = 0;
+      var dx = x - drag.startX, dy = y - drag.startY;
+      if (dx * dx + dy * dy < 18 * 18) return null;
+      var origem = drag.origem
+        ? drag.origem.getBoundingClientRect() : null;
+      if (!origem) return null;
+      var carta = { left: origem.left + dx, right: origem.right + dx,
+        top: origem.top + dy, bottom: origem.bottom + dy };
+      var melhor = null, melhorAvanco = 0;
       document.querySelectorAll('[data-drop="pilha"]').forEach(
         function (pilhaEl) {
           if (!dropValido(drag, pilhaEl)) return;
           var pr = pilhaEl.getBoundingClientRect();
-          var ox = Math.min(carta.right, pr.right) -
-            Math.max(carta.left, pr.left);
-          var oy = Math.min(carta.bottom, pr.bottom) -
-            Math.max(carta.top, pr.top);
-          if (ox > 0 && oy > 0 && ox * oy > melhorArea) {
-            melhorArea = ox * oy;
+          var avanco = areaSobreposicao(carta, pr) -
+            areaSobreposicao(origem, pr);
+          if (areaSobreposicao(carta, pr) > 0 && avanco > 600 &&
+              avanco > melhorAvanco) {
+            melhorAvanco = avanco;
             melhor = pilhaEl;
           }
         });
       if (melhor) return melhor;
+      return null;
     }
     if (drag.kind === 'descarte') {
       var mao = document.querySelector('[data-drop="mao"]');
