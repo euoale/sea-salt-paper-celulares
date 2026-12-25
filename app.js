@@ -146,12 +146,14 @@
   }
 
   /* ---------------- Pontuação ---------------- */
-  // Branco (sereias) não conta como cor para sereia nem para o bônus de cor.
+  /* Branco é a cor das sereias e conta como cor, tanto para a
+     pontuação das sereias quanto para o bônus de cor: uma sereia
+     sozinha na mão vale 1 ponto (branco ×1). */
   function colorCounts(ids) {
     var counts = {};
     ids.forEach(function (id) {
       var c = cardColor(id);
-      if (c !== 'branco') counts[c] = (counts[c] || 0) + 1;
+      counts[c] = (counts[c] || 0) + 1;
     });
     return counts;
   }
@@ -1235,9 +1237,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=85 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=86 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=85#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=86#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -3564,7 +3566,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 85</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 86</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3622,7 +3624,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 85</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 86</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4808,7 +4810,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 85</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 86</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -6429,8 +6431,8 @@
       '<p><strong>Pontos:</strong> coleções de conchas, polvos, pinguins ' +
       'e marinheiros; farol, cardume, colônia de pinguins e capitão ' +
       'multiplicam; cada sereia vale 1 ponto por carta da sua cor mais ' +
-      'numerosa (cor diferente para cada sereia; o branco da sereia ' +
-      'não conta como cor).</p>' +
+      'numerosa (cor diferente para cada sereia; a sereia é branca ' +
+      'e o branco conta como cor).</p>' +
       '<p><strong>Encerrar:</strong> com 7+ pontos, declare ' +
       '<strong>STOP</strong> (todos pontuam as próprias cartas) ou ' +
       '<strong>ÚLTIMA CHANCE</strong> (cada outro joga uma última vez e ' +
