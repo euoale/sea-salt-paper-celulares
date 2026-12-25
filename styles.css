@@ -338,6 +338,13 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 .compradas .grande-carta { width: min(34vw, 148px); }
 .compradas-dica { margin: 0.6rem 0 0.1rem; }
 .compradas .acoes { justify-content: center; }
+/* v46: lugar vazio da carta escolhida — espaço reservado, sem carta,
+   só o contorno tracejado, para ficar claro que falta dar destino à
+   outra; tocar nele desfaz a escolha */
+.compradas .comprada-vazia {
+  margin: 0; background: transparent;
+  border: 2px dashed var(--borda); box-shadow: none;
+}
 /* a que não fica flutua um pouco acima, esperando a pilha */
 .compradas .carta-botao.esperando { transform: translateY(-12px); }
 .compradas .carta-botao.esperando .grande-carta {
@@ -1156,9 +1163,10 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 .tela-mao { display: inline-flex; gap: 0.25rem; }
 .tela-mao .tela-carta { width: 38px; }
 .tela-duas { display: inline-flex; gap: 0.3rem; }
-.tela-escolhida .tela-carta {
-  outline: 3px solid var(--dourado); outline-offset: 1px;
-  transform: translateY(-4px);
+/* v46: lugar vazio da carta escolhida no desenho do Como jogar */
+.tela-vazia {
+  width: 46px; aspect-ratio: 360 / 503; border-radius: 5px;
+  border: 2px dashed var(--borda); box-sizing: border-box;
 }
 .tela-seta { color: var(--dourado); flex: none; display: inline-flex; }
 .tela-seta svg { width: 34px; height: 16px; display: block; }

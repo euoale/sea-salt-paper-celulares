@@ -1174,9 +1174,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=45 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=46 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=45#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=46#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2425,14 +2425,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 45.');
+            'recarregar a página — todos precisam estar na versão 46.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 45).' }).then(function (t) {
+                'entrar na sala (versão 46).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2774,7 +2774,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 45 — versões antigas não entram na mesma partida.' +
+              'versão 46 — versões antigas não entram na mesma partida.' +
               (savedGameV18() || savedLegacyGame()
                 ? ' Sua partida salva continua guardada neste dispositivo.'
                 : '') + '</p>' +
@@ -3310,7 +3310,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 45</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 46</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3371,7 +3371,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + continueHtml + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 45</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 46</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4601,7 +4601,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 45</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 46</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5107,8 +5107,19 @@
       html += '<div class="compradas"><div class="compradas-titulo">' +
         'Cartas compradas</div>' +
         '<div class="compradas-cartas">' + view.pendingDraw.map(function (id) {
+          /* v46: escolheu a que fica, ela sai da demonstração e o
+             lugar dela fica vazio (espaço reservado) — assim fica
+             claro que falta pegar a outra e dar destino a ela.
+             Tocar no vazio desfaz a escolha e as duas voltam. */
+          if (view.pendingDraw.length > 1 && ui.keepChoice === id) {
+            return '<button class="carta-botao comprada-vazia-botao" ' +
+              'data-action="desfazer-escolha-fica" ' +
+              'aria-label="Lugar vazio da carta escolhida. ' +
+              'Toque para escolher de novo">' +
+              '<span class="carta vazia grande-carta comprada-vazia"></span>' +
+              '</button>';
+          }
           return '<button class="carta-botao' +
-            (ui.keepChoice === id ? ' selecionada fica' : '') +
             (id === esperandoId ? ' esperando' : '') +
             '" data-action="escolher-fica" data-id="' + id +
             '" data-drag="comprada" data-drag-ok="1" data-longpress-card="' +
@@ -5373,7 +5384,7 @@
     }
 
     html += regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 45</p>' +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 46</p>' +
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
          vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';
@@ -5729,12 +5740,13 @@
         '<span class="tela-com-toque">' + versoCartaHtml('tela-verso') +
         telaToqueHtml() + '</span>' + telaSetaHtml() +
         '<span class="tela-duas">' +
-        '<span class="tela-escolhida">' + cardImg(3, 'tela-carta') +
-        '</span>' + cardImg(41, 'tela-carta') + '</span>',
+        '<span class="tela-vazia"></span>' +
+        cardImg(41, 'tela-carta') + '</span>',
         'Comprar do monte',
         'Toque no baralho (o barquinho): as 2 cartas aparecem no meio ' +
         'da tela, com as pilhas e a sua mão ainda visíveis. Toque na ' +
-        'que fica com você e arraste a outra para ' +
+        'que fica com você: ela sai dali e o lugar dela fica ' +
+        '<strong>vazio</strong> — aí pegue a outra e arraste para ' +
         'uma pilha, ou toque na pilha. <strong>Descartou, começa a ' +
         'contagem de 3 segundos</strong> e a vez passa sozinha — ' +
         'tocar em qualquer parte da tela desfaz e as duas cartas ' +
@@ -6407,6 +6419,11 @@
         break;
       case 'escolher-fica':
         ui.keepChoice = Number(id);
+        render();
+        break;
+      case 'desfazer-escolha-fica':
+        /* tocou no lugar vazio: as duas cartas voltam para escolher */
+        ui.keepChoice = null;
         render();
         break;
       case 'confirmar-fica': {
