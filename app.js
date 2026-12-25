@@ -1078,9 +1078,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=32 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=33 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=32#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=33#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2154,14 +2154,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 32.');
+            'recarregar a página — todos precisam estar na versão 33.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 32).' }).then(function (t) {
+                'entrar na sala (versão 33).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2417,7 +2417,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 32 — versões antigas não entram na mesma partida.' +
+              'versão 33 — versões antigas não entram na mesma partida.' +
               (savedGameV18() || savedLegacyGame()
                 ? ' Sua partida salva continua guardada neste dispositivo.'
                 : '') + '</p>' +
@@ -2832,7 +2832,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 32</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 33</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -2893,7 +2893,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + continueHtml + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 32</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 33</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -2978,7 +2978,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 32</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 33</p>';
     showQr(inviteLink());
   }
 
@@ -2986,12 +2986,6 @@
     var myTurn = view.currentId === view.youId;
     if (view.phase === 'roundEnd') return 'Rodada encerrada.';
     if (view.phase === 'matchEnd') return 'Partida encerrada.';
-    var uc = '';
-    if (view.ultimaChance) {
-      uc = ' <strong>ÚLTIMA CHANCE</strong> de ' +
-        esc(playerName(view, view.ultimaChance.bettorId)) + ': faltam ' +
-        view.ultimaChance.remaining.length + ' última(s) vez(es).';
-    }
     /* Roubo em andamento interessa a todos: quem rouba, o alvo (que age
        fora da vez dele ao embaralhar) e os outros que esperam. */
     if (view.pendingEffect && view.pendingEffect.kind === 'shark') {
@@ -3023,7 +3017,7 @@
       return ladrao + ' está escolhendo de quem roubar uma carta.';
     }
     /* "Vez de X" já está na linha da rodada, no topo; aqui só instrução
-       de quem joga (o aviso da ÚLTIMA CHANCE é o banner/borda) */
+       de quem joga (o aviso da ÚLTIMA CHANCE é o pop-up fixo + borda) */
     if (!myTurn) return '';
     if (view.pendingEffect) {
       return 'Dupla de caranguejos: segure numa pilha e toque em “Consultar ' +
@@ -3031,7 +3025,7 @@
     }
     if (view.turnPhase === 'draw') {
       return 'Sua vez: arraste a carta de cima de um descarte para sua mão ' +
-        '<em>ou</em> toque no baralho para comprar 2.' + uc;
+        '<em>ou</em> toque no baralho para comprar 2.';
     }
     if (view.turnPhase === 'keep') {
       return ui.keepChoice != null && view.pendingDraw.length > 1
@@ -3044,7 +3038,7 @@
       (view.canRedoKeep
         ? 'Quer trocar a escolha? Toque na carta comprada ou na que foi ' +
           'para a pilha e decida de novo. ' : '') +
-      'Depois finalize a jogada — ou encerre com 7+ pontos.' + uc;
+      'Depois finalize a jogada — ou encerre com 7+ pontos.';
   }
 
   function duoKindOf(cards) {
@@ -3245,18 +3239,17 @@
 
     var html = '';
 
-    /* ÚLTIMA CHANCE declarada: aviso bem visível lá em cima + borda em
-       volta de toda a tela enquanto durar (some ao fim da rodada, quando
-       ultimaChance volta a ser null). Não bloqueia a última vez de ninguém:
-       a borda é só desenho, sem capturar toque. */
+    /* ÚLTIMA CHANCE declarada: pop-up fixo na tela (não some ao rolar a
+       página) só com "ÚLTIMA CHANCE (nome)", + borda em volta de toda a
+       tela enquanto durar (some ao fim da rodada, quando ultimaChance
+       volta a ser null). Não bloqueia a última vez de ninguém: pop-up e
+       borda são só desenho, sem capturar toque. */
     if (view.ultimaChance && view.phase === 'playing') {
       html += '<div class="borda-ultima-chance" aria-hidden="true"></div>' +
         '<div class="ultima-chance-aviso" role="alert">' +
-        '<strong>⚠ ÚLTIMA CHANCE</strong> de ' +
+        '<strong>ÚLTIMA CHANCE (' +
         esc(playerName(view, view.ultimaChance.bettorId)) +
-        ' — faltam ' + view.ultimaChance.remaining.length +
-        ' última(s) vez(es). Se ninguém passar, os outros ficam só com o ' +
-        'bônus de cor.</div>';
+        ')</strong></div>';
     }
 
     /* bloco do topo em uma linha só: rodada + vez de quem (o Convite foi
@@ -3582,7 +3575,7 @@
     }
 
     html += regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 32</p>' +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 33</p>' +
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
          vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';

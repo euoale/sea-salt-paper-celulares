@@ -37,7 +37,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **32**; quem estiver numa versão antiga
+   anterior. A versão atual é a **33**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -84,8 +84,9 @@ cifrado. Precisa de **internet nos dispositivos**.
   trocar a escolha da compra, o descarte anterior sai da faixinha na
   hora e só o novo descarte aparece. Carta comprada e mantida, roubada
   ou pega com caranguejos nunca aparece.
-- **ÚLTIMA CHANCE declarada:** aviso bem visível no topo da mesa e uma
-  **borda em volta de toda a tela** enquanto durar as últimas vezes.
+- **ÚLTIMA CHANCE declarada:** pop-up fixo na tela, sempre visível mesmo
+  rolando a página, só com “ÚLTIMA CHANCE (nome)”, e uma **borda em
+  volta de toda a tela** enquanto durar as últimas vezes.
 - **Placar por rodada:** a somatória de cada jogador é um **número
   grande e separado** (bloco de totais em cima e linha **Total** embaixo
   da tabela, sem parênteses) e quem está **ganhando** fica evidente com

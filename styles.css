@@ -780,11 +780,18 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 }
 .recente-carta-botao:active .recente-carta { transform: scale(0.94); }
 
-/* ÚLTIMA CHANCE: aviso lá em cima + borda em volta de toda a tela */
+/* ÚLTIMA CHANCE: pop-up fixo (pílula no topo, abaixo do cabeçalho
+   grudado) sempre visível ao rolar a página, só "ÚLTIMA CHANCE (nome)";
+   não captura toque nem cobre a mão/botões. + borda em volta da tela. */
 .ultima-chance-aviso {
+  position: fixed; z-index: 15; pointer-events: none;
+  top: calc(3.55rem + env(safe-area-inset-top));
+  left: 50%; transform: translateX(-50%);
+  max-width: calc(100vw - 1.6rem); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
   background: var(--alerta); color: #fff; font-size: 1.02rem;
-  line-height: 1.4; text-align: center; border-radius: 14px;
-  padding: 0.75rem 1rem; box-shadow: var(--sombra);
+  line-height: 1.3; text-align: center; border-radius: 999px;
+  padding: 0.45rem 1.1rem; box-shadow: var(--sombra);
   animation: ultima-chance-pulso 1.6s ease-in-out infinite;
 }
 .ultima-chance-aviso strong { letter-spacing: 0.03em; }
@@ -804,10 +811,6 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 }
 @media (prefers-reduced-motion: reduce) {
   .ultima-chance-aviso, .borda-ultima-chance { animation: none; }
-}
-/* no layout em grade do iPad paisagem o aviso ocupa a largura toda */
-@media (min-width: 1000px) and (min-height: 600px) and (orientation: landscape) {
-  .app-jogo > .ultima-chance-aviso { grid-column: 1 / -1; }
 }
 
 /* placar por rodada: linha tocável abre o resumo da rodada */
