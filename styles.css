@@ -1977,22 +1977,27 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
    A regra do tema escuro (:root[data-tema="escuro"] .botao.grande,
    verde fechado) tem especificidade maior que .botao.grande.opcao-*
    e pintava os três de verde no escuro; por isso as regras abaixo
-   são ancoradas em .inicio-opcoes e repetidas no escuro. */
+   são ancoradas em .inicio-opcoes e repetidas no escuro.
+   v106/item 122: escrita BRANCA nos três, nos dois temas. Para o
+   branco ler bem, os fundos são tons fechados fixos nos dois
+   temas: dourado escurecido #9c6a08 (branco 4,69:1; sobre
+   var(--dourado) seriam só 2,45:1 no claro e 1,79:1 no escuro),
+   verde #1c7a4d (5,33:1) e roxo #6a4aa8 (6,65:1; o var(--roxo)
+   do escuro, #a98fe0, daria só 2,73:1). Os botões internos das
+   expansões usam as mesmas classes e acompanham. */
 .inicio-opcoes .botao.grande.opcao-salva {
-  background: var(--dourado); color: #1a1400;
+  background: #9c6a08; color: #fff;
 }
 .inicio-opcoes .botao.grande.opcao-criar {
-  /* verde fechado nos dois temas: branco sobre ele dá 5,33:1
-     (sobre var(--verde) do claro seriam só 4,34:1) */
   background: #1c7a4d; color: #fff;
 }
 .inicio-opcoes .botao.grande.opcao-entrar,
 .inicio-opcoes .botao.grande.roxo-entrar,
 .inicio-opcoes .caixa-entrar .codigo-entrar {
-  background: var(--roxo); color: #fff;
+  background: #6a4aa8; color: #fff;
 }
 :root[data-tema="escuro"] .inicio-opcoes .botao.grande.opcao-salva {
-  background: var(--dourado); color: #1a1400;
+  background: #9c6a08; color: #fff;
 }
 :root[data-tema="escuro"] .inicio-opcoes .botao.grande.opcao-criar {
   background: #1c7a4d; color: #fff;
@@ -2000,7 +2005,7 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 :root[data-tema="escuro"] .inicio-opcoes .botao.grande.opcao-entrar,
 :root[data-tema="escuro"] .inicio-opcoes .botao.grande.roxo-entrar,
 :root[data-tema="escuro"] .inicio-opcoes .caixa-entrar .codigo-entrar {
-  background: var(--roxo); color: #241040;
+  background: #6a4aa8; color: #fff;
 }
 .inicio-painel {
   display: grid; grid-template-rows: 0fr; opacity: 0;
