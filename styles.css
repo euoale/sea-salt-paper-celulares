@@ -1538,11 +1538,14 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   .placar-encerrar .botao.confirmando { animation: none; }
 }
 /* v118/item 135: meta da partida escrita no topo do placar (e no
-   resumo da rodada/fim da partida) — linha curta em destaque dourado */
+   resumo da rodada/fim da partida). v122/item 140: cor neutra do
+   tema, sem dourado — o amarelo/dourado é a cor do ganhando e a
+   meta não compete com esse destaque. */
 .placar-meta {
   display: inline-block; margin: 0.1rem 0 0.8rem;
   padding: 0.3rem 0.75rem; border-radius: 999px;
-  background: var(--dourado-fundo); color: var(--dourado-texto);
+  background: var(--superficie); color: var(--texto-suave);
+  border: 1px solid var(--borda);
   font-weight: 600; line-height: 1.35;
 }
 .placar-meta strong { font-weight: 800; }

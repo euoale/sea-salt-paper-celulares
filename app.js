@@ -1432,9 +1432,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=121 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=122 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=121#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=122#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -4268,7 +4268,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 121</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 122</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -4355,7 +4355,7 @@
         '>Entrar com link ou QR Code</button>' +
         '</div>') +
       '</div></section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 121</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 122</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5652,14 +5652,14 @@
           ? '<p class="legenda">Reconecte ou remova quem está ' +
             'desconectado para começar.</p>'
           : '<p class="legenda">Meta: ' +
-            (TARGETS[view.players.length] || '—') + ' pontos.</p>');
+            (TARGETS[view.players.length] || '—') + ' pts.</p>');
     $app.innerHTML =
       '<section class="cartao inicio-cartao">' +
       '<div class="linha-info"><h1>Sala</h1>' +
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 121</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 122</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -7799,13 +7799,14 @@
   /* Meta da partida escrita onde o placar aparece (v118/item 135):
      quantos pontos tem que atingir, conforme a quantidade de
      jogadores (2→40, 3→35, 4→30). Usa a meta guardada na partida;
-     sem ela (salva antiga), deriva da quantidade de jogadores. */
+     sem ela (salva antiga), deriva da quantidade de jogadores.
+     v122/item 140: só "Meta: N pts", sem dizer a quantidade de
+     jogadores, e em cor neutra (o dourado é do ganhando). */
   function metaPlacarHtml(view) {
-    var n = view.players.length;
-    var meta = view.target || TARGETS[n];
+    var meta = view.target || TARGETS[view.players.length];
     if (!meta) return '';
     return '<p class="placar-meta">Meta: <strong>' + meta +
-      ' pontos</strong> (' + n + ' jogadores)</p>';
+      ' pts</strong></p>';
   }
 
   function roundReasonText(reason, betWon, encerrada) {

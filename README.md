@@ -70,7 +70,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **121**; quem estiver numa versão antiga
+   é a **122**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -419,8 +419,9 @@ cifrado. Precisa de **internet nos dispositivos**.
   rolando a página, só com “MAIS UMA VEZ DE CADA (nome)”, e uma **borda em
   volta de toda a tela** enquanto durar as últimas vezes.
 - **Placar por rodada:** no topo fica escrita a **meta da partida**
-  (“Meta: 35 pontos (3 jogadores)” — 40 com 2, 35 com 3, 30 com 4),
-  também no resumo de fim de rodada/partida e ao rever uma rodada.
+  (“Meta: 35 pts” — 40 com 2 jogadores, 35 com 3, 30 com 4), em cor
+  neutra (sem o dourado do ganhando; versão 122), também no resumo
+  de fim de rodada/partida e ao rever uma rodada.
   A somatória de cada jogador é um **número
   grande e separado** (bloco de totais em cima e linha **Total** embaixo
   da tabela, sem parênteses) e quem está **ganhando** fica evidente com
