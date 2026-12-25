@@ -127,7 +127,11 @@ cifrado. Precisa de **internet nos dispositivos**.
   2,0s e escolheu 1,25). **Durante a descida as cartas reais não
   aparecem nem são tocáveis** (versão 95): primeiro o efeito,
   depois elas aparecem já no lugar para decidir — redesenho no
-  meio da animação não revela nada.
+  meio da animação não revela nada. O efeito é **protegido**
+  (versão 108): se outro jogador agir no instante da compra e ela
+  for desfeita/reaplicada no empate, ou a tela atrasar, o efeito
+  recomeça inteiro quando a mesma escolha voltar — as cartas não
+  aparecem mais já finalizadas sem movimento.
   As duas cartas compradas **flutuam na frente das outras cartas,
   ligeiramente inclinadas** (-3°/+3°), **sem bloco, fundo, moldura
   nem título** (versão 88, como na prévia aprovada): ficam ali até

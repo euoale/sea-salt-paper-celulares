@@ -1278,9 +1278,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=107 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=108 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=107#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=108#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1996,6 +1996,11 @@
        e um redesenho no meio perdia o opacity:0 dos botões). */
     compraAnimandoAte: 0,
     compraAnimacaoTimer: null,
+    /* v108/item 124: efeito de compra protegido — guarda origem +
+       ids das compradas até o voo terminar; se um empate de ações
+       desfizer/reaplicar a compra no meio, o efeito recomeça
+       inteiro quando a mesma escolha voltar. */
+    compraEfeito: null,
     /* v97/item 112: fim de rodada com som + borda piscando, uma vez
        por rodada. fimRodadaFaseAnterior é a fase do desenho anterior
        (null ao entrar/voltar ao início: entrar numa rodada/partida
@@ -3862,7 +3867,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 107</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 108</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3939,7 +3944,7 @@
         'data-action="entrar-sala">Entrar com link ou QR Code</button>' +
         '</div>') +
       '</div></section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 107</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 108</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5170,7 +5175,7 @@
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 107</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 108</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5943,15 +5948,38 @@
      as compradas já ocultas — antes o opacity:0 era só uma classe
      posta depois do render e um redesenho a perdia, revelando as
      cartas por baixo dos clones. Sem animação (e cartas direto)
-     se a pessoa prefere movimento reduzido. */
+     se a pessoa prefere movimento reduzido.
+     v108/item 124 (defeito que ele pegou: às vezes o efeito não
+     acontecia e as cartas já apareciam finalizadas): a origem não
+     é mais consumida de forma irreversível. ui.compraEfeito guarda
+     origem + ids das compradas até o voo terminar; se um empate de
+     ações (outro jogador agindo no instante da compra) desfizer e
+     reaplicar a compra, ou um snapshot trocar a fase no meio, os
+     clones caem mas o efeito fica pendente e RECOMEÇA inteiro
+     (1,25s) quando a tela voltar à mesma escolha (mesmos ids,
+     decisão não tomada). Decisão tomada (keepChoice) cancela sem
+     reanimar. E o relógio do voo ancora na criação dos clones,
+     não no toque: tela ocupada no instante da compra não come o
+     fim do efeito nem pula a origem atrasada enquanto a mesma
+     escolha estiver intacta. */
+  var COMPRA_EFEITO_PENDENTE_MS = 30000;
   var COMPRA_ANIMACAO_MS = 1250;
   function compraAnimando() {
-    return Date.now() < (ui.compraAnimandoAte || 0);
+    /* pendente (aguardando a mesma escolha voltar) também conta:
+       efeito primeiro, nada se decide antes de ele acontecer */
+    return !!ui.compraEfeito &&
+      Date.now() < (ui.compraAnimandoAte || 0);
   }
   function pararAnimacaoCompra() {
     ui.compraAnimandoAte = 0;
+    ui.compraEfeito = null;
     if (ui.compraAnimacaoTimer) clearTimeout(ui.compraAnimacaoTimer);
     ui.compraAnimacaoTimer = null;
+  }
+  function mesmosIdsCompra(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
   }
   function limparClonesCompra() {
     (ui.compraClones || []).forEach(function (c) {
@@ -5964,18 +5992,45 @@
     if (bloco) bloco.classList.remove('animando-compra');
   }
   function animarCompraSeRecente(view) {
-    var origem = ui.compraOrigem;
-    if (ui.compraClones &&
-        (ui.keepChoice != null || !view.pendingDraw.length ||
-         view.turnPhase !== 'keep')) {
+    var efeito = ui.compraEfeito;
+    if (!efeito) return;
+    var origem = efeito.origem;
+    /* decisão já tomada: cancela e nunca reanima carta decidida */
+    if (ui.keepChoice != null) {
+      pararAnimacaoCompra();
       limparClonesCompra();
+      return;
     }
-    if (!origem) return;
-    ui.compraOrigem = null;
-    if (Date.now() - origem.at > 2000 ||
-        view.turnPhase !== 'keep' || !view.pendingDraw.length ||
-        (window.matchMedia &&
-         window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    var mesmaEscolha = view.turnPhase === 'keep' &&
+      view.pendingDraw.length > 0 &&
+      (!efeito.ids || mesmosIdsCompra(efeito.ids, view.pendingDraw));
+    if (!mesmaEscolha) {
+      if (efeito.ids && view.turnPhase === 'keep' &&
+          view.pendingDraw.length > 0) {
+        /* outra escolha no lugar (snapshot trocou as cartas): não
+           é a compra dele — cancela para nada ficar oculto */
+        pararAnimacaoCompra();
+        limparClonesCompra();
+        return;
+      }
+      /* mudança transitória (empate desfazendo a compra, snapshot
+         trocando a fase): clones caem, mas o efeito fica pendente
+         e recomeça inteiro quando a mesma escolha voltar. O prazo
+         generoso só evita efeito pendente para sempre se a tela
+         nunca voltar (rodada acabou etc.). */
+      limparClonesCompra();
+      efeito.voando = false;
+      if (ui.compraAnimacaoTimer) clearTimeout(ui.compraAnimacaoTimer);
+      ui.compraAnimacaoTimer = null;
+      if (Date.now() - efeito.at > COMPRA_EFEITO_PENDENTE_MS) {
+        pararAnimacaoCompra();
+      }
+      return;
+    }
+    /* mesma escolha: redesenho comum no meio do voo não reinicia */
+    if (efeito.voando && ui.compraClones) return;
+    if (window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       /* sem efeito: as cartas aparecem direto, nada fica oculto */
       pararAnimacaoCompra();
       limparClonesCompra();
@@ -5984,7 +6039,9 @@
     var botoes = Array.prototype.slice.call(
       document.querySelectorAll(
         '.compradas .carta-botao[data-action="escolher-fica"]'));
-    if (!botoes.length) return;
+    if (!botoes.length) return; // ainda sem desenho: fica pendente
+    efeito.ids = view.pendingDraw.slice();
+    efeito.voando = true;
     limparClonesCompra();
     ui.compraClones = botoes.map(function (botao, i) {
       var retangulo = botao.getBoundingClientRect();
@@ -6037,15 +6094,18 @@
       }
       return clone;
     });
-    /* pousou: clones somem e as cartas de verdade aparecem no
+    /* v108: o relógio ancora AQUI, na criação dos clones — tela
+       ocupada entre o toque e o voo não corta o efeito.
+       Pousou: clones somem e as cartas de verdade aparecem no
        mesmo lugar, já decidíveis (redesenha sem a classe oculta) */
+    ui.compraAnimandoAte = Date.now() + COMPRA_ANIMACAO_MS;
     if (ui.compraAnimacaoTimer) clearTimeout(ui.compraAnimacaoTimer);
     ui.compraAnimacaoTimer = setTimeout(function () {
       ui.compraAnimacaoTimer = null;
       pararAnimacaoCompra();
       limparClonesCompra();
       if (ui.view) render();
-    }, Math.max(0, ui.compraAnimandoAte - Date.now()));
+    }, COMPRA_ANIMACAO_MS);
   }
 
   /* v89: ao descartar uma comprada direto (arrasto ou toque na
@@ -8947,6 +9007,7 @@
     ui.inicioAberto = null; ui.inicioCodigo = '';
     ui.selected = []; ui.keepChoice = null; ui.keepChoicePos = null;
     ui.descartarPilha = null;
+    pararAnimacaoCompra(); limparClonesCompra(); // v108: sem clone órfão
     /* próxima sala começa pelo código, sem QR Code de cara */
     ui.qrAberto = false; ui.linkCopiado = false; ui.linkManual = false;
     /* v97: voltar ao início zera a detecção de fim de rodada —
@@ -9408,19 +9469,25 @@
            cima dele e irem ao centro (animação no renderGame) */
         var baralhoEl = el.getBoundingClientRect
           ? el.getBoundingClientRect() : null;
-        ui.compraOrigem = baralhoEl
-          ? { left: baralhoEl.left, top: baralhoEl.top,
-              width: baralhoEl.width, height: baralhoEl.height,
-              at: Date.now() }
-          : null;
         /* v95/item 110: marca a descida ANTES da ação, para o
            primeiro desenho já nascer com as compradas ocultas;
-           movimento reduzido: sem marca, cartas direto. */
+           movimento reduzido: sem marca, cartas direto.
+           v108/item 124: a marca vira o efeito protegido (origem +
+           ids guardados até o voo terminar); o prazo aqui é só o
+           provisório de "efeito pendente" — o relógio do voo
+           ancora na criação dos clones. */
         pararAnimacaoCompra();
-        if (ui.compraOrigem && !(window.matchMedia &&
+        limparClonesCompra();
+        if (baralhoEl && !(window.matchMedia &&
             window.matchMedia('(prefers-reduced-motion: reduce)')
               .matches)) {
-          ui.compraAnimandoAte = Date.now() + COMPRA_ANIMACAO_MS;
+          ui.compraEfeito = {
+            origem: { left: baralhoEl.left, top: baralhoEl.top,
+              width: baralhoEl.width, height: baralhoEl.height },
+            ids: null, voando: false, at: Date.now()
+          };
+          ui.compraAnimandoAte =
+            Date.now() + COMPRA_EFEITO_PENDENTE_MS;
         }
         doAction({ type: 'drawTwo' });
         if (compraAnimando() &&
