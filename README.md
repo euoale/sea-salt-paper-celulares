@@ -105,8 +105,10 @@ cifrado. Precisa de **internet nos dispositivos**.
   ou soltar. **Comprar 2** mostra as cartas saindo de cima do
   baralho e indo ao centro, uma ao lado da outra, virando no
   caminho em 1,25s (versão 94; ele comparou prévias de 0,45 a
-  2,0s e escolheu 1,25) e sem travar a escolha — a carta continua
-  tocável durante a descida.
+  2,0s e escolheu 1,25). **Durante a descida as cartas reais não
+  aparecem nem são tocáveis** (versão 95): primeiro o efeito,
+  depois elas aparecem já no lugar para decidir — redesenho no
+  meio da animação não revela nada.
   As duas cartas compradas **flutuam na frente das outras cartas,
   ligeiramente inclinadas** (-3°/+3°), **sem bloco, fundo, moldura
   nem título** (versão 88, como na prévia aprovada): ficam ali até
@@ -220,13 +222,18 @@ cifrado. Precisa de **internet nos dispositivos**.
   baixar (sem 7+) ou esperando a decisão dos 7+, antes de baixar dupla
   ainda dá para **arrastar a carta de volta para a
   pilha** (ou tocar em “Devolver à pilha”) e comprar de novo.
-- Depois de baixar dupla e não querer mais nada: sem 7+, a contagem de
-  3 segundos finaliza sozinha (tocar nela cancela e abre um respiro
-  curto com o botão **“Finalizar jogada”**); com STOP/ÚLTIMA CHANCE
-  disponíveis, vale a espera de decisão descrita acima — baixar outra
-  dupla e continuar com 7+ recomeça essa espera, sem repetir o aviso
-  do topo. Declarar STOP/ÚLTIMA CHANCE e baixar dupla não têm contagem
-  de desfazer.
+- **Usou o efeito de uma dupla** (caranguejos, peixes ou
+  tubarão+nadador; barcos começam vez nova), **nenhuma contagem
+  regressiva roda** (versão 95): a vez espera a pessoa tocar em
+  **“Finalizar jogada”** — com 7+, espera decidir entre **STOP**,
+  **ÚLTIMA CHANCE** e **Finalizar jogada**, sem pisco, sem o ciclo
+  de espera dos 7+ e sem contagem final. Vale para efeitos
+  encadeados (dispensar outra dupla com “Agora não” depois de já
+  ter usado um efeito também não entra em contagem) e na última vez
+  da ÚLTIMA CHANCE. “Agora não” sozinho, sem ter usado efeito,
+  continua entrando na contagem de 3 segundos como sempre.
+  Declarar STOP/ÚLTIMA CHANCE e baixar dupla não têm contagem de
+  desfazer.
 - **Modo escuro:** botão no topo da tela; começa seguindo o sistema do
   dispositivo e a escolha fica guardada naquele aparelho.
 - **Segure numa carta da pilha ou da sua mão** (também vale nas compradas
@@ -239,10 +246,11 @@ cifrado. Precisa de **internet nos dispositivos**.
   grade de cartas centralizada dentro dele (a outra pilha fica
   fechada, só com o topo visível). Toque na carta que você quer: forma a **contagem de 3
   segundos** — tocando fora, cancela e dá para escolher outra ali mesmo;
-  sem tocar, a carta vai para a sua mão sem mostrar aos outros, o resto
-  volta na mesma ordem e a vez passa (se ficar com 7+, a vez espera a
-  decisão STOP/ÚLTIMA CHANCE/Finalizar; com outra dupla para
-  baixar e sem 7+, a vez espera a sua decisão). Não há botão “Ver” debaixo
+  sem tocar, a carta vai para a sua mão sem mostrar aos outros e o resto
+  volta na mesma ordem; como o efeito foi usado, não há contagem
+  regressiva depois: a vez espera o **“Finalizar jogada”** (com 7+,
+  a decisão STOP/ÚLTIMA CHANCE/Finalizar; com outra dupla para
+  baixar, a faixa Usar/Agora não, sem contagem mesmo dispensando). Não há botão “Ver” debaixo
   das pilhas.
 - **Conexão:** só uma **bolinha** no canto superior esquerdo — verde
   conectado, amarela pulsando reconectando, vermelha sem conexão. Tocando

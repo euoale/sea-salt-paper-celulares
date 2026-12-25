@@ -1237,9 +1237,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=94 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=95 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=94#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=95#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1938,6 +1938,20 @@
     declararAvisoVistoChave: null,
     declararPiscandoAte: 0,
     declararPiscoTimer: null,
+    /* v95/item 109: usou o efeito de uma dupla nesta vez
+       (caranguejo/peixe/tubarão; barco começa vez nova): nenhuma
+       contagem regressiva roda depois — a vez espera a pessoa
+       tocar em "Finalizar jogada" (ou STOP/ÚLTIMA CHANCE com 7+),
+       sem limite nem pisco. "Agora não" sozinho NÃO marca isto:
+       dispensar a sugestão continua entrando na contagem. Só
+       interface, não replicado (PROTO 25). */
+    efeitoUsado: false,
+    /* v95/item 110: animação da compra correndo até este instante:
+       as cartas reais compradas ficam ocultas e intocáveis até os
+       clones pousarem (antes apareciam no meio antes do efeito,
+       e um redesenho no meio perdia o opacity:0 dos botões). */
+    compraAnimandoAte: 0,
+    compraAnimacaoTimer: null,
     /* toque em área livre do bloco da mão durante a contagem (v59):
        espera para saber se é toque (cancela a contagem) ou arrasto
        vertical (sobe/desce o bloco, contagem continua, igual à alça) */
@@ -2489,10 +2503,24 @@
             return cardType(id) === 'barco';
           });
         ui.jaAgiuNestaVez = !duplaBarcos;
+        /* v95/item 109: usou o efeito (não-barco) — daqui em diante
+           nenhuma contagem finaliza por ele; barco é vez nova. */
+        ui.efeitoUsado = !duplaBarcos;
       } else if (['takeDiscard', 'drawTwo', 'keepCard', 'redoKeep',
-          'undoDraw', 'crabPick', 'sharkTarget', 'sharkSteal']
+          'undoDraw', 'crabPick', 'sharkTarget', 'sharkSteal',
+          'sharkCancel']
           .indexOf(cause.action.type) !== -1) {
         ui.jaAgiuNestaVez = true;
+        /* resolver o efeito também é "usou o recurso" (cobre
+           snapshot/ordem de chegada e o fim do roubo/caranguejo) */
+        if (['crabPick', 'sharkTarget', 'sharkSteal', 'sharkCancel']
+            .indexOf(cause.action.type) !== -1) {
+          ui.efeitoUsado = true;
+        }
+      } else if (['endTurn', 'declareStop', 'declareUltimaChance',
+          'startMatch', 'newMatch', 'nextRound']
+          .indexOf(cause.action.type) !== -1) {
+        ui.efeitoUsado = false;
       }
     } else if (cause.kind === 'snapshot' || cause.kind === 'genesis') {
       ui.jaAgiuNestaVez = false;
@@ -3648,7 +3676,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 94</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 95</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3706,7 +3734,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 94</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 95</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4927,7 +4955,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 94</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 95</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5200,9 +5228,16 @@
 
   /* Contagem para desfazer antes de finalizar (v42) e espera de
      decisão com 7+ (v82, desenho aprovado pelo Alexandre):
-     - Sem 7+: a ação que encerraria a vez (pegar do descarte,
-       descartar a comprada, pegar a carta do caranguejo, resolver
-       efeito sem escolha restante) mostra a contagem padrão de 3s;
+     - v95/item 109: USOU o efeito de uma dupla (caranguejo, peixe,
+       tubarão; barco começa vez nova), nenhuma contagem roda: a
+       vez espera a pessoa tocar em "Finalizar jogada" (ou STOP/
+       ÚLTIMA CHANCE com 7+), sem limite, sem pisco e sem o ciclo
+       de espera dos 7+. Vale para efeitos encadeados e na última
+       vez da ÚLTIMA CHANCE. "Agora não" sozinho não é usar: segue
+       entrando na contagem como sempre.
+     - Sem 7+ e sem efeito usado: a ação que encerraria a vez
+       (pegar do descarte, descartar a comprada) mostra a contagem
+       padrão de 3s;
        sem toque a vez passa ao zerar, tocar desfaz/cancela (respiro
        curto + botão "Finalizar jogada" nesse momento, v54/v78).
        Dupla baixável sem 7+ segura na faixa Usar/Agora não.
@@ -5384,7 +5419,8 @@
         agendarRespiroFinalizacao(key);
         return;
       }
-      if (v && v.phase === 'playing' && v.currentId === v.youId &&
+      if (v && !ui.efeitoUsado && v.phase === 'playing' &&
+          v.currentId === v.youId &&
           v.turnPhase === 'action' && !v.pendingEffect &&
           !ui.finalizando && ui.finalizarCancelado === key &&
           chaveFinalizacao(v) === key) {
@@ -5401,7 +5437,16 @@
       !!ui.finalizarCancelado &&
       ui.finalizarCancelado === chaveFinalizacao(view);
   }
+  /* v95/item 109: esperando a pessoa finalizar depois de usar o
+     efeito de uma dupla — é nesse estado (além da espera dos 7+ e
+     do respiro) que o botão "Finalizar jogada" aparece. */
+  function esperandoEfeito(view) {
+    return !!ui.efeitoUsado && !ui.finalizando &&
+      view.phase === 'playing' && view.currentId === view.youId &&
+      view.turnPhase === 'action' && !view.pendingEffect;
+  }
   function iniciarFinalizacao(view, declararFinal) {
+    if (ui.efeitoUsado) return; // v95: efeito usado, sem contagem
     pararFinalizacao();
     pararEsperaDeclarar();
     var undo = view.canUndoDraw ? 'undoDraw'
@@ -5466,10 +5511,30 @@
     }
     var naAcao = myTurn && view.turnPhase === 'action' &&
       !view.pendingEffect;
+    if (!myTurn || view.turnPhase === 'draw') ui.efeitoUsado = false;
     if (!naAcao) {
       pararFinalizacao();
       pararEsperaDeclarar();
       esconderAvisoDeclarar();
+      return;
+    }
+    /* reconectou/snapshot depois de usar o efeito: a faixinha da
+       última ação ainda diz que foi efeito meu nesta vez */
+    if (!ui.efeitoUsado && view.recentActions &&
+        view.recentActions.playerId === view.youId &&
+        view.recentActions.lines && view.recentActions.lines.length &&
+        /^(baixou dupla de (peixes|caranguejos)|baixou tubarão|pegou uma carta do descarte|vai roubar|roubou uma carta|desistiu de roubar)/
+          .test(view.recentActions.lines[view.recentActions.lines.length - 1])) {
+      ui.efeitoUsado = true;
+    }
+    /* v95/item 109: depois de usar efeito, espera limpa e manual —
+       mata contagem/respiro/ciclo dos 7+ que estivessem correndo
+       (ex.: usou a dupla durante a contagem) e não começa nenhum. */
+    if (ui.efeitoUsado) {
+      pararFinalizacao();
+      pararEsperaDeclarar();
+      esconderAvisoDeclarar();
+      ui.finalizarCancelado = null;
       return;
     }
     /* v82/item 90: ação executada durante a contagem (Usar/Baixar
@@ -5574,11 +5639,27 @@
   /* v87: ao comprar 2, as cartas aparecem primeiro em cima do
      baralho (viradas) e vão para o centro, uma ao lado da outra,
      virando no caminho — 1,25s (v94; ele comparou prévias de
-     0,45 a 2,0s e escolheu 1,25). São clones
-     por cima (pointer-events: none): as cartas de verdade já estão
-     no lugar, tocáveis, então tocar rápido não trava nem atrasa a
-     escolha; escolher na hora remove os clones. Sem animação se a
-     pessoa prefere movimento reduzido. */
+     0,45 a 2,0s e escolheu 1,25). São clones por cima
+     (pointer-events: none).
+     v95/item 110 (pedido dele): as cartas de verdade NÃO aparecem
+     no meio antes do efeito — ficam ocultas e intocáveis durante
+     a descida inteira e só aparecem quando os clones pousam, na
+     mesma posição inclinada, sem salto. Toque/arrasto/mira nesse
+     intervalo não decide nada. O estado ui.compraAnimandoAte faz
+     todo redesenho no meio (presença, giro, reconexão) redesenhar
+     as compradas já ocultas — antes o opacity:0 era só uma classe
+     posta depois do render e um redesenho a perdia, revelando as
+     cartas por baixo dos clones. Sem animação (e cartas direto)
+     se a pessoa prefere movimento reduzido. */
+  var COMPRA_ANIMACAO_MS = 1250;
+  function compraAnimando() {
+    return Date.now() < (ui.compraAnimandoAte || 0);
+  }
+  function pararAnimacaoCompra() {
+    ui.compraAnimandoAte = 0;
+    if (ui.compraAnimacaoTimer) clearTimeout(ui.compraAnimacaoTimer);
+    ui.compraAnimacaoTimer = null;
+  }
   function limparClonesCompra() {
     (ui.compraClones || []).forEach(function (c) {
       if (c.parentNode) c.parentNode.removeChild(c);
@@ -5586,6 +5667,8 @@
     ui.compraClones = null;
     document.querySelectorAll('.compradas .carta-botao.animando-compra')
       .forEach(function (el) { el.classList.remove('animando-compra'); });
+    var bloco = document.querySelector('.compradas.animando-compra');
+    if (bloco) bloco.classList.remove('animando-compra');
   }
   function animarCompraSeRecente(view) {
     var origem = ui.compraOrigem;
@@ -5596,10 +5679,15 @@
     }
     if (!origem) return;
     ui.compraOrigem = null;
-    if (Date.now() - origem.at > 2000) return;
-    if (view.turnPhase !== 'keep' || !view.pendingDraw.length) return;
-    if (window.matchMedia &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (Date.now() - origem.at > 2000 ||
+        view.turnPhase !== 'keep' || !view.pendingDraw.length ||
+        (window.matchMedia &&
+         window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      /* sem efeito: as cartas aparecem direto, nada fica oculto */
+      pararAnimacaoCompra();
+      limparClonesCompra();
+      return;
+    }
     var botoes = Array.prototype.slice.call(
       document.querySelectorAll(
         '.compradas .carta-botao[data-action="escolher-fica"]'));
@@ -5650,12 +5738,21 @@
             opacity: 1, offset: 0.55 },
           { transform: 'translate(0,0) scale(1) rotateY(0deg) ' +
               'rotate(' + (i === 0 ? -3 : 3) + 'deg)', opacity: 1 }
-        ], { duration: 1250, easing: 'cubic-bezier(.2,.9,.25,1.05)',
+        ], { duration: COMPRA_ANIMACAO_MS,
+             easing: 'cubic-bezier(.2,.9,.25,1.05)',
              fill: 'forwards' });
       }
       return clone;
     });
-    setTimeout(limparClonesCompra, 1320);
+    /* pousou: clones somem e as cartas de verdade aparecem no
+       mesmo lugar, já decidíveis (redesenha sem a classe oculta) */
+    if (ui.compraAnimacaoTimer) clearTimeout(ui.compraAnimacaoTimer);
+    ui.compraAnimacaoTimer = setTimeout(function () {
+      ui.compraAnimacaoTimer = null;
+      pararAnimacaoCompra();
+      limparClonesCompra();
+      if (ui.view) render();
+    }, Math.max(0, ui.compraAnimandoAte - Date.now()));
   }
 
   /* v89: ao descartar uma comprada direto (arrasto ou toque na
@@ -5887,6 +5984,10 @@
     /* ---------- mesa: baralho + duas pilhas ---------- */
     var podeComprar = myTurn && view.turnPhase === 'draw' && !view.pendingEffect;
     var keepPhase = myTurn && view.turnPhase === 'keep' && view.pendingDraw.length > 1;
+    /* v95/item 110: durante a descida, compradas ocultas/intocáveis
+       e pilha não mira nem recebe descarte — efeito primeiro. */
+    var compraDescendo = myTurn && view.turnPhase === 'keep' &&
+      view.pendingDraw.length > 0 && compraAnimando();
     var empty0 = view.discards[0].length === 0;
     var empty1 = view.discards[1].length === 0;
     /* v43: escolhendo entre as compradas, a mesa compacta (cartas com
@@ -5911,13 +6012,15 @@
       var podePegar = podeComprar && top != null;
       var proibida = keepPhase && empty0 !== empty1 && cards.length !== 0;
       /* esperando colocação: tocar na pilha permitida coloca a carta */
-      var esperando = keepPhase && ui.keepChoice != null && !proibida;
+      var esperando = keepPhase && !compraDescendo &&
+        ui.keepChoice != null && !proibida;
       /* v89: sem escolha prévia, tocar numa pilha permitida mira o
          descarte nela — a próxima comprada tocada é descartada ali
          e a outra entra na mão sozinha (equivalente por toque do
          arrastar direto para a pilha). Pilha proibida (a outra está
          vazia) não mira nem aceita. */
-      var mirar = keepPhase && ui.keepChoice == null && !proibida;
+      var mirar = keepPhase && !compraDescendo &&
+        ui.keepChoice == null && !proibida;
       var mirando = mirar && ui.descartarPilha === pile;
       /* carta descartada da compra do monte: tocar nela reabre a escolha */
       var topoTroca = !!(view.canRedoKeep && view.canRedoKeep.pile === pile &&
@@ -5963,7 +6066,8 @@
         : null;
       var mirandoDescarte = view.pendingDraw.length > 1 &&
         ui.keepChoice == null && ui.descartarPilha != null;
-      html += '<div class="compradas" role="group" ' +
+      html += '<div class="compradas' +
+        (compraDescendo ? ' animando-compra' : '') + '" role="group" ' +
         'aria-label="Cartas compradas: escolha a que fica com você">' +
         '<div class="compradas-cartas">' +
         view.pendingDraw.map(function (id, idxComprada) {
@@ -5981,6 +6085,7 @@
               '</button>';
           }
           return '<button class="carta-botao' + lado +
+            (compraDescendo ? ' animando-compra' : '') +
             (id === esperandoId ? ' esperando' : '') +
             (mirandoDescarte ? ' esperando descartar-direto' : '') +
             '" data-action="escolher-fica" data-id="' + id +
@@ -5999,8 +6104,10 @@
             '</button>';
         }).join('') + '</div>';
       if (view.pendingDraw.length === 1) {
-        html += '<button class="botao pequeno comprada-ficar" ' +
-          'data-action="confirmar-fica">Ficar com esta carta</button>';
+        if (!compraDescendo) {
+          html += '<button class="botao pequeno comprada-ficar" ' +
+            'data-action="confirmar-fica">Ficar com esta carta</button>';
+        }
       }
       html += '</div>';
     }
@@ -6259,7 +6366,8 @@
           ? '<button class="botao pequeno alerta" data-action="stop">STOP</button>' +
             '<button class="botao pequeno uc" data-action="ultima-chance">' +
             'ÚLTIMA CHANCE</button>' : '') +
-        ((esperandoDeclarar(view) || decidindoFinalizar(view))
+        ((esperandoDeclarar(view) || decidindoFinalizar(view) ||
+            esperandoEfeito(view))
           ? '<button class="botao pequeno' +
             (Date.now() < ui.declararPiscandoAte ? ' piscando' : '') +
             '" data-action="finalizar-jogada">Finalizar jogada</button>'
@@ -6812,7 +6920,10 @@
         'baralho e descem para a frente das outras cartas, uma ao ' +
         'lado da outra e ligeiramente inclinadas, com a pontinha ' +
         'por cima do baralho e das pilhas, sem bloco em ' +
-        'volta — elas ficam ali até você decidir, e puxar a sua ' +
+        'volta. <strong>Durante a descida elas ainda não ' +
+        'aparecem nem dá para tocar nelas</strong> — primeiro o ' +
+        'efeito, depois as cartas aparecem já no lugar para você ' +
+        'decidir. Elas ficam ali até você decidir, e puxar a sua ' +
         'mão para cima cobre as duas sem elas voltarem ao baralho. ' +
         '<strong>Arraste uma delas direto para uma pilha</strong> e ' +
         'pronto: a outra entra na sua mão sozinha, sem precisar ' +
@@ -6857,12 +6968,15 @@
         'acima da mão, com <strong>Usar</strong> e <strong>Agora ' +
         'não</strong> lado a lado: toque em Usar e o efeito acontece ' +
         'na hora (caranguejos abrem uma pilha, peixes compram 1, ' +
-        'tubarão rouba, barcos já começam a outra vez). “Agora não” ' +
-        'dispensa o aviso e entra na contagem que passa a vez; com ' +
-        '<strong>7+ pontos</strong>, a vez espera a sua decisão, ' +
-        'com <strong>Finalizar jogada</strong> junto dos botões de ' +
-        'declarar. Na mão só aparecem botões que dá para usar naquele ' +
-        'momento.') +
+        'tubarão rouba, barcos já começam a outra vez). ' +
+        '<strong>Usou o efeito, não há contagem regressiva</strong>: ' +
+        'a vez espera você tocar em <strong>Finalizar ' +
+        'jogada</strong> — com <strong>7+ pontos</strong>, espera ' +
+        'você decidir entre <strong>STOP</strong>, <strong>ÚLTIMA ' +
+        'CHANCE</strong> e <strong>Finalizar jogada</strong>, sem ' +
+        'piscar nem passar sozinha. “Agora não” é diferente: ' +
+        'dispensa o aviso e entra na contagem que passa a vez. Na ' +
+        'mão só aparecem botões que dá para usar naquele momento.') +
       telaPassoHtml(
         '<span class="tela-com-toque">' + cardImg(55, 'tela-carta') +
         telaToqueHtml() + '</span>' + telaSetaHtml() +
@@ -6884,15 +6998,16 @@
         'Toque na carta que você quer: forma a <strong>contagem de ' +
         '3 segundos</strong> — tocando fora, cancela e você escolhe ' +
         'outra ali mesmo; sem tocar, a carta vai para a sua mão sem ' +
-        'ninguém ver qual foi e a vez passa. Se com ela você ficar ' +
-        'com <strong>7+ pontos</strong>, não há contagem: a vez ' +
-        'espera você decidir entre <strong>STOP</strong>, ' +
-        '<strong>ÚLTIMA CHANCE</strong> e <strong>Finalizar ' +
-        'jogada</strong> (veja “Encerrar a rodada”). Com outra ' +
-        'dupla para baixar e ' +
-        'sem 7+, a faixa <strong>Usar</strong>/<strong>Agora ' +
-        'não</strong> espera a sua decisão, e “Agora não” entra na ' +
-        'contagem.') +
+        'ninguém ver qual foi. Como você usou o efeito, ' +
+        '<strong>não há contagem regressiva</strong>: a vez espera ' +
+        'você tocar em <strong>Finalizar jogada</strong> — com ' +
+        '<strong>7+ pontos</strong>, espera você decidir entre ' +
+        '<strong>STOP</strong>, <strong>ÚLTIMA CHANCE</strong> e ' +
+        '<strong>Finalizar jogada</strong> (veja “Encerrar a ' +
+        'rodada”). Com outra dupla para baixar, a faixa ' +
+        '<strong>Usar</strong>/<strong>Agora não</strong> espera a ' +
+        'sua decisão, e mesmo “Agora não” não entra em contagem: ' +
+        'continua esperando o <strong>Finalizar jogada</strong>.') +
       telaPassoHtml(
         '<span class="tela-pontos">7 pts ⓘ</span>' +
         telaSetaHtml() +
@@ -7006,8 +7121,13 @@
         '<strong>contagem padrão de 3 segundos</strong>, que finaliza ' +
         'por você e passa a vez. Tocar nesses 3 segundos volta à ' +
         'decisão e recomeça essa espera inteira, sem repetir o aviso ' +
-        'do topo. Fora desse momento, não há botão de finalizar: a ' +
-        'vez passa pela contagem. Se ' +
+        'do topo. <strong>Exceção: se você usou o efeito de uma ' +
+        'dupla</strong> (caranguejos, peixes ou tubarão), nada disso ' +
+        'acontece — sem pisco, sem espera e sem contagem final: a ' +
+        'vez fica esperando a sua decisão, e só passa quando você ' +
+        'tocar em <strong>Finalizar jogada</strong> (ou declarar). ' +
+        'Fora desses momentos, não há botão de finalizar: a vez ' +
+        'passa pela contagem. Se ' +
         'alguém declarar ÚLTIMA ' +
         'CHANCE, o aviso fica ' +
         'fixo na tela com o nome de quem declarou, com uma borda em ' +
@@ -8860,7 +8980,21 @@
               width: baralhoEl.width, height: baralhoEl.height,
               at: Date.now() }
           : null;
+        /* v95/item 110: marca a descida ANTES da ação, para o
+           primeiro desenho já nascer com as compradas ocultas;
+           movimento reduzido: sem marca, cartas direto. */
+        pararAnimacaoCompra();
+        if (ui.compraOrigem && !(window.matchMedia &&
+            window.matchMedia('(prefers-reduced-motion: reduce)')
+              .matches)) {
+          ui.compraAnimandoAte = Date.now() + COMPRA_ANIMACAO_MS;
+        }
         doAction({ type: 'drawTwo' });
+        if (compraAnimando() &&
+            !(ui.view && ui.view.turnPhase === 'keep' &&
+              ui.view.pendingDraw.length)) {
+          pararAnimacaoCompra(); // compra não aconteceu: nada oculto
+        }
         break;
       }
       case 'ampliar-recente': {
@@ -8896,6 +9030,7 @@
         render();
         break;
       case 'mirar-descarte': {
+        if (compraAnimando()) break; // v95: efeito primeiro
         /* v89: tocou numa pilha antes de escolher — mira o descarte
            nela (tocar de novo desmira; tocar na outra troca a mira).
            A próxima comprada tocada vai para essa pilha e a outra
@@ -8907,6 +9042,7 @@
         break;
       }
       case 'escolher-fica': {
+        if (compraAnimando()) break; // v95: efeito primeiro
         var tocadaId = Number(id);
         if (ui.descartarPilha != null && ui.view &&
             ui.view.pendingDraw.length > 1 &&
@@ -8931,6 +9067,7 @@
         render();
         break;
       case 'confirmar-fica': {
+        if (compraAnimando()) break; // v95: efeito primeiro
         var keepId = ui.view.pendingDraw.length === 1
           ? ui.view.pendingDraw[0] : ui.keepChoice;
         /* v91: tocar na pilha firma mantendo a posição da tracejada */
@@ -8996,8 +9133,11 @@
         /* "Agora não" entra na contagem comum (v54): limpa um
            eventual cancelamento/respiro para ela começar já no
            render. Com 7+, a espera de decisão (v82) continua como
-           está — dispensar a sugestão não reinicia o ciclo. */
-        if (!(ui.view && podeDeclarar(ui.view))) {
+           está — dispensar a sugestão não reinicia o ciclo. v95:
+           se já usou um efeito nesta vez, dispensar outra dupla
+           NÃO entra em contagem nenhuma: continua esperando o
+           "Finalizar jogada" (usar ≠ agora não). */
+        if (!(ui.view && podeDeclarar(ui.view)) && !ui.efeitoUsado) {
           ui.finalizarCancelado = null;
           if (ui.finalizarRespiro) {
             clearTimeout(ui.finalizarRespiro);
@@ -9043,10 +9183,11 @@
         break;
       case 'devolver-pilha': doAction({ type: 'undoDraw' }); break;
       case 'finalizar-jogada':
-        /* v78/v82: esperando a decisão dos 7+ ou no respiro da
-           contagem comum — passa a vez na hora, sem contagem */
+        /* v78/v82/v95: esperando a decisão dos 7+, no respiro da
+           contagem comum ou depois de usar efeito — passa a vez na
+           hora, sem contagem */
         if (ui.view && (esperandoDeclarar(ui.view) ||
-            decidindoFinalizar(ui.view))) {
+            decidindoFinalizar(ui.view) || esperandoEfeito(ui.view))) {
           pararFinalizacao();
           pararEsperaDeclarar();
           esconderAvisoDeclarar();

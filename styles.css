@@ -423,8 +423,8 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   box-shadow: 0 8px 20px rgba(13, 42, 64, 0.4);
 }
 /* v87: clones da animação de comprar — saem de cima do baralho e vão
-   ao centro virando; por cima de tudo, sem capturar toque (as cartas
-   de verdade já estão no lugar e tocáveis) */
+   ao centro virando; por cima de tudo, sem capturar toque. v95: as
+   cartas de verdade só aparecem quando os clones pousam. */
 .compra-clone {
   position: fixed; z-index: 9; pointer-events: none;
   transform-style: preserve-3d; perspective: 700px;
@@ -436,7 +436,13 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   box-shadow: 0 14px 30px rgba(13, 42, 64, 0.45);
 }
 .compra-clone-verso { transform: rotateY(180deg); background: #062640; }
-.compradas .carta-botao.animando-compra { opacity: 0; }
+/* v95/item 110: durante a descida as cartas reais ficam ocultas
+   e intocáveis (efeito primeiro, cartas depois); a classe vem do
+   desenho, então redesenho no meio não revela nada */
+.compradas.animando-compra { pointer-events: none; }
+.compradas .carta-botao.animando-compra {
+  opacity: 0; pointer-events: none; visibility: hidden;
+}
 /* v46: lugar vazio da carta escolhida — espaço reservado, sem carta,
    só o contorno tracejado, para ficar claro que falta dar destino à
    outra; tocar nele desfaz a escolha */
