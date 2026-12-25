@@ -104,7 +104,9 @@ cifrado. Precisa de **internet nos dispositivos**.
   permite (Android; a página no iPhone não vibra) — some ao arrastar
   ou soltar. **Comprar 2** mostra as cartas saindo de cima do
   baralho e indo ao centro, uma ao lado da outra, virando no
-  caminho, rápido (~0,45s) e sem travar a escolha (versão 87).
+  caminho em 1,25s (versão 94; ele comparou prévias de 0,45 a
+  2,0s e escolheu 1,25) e sem travar a escolha — a carta continua
+  tocável durante a descida.
   As duas cartas compradas **flutuam na frente das outras cartas,
   ligeiramente inclinadas** (-3°/+3°), **sem bloco, fundo, moldura
   nem título** (versão 88, como na prévia aprovada): ficam ali até

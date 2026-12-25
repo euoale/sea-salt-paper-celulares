@@ -1237,9 +1237,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=93 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=94 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=93#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=94#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -3648,7 +3648,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 93</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 94</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3706,7 +3706,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 93</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 94</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4927,7 +4927,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 93</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 94</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5573,7 +5573,8 @@
 
   /* v87: ao comprar 2, as cartas aparecem primeiro em cima do
      baralho (viradas) e vão para o centro, uma ao lado da outra,
-     virando no caminho — rápido (~0,45s), como no vídeo. São clones
+     virando no caminho — 1,25s (v94; ele comparou prévias de
+     0,45 a 2,0s e escolheu 1,25). São clones
      por cima (pointer-events: none): as cartas de verdade já estão
      no lugar, tocáveis, então tocar rápido não trava nem atrasa a
      escolha; escolher na hora remove os clones. Sem animação se a
@@ -5649,12 +5650,12 @@
             opacity: 1, offset: 0.55 },
           { transform: 'translate(0,0) scale(1) rotateY(0deg) ' +
               'rotate(' + (i === 0 ? -3 : 3) + 'deg)', opacity: 1 }
-        ], { duration: 450, easing: 'cubic-bezier(.2,.9,.25,1.05)',
+        ], { duration: 1250, easing: 'cubic-bezier(.2,.9,.25,1.05)',
              fill: 'forwards' });
       }
       return clone;
     });
-    setTimeout(limparClonesCompra, 520);
+    setTimeout(limparClonesCompra, 1320);
   }
 
   /* v89: ao descartar uma comprada direto (arrasto ou toque na
