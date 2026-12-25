@@ -253,6 +253,16 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   overflow-y: auto; padding: 1rem 0.8rem calc(1rem + env(safe-area-inset-bottom));
 }
 .modal.aberto { display: block; }
+/* v59: pop-up centralizado na página (painel do caranguejo) */
+.modal.aberto.modal-centralizado {
+  display: flex; align-items: center; justify-content: center;
+}
+.modal-centralizado .modal-caixa {
+  width: 100%; margin: auto;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
 .modal-caixa {
   background: var(--cartao); color: var(--texto); border-radius: 18px; padding: 1.1rem;
   max-width: 520px; margin: 0 auto;
@@ -405,6 +415,9 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 }
 .mao-topo {
   display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem;
+  /* v59: área livre do bloco sobe/desce igual à alça — o gesto
+     vertical é do bloco, não da rolagem da página */
+  touch-action: none;
 }
 /* v36: pontos da barra da mão tocáveis (abrem o resumo de onde vêm);
    indicação discreta — sublinhado pontilhado e ⓘ — sem virar botão
@@ -455,9 +468,22 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
    sem rótulo; muitas cartas rolam na horizontal, sem quebrar de linha
    nem a barra crescer em altura. */
 .mao-rolavel {
+  position: relative;
   flex-wrap: nowrap; align-items: flex-end;
   overflow-x: auto; padding: 0.55rem 0.3rem 0.45rem;
   -webkit-overflow-scrolling: touch; scrollbar-width: thin;
+  /* v59: gestos na mão são do jogo (reordenar, rolar a fileira,
+     subir/descer o bloco pela área livre) — a rolagem da fileira e
+     das fileiras é feita à mão no código, sem o navegador roubar
+     o gesto no meio */
+  touch-action: none;
+}
+/* v59: barrinha dourada onde a carta arrastada vai encaixar */
+.mao-insercao {
+  position: absolute; width: 4px; border-radius: 999px;
+  background: var(--dourado); pointer-events: none; z-index: 5;
+  box-shadow: 0 0 0 1.5px rgba(13, 42, 64, 0.35),
+    0 0 10px rgba(242, 194, 48, 0.8);
 }
 .mao-rolavel .carta-botao { flex: none; }
 .mao-rolavel .mao-carta { width: min(19vw, 84px); }
@@ -636,10 +662,13 @@ body.arrastando { overflow: hidden; }
 .crab-painel { text-align: center; }
 .crab-painel h2 { margin: 0.1rem 0 0.3rem; }
 .crab-grade {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr));
+  /* v59: cartas centralizadas dentro do painel, mesmo com poucas */
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(66px, 84px));
+  justify-content: center; justify-items: center;
   gap: 0.55rem; max-height: 54vh; overflow-y: auto;
   padding: 0.35rem 0.15rem 0.5rem; margin-top: 0.4rem;
 }
+.crab-grade .crab-carta { width: 100%; }
 .crab-carta { position: relative; }
 .crab-carta .mini-carta { width: 100%; box-shadow: var(--sombra); }
 .crab-carta.selecionada .mini-carta {
@@ -736,7 +765,7 @@ body.arrastando { overflow: hidden; }
   .ampliada-carta { width: min(64vw, 520px); }
   .carta-ampliada-nome { font-size: 1.6rem; }
   .carta-ampliada-acao { font-size: 1.18rem; }
-  .crab-grade { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+  .crab-grade { grid-template-columns: repeat(auto-fit, minmax(84px, 104px)); }
   .chips { gap: 0.55rem; }
   .chip { padding: 0.55rem 1.05rem; font-size: 1.05rem; }
 }

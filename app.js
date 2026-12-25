@@ -534,6 +534,36 @@
           playerColorInfo(cor).name.toLowerCase() + '.');
         return OK;
       }
+      case 'reorderHand': {
+        /* v59: mexer as cartas da própria mão de posição, do jeito que
+           quiser — só as que ainda estão na mão (as baixadas na mesa
+           não mexem). Vale a qualquer momento da rodada, mesmo fora da
+           vez: a ordem é replicada porque é ela que vale no roubo por
+           posição. Única trava: a vítima do roubo, enquanto embaralha
+           e depois de confirmar (posições congeladas p/ quem pega),
+           não reordena pela mão — quem manda na ordem final é o
+           embaralhar dela. Sem registro na faixinha: é arrumação dele. */
+        if (state.phase !== 'playing') {
+          return err('Não há rodada em andamento.');
+        }
+        var peReordena = state.pendingEffect;
+        if (peReordena && peReordena.kind === 'shark' &&
+            peReordena.phase && peReordena.phase !== 'target' &&
+            peReordena.targetId === playerId) {
+          return err('Agora quem manda na ordem da sua mão é o embaralhar.');
+        }
+        var novaOrdem = action.order;
+        if (!Array.isArray(novaOrdem) ||
+            novaOrdem.length !== player.hand.length ||
+            novaOrdem.slice().sort(function (a, b) { return a - b; })
+              .join(',') !==
+            player.hand.slice().sort(function (a, b) { return a - b; })
+              .join(',')) {
+          return err('Reordenar só troca as posições das suas cartas.');
+        }
+        player.hand = novaOrdem.slice();
+        return OK;
+      }
       case 'removePlayer': {
         /* qualquer um pode tirar da sala quem está desconectado (ou a si
            mesmo, ao sair ainda na sala); a tela só oferece nesses casos */
@@ -1176,9 +1206,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=58 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=59 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=58#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=59#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1431,7 +1461,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo estado +
    * mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var PROTO = 24; // 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar); 23: código de 3 caracteres trocável pela ↻
+  var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
     var copy = cloneJson(state);
@@ -1850,6 +1880,10 @@
        chave da contagem cancelada por toque sem desfazer */
     finalizando: null,
     finalizarCancelado: null,
+    /* toque em área livre do bloco da mão durante a contagem (v59):
+       espera para saber se é toque (cancela a contagem) ou arrasto
+       vertical (sobe/desce o bloco, contagem continua, igual à alça) */
+    contagemToqueLivre: null,
     /* respiro depois de cancelar a contagem por toque (v54, sem botão
        "Finalizar jogada"): timer que recomeça a contagem sozinho se
        ele não declarar nem baixar dupla — a vez nunca trava sem saída */
@@ -2087,7 +2121,7 @@
   }
 
   /* ---------- modal ---------- */
-  function openModal(html, ehRoubo) {
+  function openModal(html, ehRoubo, centralizado) {
     if (ui.rouboAtual && !ehRoubo) {
       ui.rouboAvisos.unshift(ui.rouboAtual); // volta para a fila
       ui.rouboAtual = null;
@@ -2097,6 +2131,9 @@
     var balao = document.querySelector('.pontos-balao');
     if (balao) balao.remove();
     $modal.innerHTML = '<div class="modal-caixa">' + html + '</div>';
+    /* v59: painel do caranguejo centralizado na página (vertical e
+       horizontal), não lá no topo */
+    $modal.classList.toggle('modal-centralizado', !!centralizado);
     $modal.classList.add('aberto');
   }
   function closeModal() {
@@ -2106,6 +2143,7 @@
     ui.rouboAtual = null;
     stopScanner();
     $modal.classList.remove('aberto');
+    $modal.classList.remove('modal-centralizado');
     $modal.innerHTML = '';
     /* aviso de roubo enfileirado aparece assim que o pop-up atual fecha
        (no próximo instante, para não atropelar outro pop-up que o mesmo
@@ -2475,14 +2513,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 58.');
+            'recarregar a página — todos precisam estar na versão 59.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 58).' }).then(function (t) {
+                'entrar na sala (versão 59).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2824,7 +2862,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 58 — versões antigas não entram na mesma partida.' +
+              'versão 59 — versões antigas não entram na mesma partida.' +
               (savedGameV18() || savedLegacyGame()
                 ? ' Sua partida salva continua guardada neste dispositivo.'
                 : '') + '</p>' +
@@ -3360,7 +3398,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 58</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 59</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3421,7 +3459,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + continueHtml + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 58</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 59</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4601,7 +4639,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 58</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 59</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5368,6 +5406,19 @@
        sessão); arrastando para baixo, volta à fileira única. */
     if (myTable.length || view.yourHand.length) {
       var podeArrastarMao = myTurn && view.turnPhase === 'action' && !view.pendingEffect;
+      /* v59: reordenar a mão arrastando vale a qualquer momento da
+         rodada (mesmo fora da vez), só com as cartas ainda na mão —
+         as baixadas não têm arrasto. Fora da fase de ação o arrasto
+         é só de reordenar e nasce "pegando" a carta (para cima na
+         fileira recolhida, para o lado na expandida), para a rolagem
+         da fileira/fileiras continuar no gesto de sempre. A vítima do
+         roubo, embaralhando ou já confirmada, não reordena pela mão:
+         a ordem final é a do embaralhar dela. */
+      var peMao = view.pendingEffect;
+      var podeReordenar = view.phase === 'playing' &&
+        view.yourHand.length > 1 &&
+        !(peMao && peMao.kind === 'shark' && peMao.phase &&
+          peMao.phase !== 'target' && peMao.targetId === view.youId);
       html += '<div class="mao mao-rolavel"' +
         (ui.maoExpandida && ui.maoAltura
           ? ' style="height:' + Math.round(ui.maoAltura) + 'px"' : '') +
@@ -5393,7 +5444,12 @@
                 ' (última carta juntada à sua mão)' : '') +
             '" data-drop="carta" data-carta="' + id +
             '" data-longpress-card="' + id + '"' +
-            (podeArrastarMao ? ' data-drag="mao" data-drag-ok="1"' : '') +
+            (podeArrastarMao
+              ? ' data-drag="mao" data-drag-ok="1"'
+              : podeReordenar
+                ? ' data-drag="mao" data-drag-ok="1"' +
+                  ' data-drag-modo="reordenar"'
+                : '') +
             '>' + cardImg(id, 'mao-carta') + '</button>';
       }).join('') + '</div>';
     } else {
@@ -5828,7 +5884,7 @@
         (cards.length === 1 ? ' carta' : ' cartas') + '</h2>' +
         contagem +
         '<div class="crab-grade">' + grade + '</div>' +
-        '</div>');
+        '</div>', false, true);
       return;
     }
     var acao = crabMine
@@ -5973,7 +6029,8 @@
         '<span class="tela-selo-botao tela-selo-agora">Agora não</span>' +
         '</span>',
         'Baixar uma dupla',
-        'Arraste uma carta sobre a outra na sua mão, ou toque nas ' +
+        'Arraste uma carta sobre o <strong>centro</strong> da outra ' +
+        'na sua mão, ou toque nas ' +
         'duas — com o par selecionado aparece o botão <strong>Baixar ' +
         'dupla</strong>. Se você tiver uma dupla, aparece uma faixa ' +
         'acima da mão, com <strong>Usar</strong> e <strong>Agora ' +
@@ -6034,11 +6091,24 @@
         'Ver todas as suas cartas',
         'Com muitas cartas, a sua mão rola para o lado. Para ver ' +
         'todas de uma vez, <strong>arraste para cima</strong> a ' +
-        'alçazinha no topo do bloco <strong>“Sua mão”</strong>: o ' +
-        'bloco cresce acompanhando o dedo e as cartas se ' +
+        'alçazinha no topo do bloco <strong>“Sua mão”</strong> — ou ' +
+        'qualquer <strong>área livre do bloco</strong> (fundo, ' +
+        'espaços entre as cartas), desde que não comece numa carta: ' +
+        'o bloco cresce acompanhando o dedo e as cartas se ' +
         '<strong>realocam em fileiras</strong> no espaço aberto. ' +
         'Arraste para baixo para recolher de volta à fileira única — ' +
-        'ou só <strong>toque na alça</strong> para abrir e fechar. ' +
+        'ou só <strong>toque na alça ou numa área livre</strong> ' +
+        'para abrir e fechar. ' +
+        'Para <strong>mudar uma carta de posição</strong> na sua ' +
+        'mão, arraste a carta e solte onde a <strong>barrinha ' +
+        'dourada</strong> mostrar o encaixe — nas bordas, nos vãos ' +
+        'ou nas pontas; no centro do par, baixa a dupla. Só as ' +
+        'cartas ainda na mão mexem: as <strong>baixadas não</strong>. ' +
+        'Na fileira recolhida, pegue a carta arrastando para ' +
+        'cima/baixo (para o lado rola a fileira); na mão aberta, ' +
+        'pegue arrastando para o lado (para cima/baixo rola as ' +
+        'fileiras). A ordem que você deixar é a que vale se ' +
+        'roubarem de você por posição. ' +
         'Se você ficar <strong>8 segundos sem tocar nem mexer na ' +
         'tela</strong>, o bloco <strong>abaixa devagar sozinho</strong> ' +
         'até o tamanho original — mesmo que você tenha aumentado só ' +
@@ -6329,25 +6399,62 @@
     var precisa = els.cartas.scrollHeight || lim.base + 120;
     aplicarMao(true, Math.min(Math.max(precisa, lim.base + 40), lim.teto));
   }
+  /* v59: qualquer área livre do bloco da mão — fundo, espaços entre
+     cartas, "Sua mão", área dos pontos — sobe/desce o bloco igual à
+     alça, desde que o arrasto não comece numa carta (carta é da
+     carta: reordenar/baixar dupla/segurar). Botões de ação e a faixa
+     da dupla não entram; nos pontos, toque abre o resumo e só o
+     arrasto vertical mexe o bloco. Toque simples em área livre
+     alterna, como a alça. */
+  function areaLivreMao(ev) {
+    if (!ev.target.closest) return null;
+    var bloco = ev.target.closest('.mao-fixa');
+    if (!bloco) return null;
+    if (ev.target.closest('.carta-botao, .sugestao-dupla, ' +
+        '.pontos-balao')) return null;
+    var botao = ev.target.closest('button');
+    if (botao && !botao.classList.contains('mao-pontos') &&
+        !botao.classList.contains('mao-alca')) return null;
+    return { bloco: bloco, alternar: !botao };
+  }
   document.addEventListener('pointerdown', function (ev) {
     var alca = ev.target.closest ? ev.target.closest('.mao-alca') : null;
-    if (!alca) return;
+    var livre = alca ? null : areaLivreMao(ev);
+    if (!alca && !livre) return;
     var els = maoElementos();
     if (!els.cartas) return;
     var lim = maoLimites(els.cartas, els.bloco);
     maoDrag = {
-      pointerId: ev.pointerId, startY: ev.clientY,
+      pointerId: ev.pointerId, startX: ev.clientX, startY: ev.clientY,
       startAltura: els.cartas.offsetHeight || ui.maoAltura || lim.base,
-      base: lim.base, teto: lim.teto, altura: null, moveu: false
+      startScrollLeft: els.cartas.scrollLeft || 0,
+      base: lim.base, teto: lim.teto, altura: null, moveu: false,
+      livre: !!livre, alternar: !!(livre && livre.alternar), modo: null
     };
-    try { alca.setPointerCapture(ev.pointerId); } catch (e) { /* ok */ }
+    try { (alca || livre.bloco).setPointerCapture(ev.pointerId); }
+    catch (e) { /* ok */ }
   });
   document.addEventListener('pointermove', function (ev) {
     if (!maoDrag || ev.pointerId !== maoDrag.pointerId) return;
+    var dx = ev.clientX - maoDrag.startX;
     var dy = maoDrag.startY - ev.clientY; // para cima = positivo
-    if (Math.abs(dy) > 4) maoDrag.moveu = true;
-    if (!maoDrag.moveu) return;
+    if (!maoDrag.modo) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) <= 4) return;
+      /* área livre: gesto para o lado rola a fileira recolhida como
+         sempre; gesto vertical sobe/desce o bloco. Na alça, é sempre
+         subir/descer. */
+      maoDrag.modo = maoDrag.livre && Math.abs(dx) > Math.abs(dy)
+        ? 'rolar' : 'redimensionar';
+      maoDrag.moveu = true;
+    }
     ev.preventDefault();
+    var els = maoElementos();
+    if (maoDrag.modo === 'rolar') {
+      if (els.cartas && !ui.maoExpandida) {
+        els.cartas.scrollLeft = maoDrag.startScrollLeft - dx;
+      }
+      return;
+    }
     var altura = Math.min(Math.max(maoDrag.startAltura + dy,
       maoDrag.base), maoDrag.teto);
     maoDrag.altura = altura;
@@ -6359,8 +6466,21 @@
     if (!maoDrag || ev.pointerId !== maoDrag.pointerId) return;
     var drag = maoDrag;
     maoDrag = null;
-    if (!drag.moveu) return; // foi toque: o clique alterna
+    if (!drag.moveu) {
+      /* toque simples em área livre alterna, como a alça — menos se
+         foi o toque que cancela a contagem de finalizar (aí quem
+         resolve é o toque na tela, sem alternar junto) */
+      if (drag.livre && drag.alternar && ev.type === 'pointerup' &&
+          !ui.contagemToqueLivre &&
+          !(ui.contagemToqueLivreCancelouAte &&
+            Date.now() < ui.contagemToqueLivreCancelouAte)) {
+        ui.suppressClickUntil = Date.now() + 400;
+        alternarMao();
+      }
+      return;
+    }
     ui.suppressClickUntil = Date.now() + 400;
+    if (drag.modo === 'rolar') return; // rolou a fileira, bloco fica
     /* soltou no tamanho original: recolhe de vez; qualquer aumento
        acima dele fica na altura e volta sozinho após 8s (v57) */
     if (drag.altura == null || drag.altura <= drag.base) {
@@ -6422,8 +6542,125 @@
     return el && el.closest ? el.closest('[data-drop]') : null;
   }
 
+  /* v59: reordenar a mão arrastando a carta. Regra do conflito com
+     baixar dupla: soltar no CENTRO da carta do par baixa a dupla,
+     como hoje; soltar nas bordas, nos vãos entre cartas ou nas
+     pontas reordena — a barrinha dourada mostra onde vai encaixar.
+     Fora da fase de ação (modo 'reordenar') não há dupla para baixar
+     e o gesto nasce pegando a carta: na fileira recolhida, arrastar
+     para cima/baixo pega e para o lado rola a fileira; na mão
+     expandida, arrastar para o lado pega e para cima/baixo rola as
+     fileiras. As baixadas não têm arrasto e não mexem. */
+  function botoesMao() {
+    return Array.prototype.slice.call(
+      document.querySelectorAll('.mao-rolavel .carta-botao[data-carta]'));
+  }
+  /* onde a carta encaixaria se soltasse aqui: índice na mão + a
+     fileira (p/ desenhar a barrinha), ou null fora da área da mão */
+  function insercaoMao(x, y) {
+    var cartasEl = document.querySelector('.mao-rolavel');
+    if (!cartasEl) return null;
+    var cr = cartasEl.getBoundingClientRect();
+    if (x < cr.left - 10 || x > cr.right + 10 ||
+        y < cr.top - 10 || y > cr.bottom + 10) return null;
+    var botoes = botoesMao();
+    if (!botoes.length) return null;
+    var rects = botoes.map(function (b) { return b.getBoundingClientRect(); });
+    var fileiras = [];
+    rects.forEach(function (r, i) {
+      var f = fileiras[fileiras.length - 1];
+      if (!f || Math.abs(r.top - f.top) > r.height / 2) {
+        f = { top: r.top, bottom: r.bottom, itens: [] };
+        fileiras.push(f);
+      }
+      f.itens.push(i);
+      f.bottom = Math.max(f.bottom, r.bottom);
+    });
+    var fileira = fileiras[0];
+    fileiras.forEach(function (f) { if (y >= f.top) fileira = f; });
+    var idx = fileira.itens[fileira.itens.length - 1] + 1;
+    for (var k = 0; k < fileira.itens.length; k++) {
+      var r = rects[fileira.itens[k]];
+      if (x < r.left + r.width / 2) { idx = fileira.itens[k]; break; }
+    }
+    return { index: idx, cartasEl: cartasEl, rects: rects,
+      fileira: fileira, containerRect: cr };
+  }
+  function mostrarInsercao(ins) {
+    var drag = dragState;
+    if (!drag) return;
+    if (!ins) {
+      if (drag.insercaoEl) drag.insercaoEl.style.display = 'none';
+      drag.insercao = null;
+      return;
+    }
+    if (!drag.insercaoEl) {
+      drag.insercaoEl = document.createElement('div');
+      drag.insercaoEl.className = 'mao-insercao';
+      drag.insercaoEl.setAttribute('aria-hidden', 'true');
+      ins.cartasEl.appendChild(drag.insercaoEl);
+    }
+    var el = drag.insercaoEl;
+    if (el.parentNode !== ins.cartasEl) ins.cartasEl.appendChild(el);
+    var x = ins.index < ins.rects.length
+      ? ins.rects[ins.index].left - 5
+      : ins.rects[ins.rects.length - 1].right + 5;
+    el.style.display = '';
+    el.style.left = Math.round(x - ins.containerRect.left +
+      ins.cartasEl.scrollLeft - 2) + 'px';
+    el.style.top = Math.round(ins.fileira.top - ins.containerRect.top +
+      ins.cartasEl.scrollTop) + 'px';
+    el.style.height = Math.round(ins.fileira.bottom - ins.fileira.top) + 'px';
+    drag.insercao = ins.index;
+  }
+  /* centro da carta do par = baixar dupla (só na fase de ação) */
+  function duoNoCentro(drag, x, y) {
+    if (drag.modo === 'reordenar') return null;
+    var alvo = alvoSobDedo(x, y);
+    if (!alvo || alvo.getAttribute('data-drop') !== 'carta' ||
+        !dropValido(drag, alvo)) return null;
+    var r = alvo.getBoundingClientRect();
+    var margem = r.width * 0.27;
+    return x >= r.left + margem && x <= r.right - margem &&
+      y >= r.top && y <= r.bottom ? alvo : null;
+  }
+  /* perto da borda da área da mão, a fileira rola sozinha para dar
+     para soltar a carta mais longe sem soltar o dedo */
+  function autoRolarMao() {
+    var drag = dragState;
+    if (!drag || !drag.ativo || drag.kind !== 'mao') return;
+    var cartasEl = document.querySelector('.mao-rolavel');
+    if (!cartasEl) return;
+    var cr = cartasEl.getBoundingClientRect();
+    var rolou = false;
+    if (cartasEl.scrollWidth > cartasEl.clientWidth) {
+      if (drag.lastX < cr.left + 38 && cartasEl.scrollLeft > 0) {
+        cartasEl.scrollLeft -= 9; rolou = true;
+      } else if (drag.lastX > cr.right - 38 &&
+          cartasEl.scrollLeft < cartasEl.scrollWidth - cartasEl.clientWidth) {
+        cartasEl.scrollLeft += 9; rolou = true;
+      }
+    }
+    if (ui.maoExpandida &&
+        cartasEl.scrollHeight > cartasEl.clientHeight) {
+      if (drag.lastY < cr.top + 38 && cartasEl.scrollTop > 0) {
+        cartasEl.scrollTop -= 9; rolou = true;
+      } else if (drag.lastY > cr.bottom - 38 &&
+          cartasEl.scrollTop < cartasEl.scrollHeight - cartasEl.clientHeight) {
+        cartasEl.scrollTop += 9; rolou = true;
+      }
+    }
+    if (rolou && !drag.duoAlvo) {
+      mostrarInsercao(insercaoMao(drag.lastX, drag.lastY));
+    }
+  }
+
   function encerrarArrasto() {
     if (dragState && dragState.ghost) dragState.ghost.remove();
+    if (dragState && dragState.insercaoEl) dragState.insercaoEl.remove();
+    if (dragState && dragState.autoTimer) {
+      clearInterval(dragState.autoTimer);
+    }
     if (dragState && dragState.origem) {
       dragState.origem.classList.remove('arrastando-origem');
     }
@@ -6432,9 +6669,37 @@
     dragState = null;
   }
 
-  function soltarCarta(drag, alvo) {
+  function soltarCarta(drag, alvo, x, y) {
     var view = ui.view;
-    if (!view || !dropValido(drag, alvo)) return;
+    if (!view) return;
+    if (drag.kind === 'mao') {
+      /* centro do par baixa a dupla; pilha devolve a recém-pega;
+         bordas/vãos/pontas da mão reordenam (v59) */
+      var duo = duoNoCentro(drag, x, y);
+      if (duo) {
+        doAction({ type: 'playDuo',
+          cards: [drag.id, Number(duo.getAttribute('data-carta'))] });
+        return;
+      }
+      if (alvo && alvo.getAttribute('data-drop') === 'pilha' &&
+          dropValido(drag, alvo)) {
+        doAction({ type: 'undoDraw' });
+        return;
+      }
+      var ins = insercaoMao(x, y);
+      if (!ins) return;
+      var atual = view.yourHand.indexOf(drag.id);
+      if (atual === -1 || ins.index === atual ||
+          ins.index === atual + 1) return; // soltou onde já estava
+      var ordem = view.yourHand.filter(function (id) {
+        return id !== drag.id;
+      });
+      ordem.splice(ins.index > atual ? ins.index - 1 : ins.index,
+        0, drag.id);
+      doAction({ type: 'reorderHand', order: ordem });
+      return;
+    }
+    if (!dropValido(drag, alvo)) return;
     var tipo = alvo.getAttribute('data-drop');
     if (drag.kind === 'descarte' && tipo === 'mao') {
       doAction({ type: 'takeDiscard', pile: drag.pile });
@@ -6449,11 +6714,6 @@
       var fica = view.pendingDraw.filter(function (id) { return id !== drag.id; })[0];
       doAction({ type: 'keepCard', cardId: fica,
         pile: Number(alvo.getAttribute('data-pile')) });
-    } else if (drag.kind === 'mao' && tipo === 'pilha') {
-      doAction({ type: 'undoDraw' });
-    } else if (drag.kind === 'mao' && tipo === 'carta') {
-      doAction({ type: 'playDuo',
-        cards: [drag.id, Number(alvo.getAttribute('data-carta'))] });
     } else if (drag.kind === 'embaralhar' && tipo === 'posicao') {
       trocarPosicoesEmbaralhar(drag.id,
         Number(alvo.getAttribute('data-posicao')));
@@ -6492,12 +6752,15 @@
     var img = el.querySelector('img');
     dragState = {
       kind: el.getAttribute('data-drag'),
+      modo: el.getAttribute('data-drag-modo'),
       id: el.getAttribute('data-id') != null ? Number(el.getAttribute('data-id')) : null,
       pile: el.getAttribute('data-pile') != null ? Number(el.getAttribute('data-pile')) : null,
       origem: el,
       imgSrc: img ? img.src : null,
       startX: ev.clientX, startY: ev.clientY,
-      ativo: false, ghost: null, pointerId: ev.pointerId
+      lastX: ev.clientX, lastY: ev.clientY,
+      ativo: false, rolando: false, ghost: null, pointerId: ev.pointerId,
+      insercao: null, insercaoEl: null, duoAlvo: null, autoTimer: null
     };
   });
 
@@ -6512,6 +6775,30 @@
     var dy = ev.clientY - dragState.startY;
     if (!dragState.ativo) {
       if (dx * dx + dy * dy < 64) return; // ainda é toque
+      /* v59, fora da fase de ação: o gesto de rolar a mão continua
+         rolando (para o lado na fileira recolhida, para cima/baixo
+         nas fileiras expandidas); o gesto de pegar a carta é o
+         contrário e vira arrasto de reordenar */
+      if (dragState.modo === 'reordenar' && !dragState.rolando) {
+        var pegou = ui.maoExpandida
+          ? Math.abs(dx) > Math.abs(dy)
+          : Math.abs(dy) > Math.abs(dx);
+        if (!pegou) dragState.rolando = true;
+      }
+      if (dragState.rolando) {
+        ev.preventDefault();
+        var cartasEl = document.querySelector('.mao-rolavel');
+        if (cartasEl) {
+          if (ui.maoExpandida) {
+            cartasEl.scrollTop -= ev.clientY - dragState.lastY;
+          } else {
+            cartasEl.scrollLeft -= ev.clientX - dragState.lastX;
+          }
+        }
+        dragState.lastX = ev.clientX;
+        dragState.lastY = ev.clientY;
+        return;
+      }
       dragState.ativo = true;
       document.body.classList.add('arrastando');
       dragState.origem.classList.add('arrastando-origem');
@@ -6524,8 +6811,13 @@
         dragState.ghost = ghost;
       }
       destacarAlvos(dragState);
+      if (dragState.kind === 'mao') {
+        dragState.autoTimer = setInterval(autoRolarMao, 50);
+      }
     }
     ev.preventDefault();
+    dragState.lastX = ev.clientX;
+    dragState.lastY = ev.clientY;
     if (dragState.ghost) {
       dragState.ghost.style.left = ev.clientX + 'px';
       dragState.ghost.style.top = ev.clientY + 'px';
@@ -6534,7 +6826,23 @@
     document.querySelectorAll('.alvo-hover').forEach(function (el) {
       if (el !== alvo) el.classList.remove('alvo-hover');
     });
-    if (alvo && dropValido(dragState, alvo)) alvo.classList.add('alvo-hover');
+    if (dragState.kind === 'mao') {
+      /* centro do par destaca a dupla; fora dele, a barrinha de
+         encaixe da reordenação; pilha de devolver destaca como hoje */
+      dragState.duoAlvo = duoNoCentro(dragState, ev.clientX, ev.clientY);
+      if (dragState.duoAlvo) {
+        dragState.duoAlvo.classList.add('alvo-hover');
+        mostrarInsercao(null);
+      } else if (alvo && alvo.getAttribute('data-drop') === 'pilha' &&
+          dropValido(dragState, alvo)) {
+        alvo.classList.add('alvo-hover');
+        mostrarInsercao(null);
+      } else {
+        mostrarInsercao(insercaoMao(ev.clientX, ev.clientY));
+      }
+    } else if (alvo && dropValido(dragState, alvo)) {
+      alvo.classList.add('alvo-hover');
+    }
   }, { passive: false });
 
   function fimArrasto(ev) {
@@ -6547,8 +6855,12 @@
       ui.suppressClickUntil = Date.now() + 400;
       var alvo = ev.type === 'pointerup' ? alvoSobDedo(ev.clientX, ev.clientY) : null;
       encerrarArrasto();
-      if (alvo) soltarCarta(drag, alvo);
+      if (ev.type === 'pointerup') {
+        soltarCarta(drag, alvo, ev.clientX, ev.clientY);
+      }
     } else {
+      /* rolou a fileira/fileiras: o clique que vem depois não seleciona */
+      if (drag.rolando) ui.suppressClickUntil = Date.now() + 400;
       encerrarArrasto();
     }
   }
@@ -6634,10 +6946,41 @@
        "Como jogar" (v56) não cancelam a contagem */
     if (ev.target.closest &&
         ev.target.closest('.mao-alca, #titulo-botao, #titulo-popup')) return;
+    /* v59: área livre do bloco da mão — toque simples continua
+       cancelando a contagem, mas arrasto vertical sobe/desce o bloco
+       sem cancelar, igual à alça; decide no movimento/soltar */
+    if (areaLivreMao(ev)) {
+      ui.contagemToqueLivre = { pointerId: ev.pointerId,
+        startX: ev.clientX, startY: ev.clientY };
+      return;
+    }
     ev.preventDefault();
     ev.stopPropagation();
     desfazerFinalizacao();
   }, true);
+  document.addEventListener('pointermove', function (ev) {
+    var pendente = ui.contagemToqueLivre;
+    if (!pendente || ev.pointerId !== pendente.pointerId) return;
+    var dx = ev.clientX - pendente.startX;
+    var dy = ev.clientY - pendente.startY;
+    /* virou arrasto vertical do bloco: a contagem segue */
+    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+      ui.contagemToqueLivre = null;
+    }
+  }, true);
+  function fimToqueLivreContagem(ev) {
+    var pendente = ui.contagemToqueLivre;
+    if (!pendente || ev.pointerId !== pendente.pointerId) return;
+    ui.contagemToqueLivre = null;
+    if (ev.type !== 'pointerup' || !ui.finalizando) return;
+    /* foi toque (ou rolagem para o lado): cancela como toque na tela,
+       sem alternar o bloco junto */
+    ui.suppressClickUntil = Date.now() + 400;
+    ui.contagemToqueLivreCancelouAte = Date.now() + 400;
+    desfazerFinalizacao();
+  }
+  document.addEventListener('pointerup', fimToqueLivreContagem, true);
+  document.addEventListener('pointercancel', fimToqueLivreContagem, true);
   document.addEventListener('keydown', function (ev) {
     if (ev.key === 'Escape' && $modal.classList.contains('aberto')) {
       closeModal();

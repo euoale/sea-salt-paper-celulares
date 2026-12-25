@@ -47,7 +47,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **58**; quem estiver numa versão antiga
+   anterior. A versão atual é a **59**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -57,10 +57,20 @@ cifrado. Precisa de **internet nos dispositivos**.
   As duplas baixadas (menores) e as cartas da mão ficam **na mesma
   fileira**, alinhadas pela base, sem rótulo; se forem muitas cartas, a
   fileira rola para o lado. Arrastando **para cima** a alçazinha no
-  topo do bloco "Sua mão", ele cresce acompanhando o dedo e as cartas
+  topo do bloco "Sua mão" — ou qualquer **área livre do bloco**
+  (fundo, espaços entre as cartas), desde que não comece numa carta —,
+  ele cresce acompanhando o dedo e as cartas
   se **realocam em fileiras** no espaço aberto, para ver todas de uma
-  vez; arrastando para baixo (ou tocando na alça) recolhe à fileira
-  única. Expandida — mesmo que só um pouquinho acima do original —,
+  vez; arrastando para baixo (ou tocando na alça ou numa área livre)
+  recolhe à fileira única. Dá para **mudar as cartas da mão de
+  posição** arrastando a carta e soltando onde a **barrinha dourada**
+  mostra o encaixe (bordas, vãos e pontas; no **centro do par**,
+  baixa a dupla) — só as cartas ainda na mão, as baixadas não mexem,
+  e a ordem deixada é a que vale no roubo por posição (replicada;
+  protocolo 25, todos recarregam para a versão 59). Na fileira
+  recolhida, pega-se a carta arrastando para cima/baixo (para o lado
+  rola a fileira); na mão aberta, pegando para o lado (para
+  cima/baixo rola as fileiras). Expandida — mesmo que só um pouquinho acima do original —,
   se ficar **8 segundos sem nenhum toque/movimento na tela**, o
   bloco **abaixa devagar sozinho** até o tamanho original; com o
   dedo encostado na tela, mesmo parado, ele não
@@ -136,8 +146,9 @@ cifrado. Precisa de **internet nos dispositivos**.
   o nome (tipo e cor) e o que a dupla dela faz. **Não pode olhar as
   pilhas de descarte: só a carta do topo é visível.** A exceção é a dupla
   de caranguejos: segure numa pilha e ela já abre mostrando **todas as
-  cartas dela juntas** num painel (a outra pilha fica fechada, só com o
-  topo visível). Toque na carta que você quer: forma a **contagem de 3
+  cartas dela juntas** num painel **centralizado na tela**, com a
+  grade de cartas centralizada dentro dele (a outra pilha fica
+  fechada, só com o topo visível). Toque na carta que você quer: forma a **contagem de 3
   segundos** — tocando fora, cancela e dá para escolher outra ali mesmo;
   sem tocar, a carta vai para a sua mão sem mostrar aos outros, o resto
   volta na mesma ordem e a vez passa (se ficar com 7+, entra a contagem
