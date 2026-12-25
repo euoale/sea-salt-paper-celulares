@@ -995,10 +995,10 @@
   }
 
   /* Roubo concluído contra mim entre o estado anterior e o novo (v37,
-     item 28): só a vítima recebe o aviso, com a carta certa — quem roubou
-     já vê a carta marcada na mão dele e os demais não veem qual foi.
-     Detecta pela ação sharkSteal replicada ou por snapshot que chegue
-     com o roubo já concluído (ex.: ele estava reconectando). */
+     item 28): só a vítima recebe o aviso, com a carta certa; os demais
+     não veem qual foi. Detecta pela ação sharkSteal replicada ou por
+     snapshot que chegue com o roubo já concluído (ex.: ele estava
+     reconectando). */
   function stolenFromMe(prev, state, myId, cause) {
     if (!prev || !state || !myId || !cause || cause.kind === 'genesis') {
       return null;
@@ -1018,7 +1018,35 @@
     });
     if (saiu.length !== 1) return null;
     if (playerCards(ladrao).indexOf(saiu[0]) === -1) return null;
-    return { cardId: saiu[0], thiefId: ladrao.id, thiefName: ladrao.name };
+    return { kind: 'perdi', cardId: saiu[0], thiefId: ladrao.id,
+      thiefName: ladrao.name };
+  }
+
+  /* Roubo concluído por mim entre o estado anterior e o novo (v69,
+     item 73): só quem roubou recebe o aviso da carta adquirida, no
+     mesmo pop-up da vítima — os demais não veem qual foi. Mesma
+     detecção do stolenFromMe (ação replicada ou snapshot). */
+  function stolenByMe(prev, state, myId, cause) {
+    if (!prev || !state || !myId || !cause || cause.kind === 'genesis') {
+      return null;
+    }
+    var pe = prev.pendingEffect;
+    if (!pe || pe.kind !== 'shark' || pe.phase !== 'pick' ||
+        pe.playerId !== myId || pe.targetId === myId) return null;
+    if (cause.kind === 'action' &&
+        (!cause.action || cause.action.type !== 'sharkSteal' ||
+         cause.actor !== myId)) return null;
+    var vitimaAntes = findPlayer(prev, pe.targetId);
+    var vitima = findPlayer(state, pe.targetId);
+    var eu = findPlayer(state, myId);
+    if (!vitimaAntes || !vitima || !eu) return null;
+    var saiu = vitimaAntes.hand.filter(function (id) {
+      return vitima.hand.indexOf(id) === -1;
+    });
+    if (saiu.length !== 1) return null;
+    if (playerCards(eu).indexOf(saiu[0]) === -1) return null;
+    return { kind: 'peguei', cardId: saiu[0], victimId: vitima.id,
+      victimName: vitima.name };
   }
 
   function markConnected(state, playerId, connected) {
@@ -1207,9 +1235,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=68 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=69 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=68#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=69#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1766,7 +1794,7 @@
     createGame: createGame, applyAction: applyAction, viewFor: viewFor,
     markConnected: markConnected, allCardCount: allCardCount,
     playerPoints: playerPoints, sharkTargets: sharkTargets,
-    stolenFromMe: stolenFromMe,
+    stolenFromMe: stolenFromMe, stolenByMe: stolenByMe,
     BROKERS: BROKERS, bytesToB64url: bytesToB64url, b64urlToBytes: b64urlToBytes,
     encodeInvite: encodeInvite, decodeInvite: decodeInvite, inviteUrl: inviteUrl,
     deriveTopics: deriveTopics, importRoomKey: importRoomKey,
@@ -1901,6 +1929,9 @@
        fila para não perder o aviso se outro pop-up estiver aberto */
     rouboAvisos: [],
     rouboAtual: null,
+    /* v69: o aviso da carta adquirida (ladrão) some sozinho depois de
+       alguns segundos se ele não tocar; o da vítima espera o toque */
+    rouboTimer: null,
     /* pop-up "de onde vêm seus pontos" aberto (só interface): tocar nos
        pontos da barra da mão abre; se os pontos mudarem com ele aberto,
        o conteúdo se atualiza no redesenho */
@@ -2171,7 +2202,14 @@
   }
 
   /* ---------- modal ---------- */
+  function pararTimerRoubo() {
+    if (ui.rouboTimer) {
+      clearTimeout(ui.rouboTimer);
+      ui.rouboTimer = null;
+    }
+  }
   function openModal(html, ehRoubo, centralizado) {
+    pararTimerRoubo();
     if (ui.rouboAtual && !ehRoubo) {
       ui.rouboAvisos.unshift(ui.rouboAtual); // volta para a fila
       ui.rouboAtual = null;
@@ -2190,9 +2228,11 @@
     $modal.classList.add('aberto');
   }
   function closeModal() {
+    pararTimerRoubo();
     pararCrabSel();
     ui.conviteAberto = false;
     ui.pontosAberto = false;
+    var eraPeguei = !!(ui.rouboAtual && ui.rouboAtual.kind === 'peguei');
     ui.rouboAtual = null;
     stopScanner();
     $modal.classList.remove('aberto');
@@ -2202,24 +2242,45 @@
        (no próximo instante, para não atropelar outro pop-up que o mesmo
        toque esteja abrindo) */
     setTimeout(maybeOpenRoubo, 0);
+    /* v69: fechou o aviso da carta adquirida, a contagem de finalizar
+       que estava segurada atrás dele pode começar (redesenho) */
+    if (eraPeguei) setTimeout(function () { if (ui.view) render(); }, 0);
+  }
+  /* v69: aviso da carta adquirida aberto ou enfileirado segura a
+     contagem de finalizar — a vez não passa atrás do pop-up */
+  function rouboPegueiPendente() {
+    if (ui.rouboAtual && ui.rouboAtual.kind === 'peguei') return true;
+    return ui.rouboAvisos.some(function (a) { return a.kind === 'peguei'; });
   }
 
-  /* Pop-up só para a vítima do roubo: qual carta foi tirada dela e quem
-     pegou, com imagem e nome — para ela ter certeza/lembrar mesmo se não
-     estava atenta. Fecha tocando fora, no Entendi ou com Esc; é só na
-     tela dela e não trava a partida dos outros. */
+  /* Pop-up do roubo, só para quem tem que saber qual carta foi: a
+     vítima (qual carta foi tirada dela e quem pegou) e, desde a v69,
+     quem roubou (qual carta ele adquiriu, no mesmo estilo, ocupando a
+     tela). Fecha tocando fora, no Entendi ou com Esc; o do ladrão some
+     sozinho depois de alguns segundos se ele não tocar. É só na tela
+     de cada um e não trava a partida dos outros. */
   function maybeOpenRoubo() {
     if (!ui.role || !ui.view || $modal.classList.contains('aberto') ||
         !ui.rouboAvisos.length) return;
     var aviso = ui.rouboAvisos.shift();
     ui.rouboAtual = aviso;
+    var titulo = aviso.kind === 'peguei'
+      ? '🦈 Você pegou esta carta de ' + esc(aviso.victimName)
+      : '🦈 ' + esc(aviso.thiefName) + ' pegou esta carta de você';
     openModal('<div class="roubo-aviso" data-action="fechar-roubo">' +
-      '<h2>🦈 ' + esc(aviso.thiefName) + ' pegou esta carta de você</h2>' +
+      '<h2>' + titulo + '</h2>' +
       cardImg(aviso.cardId, 'roubo-carta') +
       '<p class="carta-ampliada-nome">' + esc(cardLabel(aviso.cardId)) +
       '</p>' +
       '<button class="botao" data-action="fechar-roubo">Entendi</button>' +
       '</div>', true);
+    if (aviso.kind === 'peguei') {
+      pararTimerRoubo();
+      ui.rouboTimer = setTimeout(function () {
+        ui.rouboTimer = null;
+        if (ui.rouboAtual === aviso) closeModal();
+      }, 5000);
+    }
   }
 
   /* ---------- QR: mostrar e ler ---------- */
@@ -2376,7 +2437,8 @@
     } catch (e) { /* ok */ }
   }
   function onPeerChange(state, cause) {
-    var roubo = stolenFromMe(ui.state, state, ui.myId, cause);
+    var roubo = stolenFromMe(ui.state, state, ui.myId, cause) ||
+      stolenByMe(ui.state, state, ui.myId, cause);
     if (roubo) ui.rouboAvisos.push(roubo);
     ui.state = state;
     if (ui.relay && ui.relay.joining && cause.kind === 'snapshot') {
@@ -3451,7 +3513,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 68</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 69</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3517,7 +3579,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 68</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 69</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4703,7 +4765,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 68</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 69</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5036,6 +5098,7 @@
     ui.finalizarRespiro = setTimeout(function () {
       ui.finalizarRespiro = null;
       var v = ui.view;
+      if (rouboPegueiPendente()) { agendarRespiroFinalizacao(key); return; }
       if (v && v.phase === 'playing' && v.currentId === v.youId &&
           v.turnPhase === 'action' && !v.pendingEffect &&
           !ui.finalizando && ui.finalizarCancelado === key &&
@@ -5096,6 +5159,9 @@
     }
   }
   function atualizarFinalizacao(view, myTurn) {
+    /* v69: com o aviso da carta adquirida na tela (ou na fila), a
+       contagem espera ele fechar para começar */
+    if (rouboPegueiPendente()) { pararFinalizacao(); return; }
     var naAcao = myTurn && view.turnPhase === 'action' &&
       !view.pendingEffect;
     if (!naAcao) pararFinalizacao();
@@ -6284,9 +6350,11 @@
         '“Pronto, pode pegar”. Aí as cartas dele aparecem viradas, nas ' +
         'posições exatas que ele deixou: toque numa posição e você ' +
         'pega aquela carta de verdade. Escolhido o oponente, não dá ' +
-        'para cancelar o roubo. Se roubarem de você, um ' +
-        'aviso só seu mostra qual carta foi tirada e por quem — os ' +
-        'outros não veem.') +
+        'para cancelar o roubo. Ao pegar, um aviso só seu mostra ' +
+        'qual carta você adquiriu (some sozinho em alguns segundos ' +
+        'ou tocando nele); se roubarem de você, um aviso só seu ' +
+        'mostra qual carta foi tirada e por quem — os outros não ' +
+        'veem.') +
       telaPassoHtml(
         '<span class="tela-encerrar"><span class="tela-botao-stop">' +
         'STOP</span><span class="tela-botao-uc">ÚLTIMA CHANCE</span>' +
@@ -7227,7 +7295,7 @@
        a contagem */
     if (ev.target.closest &&
         ev.target.closest('.mao-alca, #titulo-botao, #titulo-popup, ' +
-          '.jogadores-botao, .jogadores-popup')) return;
+          '.jogadores-botao, .jogadores-popup, .roubo-aviso')) return;
     /* v59: área livre do bloco da mão — toque simples continua
        cancelando a contagem, mas arrasto vertical sobe/desce o bloco
        sem cancelar, igual à alça; decide no movimento/soltar */

@@ -49,7 +49,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **68**; quem estiver numa versão antiga
+   anterior. A versão atual é a **69**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -251,10 +251,13 @@ cifrado. Precisa de **internet nos dispositivos**.
     mão dele — e confirma em “Pronto, pode pegar”; aí as cartas dele
     aparecem viradas para
     você, nas **posições exatas** que ele deixou, e você toca numa
-    posição para pegar aquela carta de verdade. Quem teve a carta
-    roubada recebe um pop-up só na tela dele mostrando qual carta foi
-    tirada e quem pegou (fecha no “Entendi” ou tocando fora); os demais
-    não veem qual foi.
+    posição para pegar aquela carta de verdade. Ao pegar, você recebe
+    um pop-up só na sua tela mostrando qual carta adquiriu (some
+    sozinho em alguns segundos ou tocando nele; a contagem de
+    finalizar espera ele fechar). Quem teve a carta roubada recebe um
+    pop-up só na tela dele mostrando qual carta foi tirada e quem
+    pegou (fecha no “Entendi” ou tocando fora); os demais não veem
+    qual foi.
 - Com **7+ pontos** você pode encerrar: **STOP** (todos pontuam as próprias
   cartas) ou **ÚLTIMA CHANCE** (cada outro joga uma última vez; se ninguém
   passar você — empate ainda ganha a aposta — você soma as cartas e o
