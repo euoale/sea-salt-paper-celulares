@@ -891,6 +891,34 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   .ultima-chance-aviso, .borda-ultima-chance { animation: none; }
 }
 
+/* v42: contagem de 3s para desfazer antes de finalizar — pílula fixa
+   acima da barra da mão, número grande + barra decrescente; não
+   captura toque (quem captura é a tela inteira) nem cobre a mão. */
+.finalizando {
+  position: fixed; z-index: 16; pointer-events: none;
+  bottom: calc(11.5rem + env(safe-area-inset-bottom));
+  left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 0.7rem;
+  max-width: calc(100vw - 1.6rem);
+  background: var(--cartao); color: var(--texto);
+  border: 3px solid var(--dourado); border-radius: 18px;
+  padding: 0.5rem 1rem 0.65rem; box-shadow: var(--sombra);
+}
+.finalizando-numero {
+  font-size: 2.2rem; font-weight: 800; line-height: 1;
+  color: var(--dourado); min-width: 1.4rem; text-align: center;
+}
+.finalizando-texto { font-size: 1rem; font-weight: 700; line-height: 1.25; }
+.finalizando-trilho {
+  position: absolute; left: 1rem; right: 1rem; bottom: 0.35rem;
+  height: 5px; border-radius: 999px; overflow: hidden;
+  background: var(--borda);
+}
+.finalizando-barra {
+  display: block; height: 100%; border-radius: 999px;
+  background: var(--dourado);
+}
+
 /* placar por rodada: linha tocável abre o resumo da rodada */
 /* placar por rodada escondido por padrão; botão no cabeçalho, ao lado
    do modo claro/escuro, mostra/esconde */

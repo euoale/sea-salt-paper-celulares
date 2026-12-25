@@ -669,26 +669,14 @@
           recent(state, player, 'descartou na pilha ' + (pile + 1), other);
         }
         if (checkMermaids(state, player)) return OK;
-        if (other != null) {
-          /* Descartou a carta comprada: a vez termina sozinha, sem
-             apertar "Finalizar jogada" — a não ser que ainda haja algo
-             útil a fazer: declarar STOP/ÚLTIMA CHANCE com 7+ (fora da
-             ÚLTIMA CHANCE de outro) ou baixar uma dupla. Nesses casos a
-             vez espera a escolha dele (botões úteis + Finalizar), e é só
-             enquanto espera que trocar a escolha continua possível:
-             depois que a vez passou sozinha, não há troca (lastDraw
-             limpo e já é a vez do próximo, igual em todos os aparelhos).
-             Vale na última vez da ÚLTIMA CHANCE e na vez extra de barco:
-             finishTurn resolve os dois. Com 1 carta comprada só não há
-             descarte, então nada muda: ele finaliza quando quiser. */
-          var podeDeclarar = !state.ultimaChance && playerPoints(player) >= 7;
-          if (!podeDeclarar && !hasPlayableDuo(player.hand)) {
-            state.lastDraw = null;
-            log(state, player.name + ' descartou e a vez passou.');
-            finishTurn(state);
-            return OK;
-          }
-        }
+        /* Descartou a carta comprada: a vez NÃO passa dentro desta ação
+           (v42). A tela dele segura 3 segundos mostrando que dá para
+           desfazer (toque em qualquer lugar refaz a escolha); sem toque,
+           ela manda o endTurn e só aí a vez passa, igual em todos os
+           aparelhos — os outros nunca veem a vez passar e voltar. Com
+           escolha real (7+ declarar ou dupla baixável) a contagem nem
+           começa até ele resolver. Com 1 carta comprada só não há
+           descarte: a contagem é só de finalizar, toque cancela. */
         /* compra do monte pode ser reconsiderada (trocar a escolha)
            enquanto a vez espera a decisão dele; com 1 carta só, não há */
         state.lastDraw = other != null
@@ -950,7 +938,13 @@
       case 'endTurn': {
         if (state.turnPhase !== 'action') return err('Compre uma carta antes de finalizar a jogada.');
         state.lastDraw = null;
-        recent(state, player, 'finalizou a jogada');
+        /* a faixinha já mostra a última ação dele (descartou/pegou/
+           baixou): finalizar não apaga isso — só registra se não houver
+           ação recente dele (salva antiga) */
+        if (!state.recentActions ||
+            state.recentActions.playerId !== playerId) {
+          recent(state, player, 'finalizou a jogada');
+        }
         finishTurn(state);
         return OK;
       }
@@ -1180,9 +1174,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=41 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=42 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=41#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=42#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1435,7 +1429,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo estado +
    * mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var PROTO = 23; // 23: código da sala de 3 caracteres, trocável pela setinha ↻ e viajando entre os pares; 22: descartar passa a vez sozinha
+  var PROTO = 24; // 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar); 23: código de 3 caracteres trocável pela ↻
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
     var copy = cloneJson(state);
@@ -1829,7 +1823,7 @@
     duoDismissed: {},    // sugestões de dupla dispensadas ("Agora não")
     turnSeq: 0,          // conta as minhas vezes (chave da sugestão)
     wasMyTurn: false,
-    wasTurnPhase: null,
+    wasMyBoats: null,    // barcos baixados por mim no último desenho
     wasRound: null,
     suppressClickUntil: 0,
     /* cor escolhida antes de entrar (tela inicial/convite); null = ainda
@@ -1843,6 +1837,11 @@
        não replicado): só ela abre inteira; a outra continua só com o
        topo visível, como manda a regra */
     crabPile: null,
+    /* contagem de 3s para desfazer antes de finalizar (v42, só na minha
+       tela): { endsAt, timer, tick, undo, key } ou null; chave da
+       contagem cancelada por toque quando não há o que desfazer */
+    finalizando: null,
+    finalizarCancelado: null,
     /* roubo: posição tocada para trocar ao embaralhar (só interface) e
        chave do aviso sonoro já tocado para o alvo não repetir a cada
        redesenho */
@@ -2419,14 +2418,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 41.');
+            'recarregar a página — todos precisam estar na versão 42.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 41).' }).then(function (t) {
+                'entrar na sala (versão 42).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2768,7 +2767,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 41 — versões antigas não entram na mesma partida.' +
+              'versão 42 — versões antigas não entram na mesma partida.' +
               (savedGameV18() || savedLegacyGame()
                 ? ' Sua partida salva continua guardada neste dispositivo.'
                 : '') + '</p>' +
@@ -3304,7 +3303,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 41</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 42</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3365,7 +3364,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + continueHtml + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 41</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 42</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4595,7 +4594,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 41</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 42</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -4784,23 +4783,128 @@
     el.classList.add('brilhando');
   }
 
+  /* Contagem de 3 segundos para desfazer antes de finalizar (v42):
+     a ação que encerraria a vez (pegar do descarte, descartar a carta
+     comprada) não pede "Finalizar jogada": mostra o contador e, sem
+     toque, a vez passa sozinha ao zerar; tocar em qualquer parte da
+     tela desfaz (carta volta, vez continua minha, sem aviso de vez
+     nova). A passagem só se concretiza/replica ao zerar (endTurn só
+     então) — os outros nunca veem a vez passar e voltar. Com escolha
+     real (7+ para declarar ou dupla baixável) a contagem não começa
+     até resolver; apertar Finalizar nesse estado entra na contagem, e
+     o toque volta para a escolha. Depois de baixar dupla/efeito sem
+     mais escolha, a contagem é só de finalizar: o toque cancela a
+     finalização automática e o botão Finalizar volta. Declarar
+     STOP/ÚLTIMA CHANCE e baixar dupla não têm contagem. Fechar/sair no
+     meio: nada é enviado, a vez fica esperando (ao voltar, a contagem
+     recomeça); sair pelo botão exige tocar de novo, pois o primeiro
+     toque desfaz, como em qualquer parte da tela. */
+  function escolhaReal(view) {
+    return (!view.ultimaChance && view.yourPoints >= 7) ||
+      hasPlayableDuo(view.yourHand);
+  }
+  function chaveFinalizacao(view) {
+    var eu = null;
+    view.players.forEach(function (p) { if (p.id === view.youId) eu = p; });
+    return view.round + '|' + ui.turnSeq + '|' +
+      view.yourHand.join(',') + '|' + (eu ? eu.table.join(',') : '');
+  }
+  function pararFinalizacao() {
+    if (!ui.finalizando) return;
+    clearTimeout(ui.finalizando.timer);
+    clearInterval(ui.finalizando.tick);
+    ui.finalizando = null;
+  }
+  function iniciarFinalizacao(view) {
+    pararFinalizacao();
+    var undo = view.canUndoDraw ? 'undoDraw'
+      : view.canRedoKeep ? 'redoKeep' : null;
+    var f = { endsAt: Date.now() + 3000, undo: undo,
+      key: chaveFinalizacao(view), timer: null, tick: null };
+    ui.finalizando = f;
+    f.tick = setInterval(function () {
+      var resta = Math.max(0, f.endsAt - Date.now());
+      var num = document.getElementById('finalizando-numero');
+      if (num) num.textContent = String(Math.ceil(resta / 1000));
+      var barra = document.getElementById('finalizando-barra');
+      if (barra) barra.style.width = (resta / 30) + '%';
+    }, 100);
+    f.timer = setTimeout(function () {
+      if (ui.finalizando !== f) return;
+      pararFinalizacao();
+      var v = ui.view;
+      if (v && v.phase === 'playing' && v.currentId === v.youId &&
+          v.turnPhase === 'action' && !v.pendingEffect) {
+        doAction({ type: 'endTurn' });
+      } else {
+        render();
+      }
+    }, 3000);
+  }
+  function desfazerFinalizacao() {
+    var f = ui.finalizando;
+    if (!f) return;
+    pararFinalizacao();
+    ui.suppressClickUntil = Date.now() + 500;
+    if (f.undo) {
+      doAction({ type: f.undo });
+    } else {
+      ui.finalizarCancelado = f.key;
+      render();
+    }
+  }
+  function atualizarFinalizacao(view, myTurn) {
+    var naAcao = myTurn && view.turnPhase === 'action' &&
+      !view.pendingEffect;
+    if (ui.finalizando && !naAcao) pararFinalizacao();
+    if (!ui.finalizando && naAcao && !escolhaReal(view) &&
+        ui.finalizarCancelado !== chaveFinalizacao(view)) {
+      iniciarFinalizacao(view);
+    }
+  }
+  function finalizandoHtml() {
+    if (!ui.finalizando) return '';
+    var resta = Math.max(0, ui.finalizando.endsAt - Date.now());
+    return '<div class="finalizando" role="alert" aria-live="polite">' +
+      '<span class="finalizando-numero" id="finalizando-numero">' +
+      Math.ceil(resta / 1000) + '</span>' +
+      '<span class="finalizando-texto">Finalizando…<br>' +
+      'toque para desfazer</span>' +
+      '<span class="finalizando-trilho"><span class="finalizando-barra" ' +
+      'id="finalizando-barra" style="width:' + (resta / 30) +
+      '%"></span></span></div>';
+  }
+
   function renderGame() {
     $app.className = 'app app-jogo';
     var view = ui.view;
     var myTurn = view.currentId === view.youId && view.phase === 'playing';
 
-    /* transição para a minha vez (inclui vez extra de barcos e nova rodada) */
+    /* Aviso de vez (brilho + som + vibração) só quando a vez realmente
+       chega para mim: vindo de outro jogador, na minha primeira vez da
+       rodada, ou na vez extra ao baixar dupla de barcos (aí os barcos
+       na minha frente aumentam). Devolver a carta à pilha (desfazer a
+       pegada) também volta a fase para "comprar", igual à vez extra —
+       mas é a mesma vez, ele já sabe que é a vez dele: sem aviso de
+       novo. Idem refazer a escolha da compra e qualquer redesenho
+       dentro da mesma vez. */
+    var eu = null;
+    view.players.forEach(function (p) { if (p.id === view.youId) eu = p; });
+    var meusBarcos = eu ? eu.table.filter(function (id) {
+      return cardType(id) === 'barco';
+    }).length : 0;
+    var vezExtraBarcos = ui.wasMyBoats != null && meusBarcos > ui.wasMyBoats;
     var novaVez = myTurn && (!ui.wasMyTurn ||
-      (ui.wasTurnPhase === 'action' && view.turnPhase === 'draw') ||
-      ui.wasRound !== view.round);
+      ui.wasRound !== view.round || vezExtraBarcos);
     if (novaVez) {
       ui.turnSeq++;
       glowTurnBorder();
       playTurnChime();
     }
     ui.wasMyTurn = myTurn;
-    ui.wasTurnPhase = view.turnPhase;
+    ui.wasMyBoats = meusBarcos;
     ui.wasRound = view.round;
+    atualizarFinalizacao(view, myTurn);
 
     /* fora do meu efeito caranguejo, nenhuma pilha fica "consultável" */
     if (!(myTurn && view.pendingEffect &&
@@ -4823,7 +4927,7 @@
       ui.sharkSwapSel = null;
     }
 
-    var html = '';
+    var html = finalizandoHtml();
 
     /* ÚLTIMA CHANCE declarada: pop-up fixo na tela (não some ao rolar a
        página) só com "ÚLTIMA CHANCE (nome)", + borda em volta de toda a
@@ -5069,17 +5173,21 @@
     }
     if (myTurn && view.turnPhase === 'action' && !view.pendingEffect) {
       var kind = duoKindOf(ui.selected);
+      /* durante a contagem de 3s, tocar em qualquer lugar desfaz:
+         Devolver/Trocar/Finalizar somem (só botões utilizáveis) */
       html += '<div class="acoes mao-acoes">' +
-        (view.canUndoDraw
+        (!ui.finalizando && view.canUndoDraw
           ? '<button class="botao pequeno secundario" ' +
             'data-action="devolver-pilha">Devolver à pilha</button>' : '') +
-        (view.canRedoKeep
+        (!ui.finalizando && view.canRedoKeep
           ? '<button class="botao pequeno secundario" ' +
             'data-action="trocar-escolha">Trocar a escolha</button>' : '') +
         (kind
           ? '<button class="botao pequeno" data-action="baixar-dupla">' +
             'Baixar ' + DUO_LABELS[kind] + '</button>' : '') +
-        '<button class="botao pequeno secundario" data-action="finalizar-jogada">Finalizar jogada</button>' +
+        (!ui.finalizando
+          ? '<button class="botao pequeno secundario" data-action="finalizar-jogada">Finalizar jogada</button>'
+          : '') +
         (!view.ultimaChance && view.yourPoints >= 7
           ? '<button class="botao pequeno alerta" data-action="stop">STOP</button>' +
             '<button class="botao pequeno alerta" data-action="ultima-chance">' +
@@ -5177,7 +5285,7 @@
     }
 
     html += regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 41</p>' +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 42</p>' +
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
          vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';
@@ -5525,8 +5633,10 @@
         cardImg(7, 'tela-carta') + telaArrastoHtml() + mao,
         'Pegar do descarte',
         'Arraste a carta de cima de uma pilha para a sua mão, embaixo — ' +
-        'ou toque nela. Pegou sem querer? Antes de baixar dupla, ' +
-        'arraste a carta de volta para a pilha.') +
+        'ou toque nela. Aí aparece uma <strong>contagem de 3 ' +
+        'segundos</strong>: sem tocar em nada, a vez passa sozinha; ' +
+        'tocando em qualquer parte da tela, você desfaz e a carta ' +
+        'volta para a pilha.') +
       telaPassoHtml(
         '<span class="tela-com-toque">' + versoCartaHtml('tela-verso') +
         telaToqueHtml() + '</span>' + telaSetaHtml() +
@@ -5536,10 +5646,12 @@
         'Comprar do monte',
         'Toque no baralho (o barquinho): as 2 cartas aparecem em ' +
         'evidência. Toque na que fica com você e arraste a outra para ' +
-        'uma pilha, ou toque na pilha. <strong>Descartou, a vez passa ' +
-        'sozinha</strong> — só espera se você tiver dupla para baixar ' +
-        'ou 7+ para encerrar. Enquanto espera, tocar na carta comprada ' +
-        'ou na descartada troca a escolha.') +
+        'uma pilha, ou toque na pilha. <strong>Descartou, começa a ' +
+        'contagem de 3 segundos</strong> e a vez passa sozinha — ' +
+        'tocar em qualquer parte da tela desfaz e as duas cartas ' +
+        'voltam para você escolher de novo. Com dupla para baixar ou ' +
+        '7+ para encerrar, a contagem só começa depois da sua ' +
+        'escolha.') +
       telaPassoHtml(
         '<span class="tela-dupla">' + cardImg(3, 'tela-carta') +
         '<span class="tela-dupla-sobre">' + cardImg(4, 'tela-carta') +
@@ -5849,6 +5961,7 @@
     } catch (e) { /* ok */ }
   }
   function voltarAoInicio() {
+    pararFinalizacao(); // sair no meio da contagem: nada é enviado
     cancelCodeLookup();
     stopRelay();
     ui.role = null; ui.view = null; ui.myId = null; ui.state = null;
@@ -5902,6 +6015,14 @@
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) publishRoomCode(ui.relay);
   });
+  /* contagem de finalizar: toque em qualquer parte da tela desfaz, e
+     esse toque não executa outra coisa (captura, antes de tudo) */
+  document.addEventListener('pointerdown', function (ev) {
+    if (!ui.finalizando) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    desfazerFinalizacao();
+  }, true);
   document.addEventListener('keydown', function (ev) {
     if (ev.key === 'Escape' && $modal.classList.contains('aberto')) {
       closeModal();
@@ -6271,7 +6392,12 @@
         doAction({ type: 'sharkCancel' });
         break;
       case 'devolver-pilha': doAction({ type: 'undoDraw' }); break;
-      case 'finalizar-jogada': doAction({ type: 'endTurn' }); break;
+      case 'finalizar-jogada':
+        /* com escolha real, Finalizar entra na contagem de 3s (toque
+           volta para a escolha/desfaz); sem escolha a contagem já
+           começou sozinha e este botão nem aparece */
+        if (ui.view) { iniciarFinalizacao(ui.view); render(); }
+        break;
       case 'stop': doAction({ type: 'declareStop' }); break;
       case 'ultima-chance': doAction({ type: 'declareUltimaChance' }); break;
       case 'proxima-rodada': doAction({ type: 'nextRound' }); break;
