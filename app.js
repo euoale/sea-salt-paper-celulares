@@ -1235,9 +1235,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=76 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=77 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=76#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=77#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1886,6 +1886,13 @@
     wasMyTurn: false,
     wasMyBoats: null,    // barcos baixados por mim no último desenho
     wasRound: null,
+    /* v77: já agi nesta vez (comprei/peguei/baixei dupla/efeito) —
+       o aviso de vez (brilho+som+vibração) não repete dentro da
+       mesma vez, mesmo se um redesenho/reconexão fizer a detecção
+       parecer vez nova. Zera quando a vez sai de mim, quando outro
+       jogador age, na vez extra de barcos e ao entrar/reconectar
+       com estado mais novo. Só interface, não replicado. */
+    jaAgiuNestaVez: false,
     suppressClickUntil: 0,
     /* cor escolhida antes de entrar (tela inicial/convite); null = ainda
        não trocou manualmente, vale o padrão do nome */
@@ -2440,6 +2447,32 @@
     } catch (e) { /* ok */ }
   }
   function onPeerChange(state, cause) {
+    /* v77: quem causou a mudança decide se o aviso de vez pode tocar.
+       Ação minha de jogar (comprar, pegar, baixar dupla que não é de
+       barcos, efeito de caranguejo/tubarão) marca que já estou
+       jogando nesta vez: usar a ação da dupla não pisca nem toca de
+       novo. Barcos começam vez extra de verdade: desmarca, e o aviso
+       toca. Ação de outro jogador desmarca — quando a vez voltar
+       para mim vinda dele, o aviso toca. Entrada/reconexão com
+       estado mais novo (snapshot/genesis) também desmarca. */
+    if (cause.kind === 'action' && cause.action) {
+      if (cause.actor !== ui.myId) {
+        ui.jaAgiuNestaVez = false;
+      } else if (cause.action.type === 'playDuo') {
+        var duplaBarcos = Array.isArray(cause.action.cards) &&
+          cause.action.cards.length === 2 &&
+          cause.action.cards.every(function (id) {
+            return cardType(id) === 'barco';
+          });
+        ui.jaAgiuNestaVez = !duplaBarcos;
+      } else if (['takeDiscard', 'drawTwo', 'keepCard', 'redoKeep',
+          'undoDraw', 'crabPick', 'sharkTarget', 'sharkSteal']
+          .indexOf(cause.action.type) !== -1) {
+        ui.jaAgiuNestaVez = true;
+      }
+    } else if (cause.kind === 'snapshot' || cause.kind === 'genesis') {
+      ui.jaAgiuNestaVez = false;
+    }
     var roubo = stolenFromMe(ui.state, state, ui.myId, cause) ||
       stolenByMe(ui.state, state, ui.myId, cause);
     if (roubo) ui.rouboAvisos.push(roubo);
@@ -3516,7 +3549,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 76</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 77</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3582,7 +3615,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 76</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 77</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4768,7 +4801,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 76</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 77</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5281,20 +5314,27 @@
        pegada) também volta a fase para "comprar", igual à vez extra —
        mas é a mesma vez, ele já sabe que é a vez dele: sem aviso de
        novo. Idem refazer a escolha da compra e qualquer redesenho
-       dentro da mesma vez. */
+       dentro da mesma vez. v77: usar a ação de uma dupla (caranguejo,
+       peixe, tubarão) dentro da própria vez também não repete o
+       aviso — se eu já agi nesta vez (jaAgiuNestaVez, marcado pela
+       causa da mudança em onPeerChange), uma detecção de "vez nova"
+       vinda de redesenho/reconexão é a mesma vez, não chegada. */
+
     var eu = null;
     view.players.forEach(function (p) { if (p.id === view.youId) eu = p; });
     var meusBarcos = eu ? eu.table.filter(function (id) {
       return cardType(id) === 'barco';
     }).length : 0;
     var vezExtraBarcos = ui.wasMyBoats != null && meusBarcos > ui.wasMyBoats;
+    if (vezExtraBarcos) ui.jaAgiuNestaVez = false;
     var novaVez = myTurn && (!ui.wasMyTurn ||
       ui.wasRound !== view.round || vezExtraBarcos);
-    if (novaVez) {
+    if (novaVez && !ui.jaAgiuNestaVez) {
       ui.turnSeq++;
       glowTurnBorder();
       playTurnChime();
     }
+    if (!myTurn) ui.jaAgiuNestaVez = false;
     ui.wasMyTurn = myTurn;
     ui.wasMyBoats = meusBarcos;
     ui.wasRound = view.round;
@@ -5627,7 +5667,12 @@
         esc(playerName(view, peEmbaralha.playerId)) +
         ' vai roubar uma carta sua — embaralhe sua mão.</p>';
     }
-    if (myTable.length || view.yourHand.length || tracejadaId != null) {
+    /* v77: embaralhando para o roubo, as duplas já baixadas somem do
+       bloco da mão — elas não podem ser roubadas, só ocupam espaço.
+       Ficam só as cartas da mão com o número da posição (e os botões
+       Embaralhar/Pronto abaixo); depois do roubo elas voltam. */
+    if ((myTable.length && !embaralhandoNaMao) ||
+        view.yourHand.length || tracejadaId != null) {
       var podeArrastarMao = myTurn && view.turnPhase === 'action' && !view.pendingEffect;
       /* v59: reordenar a mão arrastando vale a qualquer momento da
          rodada (mesmo fora da vez), só com as cartas ainda na mão —
@@ -5647,7 +5692,7 @@
         (ui.maoExpandida && ui.maoAltura
           ? ' style="height:' + Math.round(ui.maoAltura) + 'px"' : '') +
         '>' +
-        myTable.map(function (id, idx) {
+        (embaralhandoNaMao ? [] : myTable).map(function (id, idx) {
           return '<button class="carta-botao baixada-botao' +
             (idx === myTable.length - 1 && view.yourHand.length
               ? ' ultima-baixada' : '') +
@@ -6517,7 +6562,8 @@
         'trocar — se escolher a cor de outra pessoa, vocês trocam, e ' +
         'nunca ficam duas iguais. Quando a ' +
         'borda da tela brilhar duas vezes (com som e vibração), é a sua ' +
-        'vez. Sua mão fica sempre visível embaixo, e o botão ' +
+        'vez — usar a ação de uma dupla na sua vez não repete o aviso. ' +
+        'Sua mão fica sempre visível embaixo, e o botão ' +
         '<strong>Sair</strong> volta à tela inicial sem derrubar os ' +
         'outros: quem voltar pelo código recupera mão, pontos e vez. ' +
         'Durante o jogo, tocar no nome <strong>Sea Salt &amp; Paper</strong> ' +

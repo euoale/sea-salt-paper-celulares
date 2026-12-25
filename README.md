@@ -49,7 +49,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **76**; quem estiver numa versão antiga
+   anterior. A versão atual é a **77**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -100,7 +100,11 @@ cifrado. Precisa de **internet nos dispositivos**.
   toque fora fecha antes e tocar em **Jogadores** reabre. A mesa fica com o espaço que o bloco ocupava.
   No saguão, a lista continua no bloco da sala (com **Remover** para
   quem está desconectado).
-- Quando a **borda da tela brilha duas vezes**, é a sua vez.
+- Quando a **borda da tela brilha duas vezes** (com som e vibração), é a
+  sua vez — o aviso só toca quando a vez chega vinda de outro jogador,
+  no começo da rodada ou na vez extra dos barcos; usar a ação de uma
+  dupla (caranguejos, peixes, tubarão) na sua própria vez não repete
+  o brilho nem o som.
 - Em cima do baralho e de cada pilha fica só o **símbolo de três
   cartinhas com a quantidade** ao lado, sem escrito nenhum. O bloco do
   topo funciona como **área pop-up**: recolhido, é uma linha fininha
@@ -256,7 +260,10 @@ cifrado. Precisa de **internet nos dispositivos**.
     mão**, sem tela separada — as cartas já estão lá: arrastando as
     cartas de posição (com o número da posição em cada uma), tocando em
     duas cartas para trocar ou no botão **🔀 Embaralhar** no bloco da
-    mão dele — e confirma em “Pronto, pode pegar”; aí as cartas dele
+    mão dele — enquanto embaralha, as duplas já baixadas dele somem do
+    bloco da mão (não podem ser roubadas), ficando só as cartas da mão
+    com o número da posição e os botões — e confirma em “Pronto, pode
+    pegar”; aí as cartas dele
     aparecem viradas para
     você, nas **posições exatas** que ele deixou, e você toca numa
     posição para pegar aquela carta de verdade. Ao pegar, você recebe
