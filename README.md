@@ -70,7 +70,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **122**; quem estiver numa versão antiga
+   é a **123**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -346,8 +346,9 @@ cifrado. Precisa de **internet nos dispositivos**.
   ou reconectar numa rodada já encerrada não repete o efeito.
   Como os outros sons, o navegador só libera o áudio depois de um
   toque na página; bloqueado, a borda pisca mesmo assim.
-- **Pódio no fim da partida** (versão 115): ao acabar, na frente do
-  resultado aparece como ficou — **1º na frente, no alto e maior**,
+- **Pódio no fim da partida** (versão 115; em tela cheia desde a
+  123): ao acabar, ocupando a tela no meio, com o fundo embaçado,
+  aparece como ficou — **1º na frente, no alto e maior**,
   com coroa balançando, círculo na cor do jogador e base dourada mais
   alta; **2º abaixo à esquerda** (base prateada); **3º abaixo à
   direita e um pouco abaixo do 2º** (base bronze), nessa escadinha de
@@ -358,8 +359,9 @@ cifrado. Precisa de **internet nos dispositivos**.
   uma vez só para todos — redesenho não repete e reconectar com a
   partida já encerrada mostra o pódio parado. Empate real no topo
   divide o 1º lado a lado; quem junta as 4 sereias fica em 1º mesmo
-  com total menor. O resultado detalhado e o botão **“Nova partida”**
-  ficam logo abaixo, e o placar por rodada continua no botão
+  com total menor. Tocar na tela fecha o pódio e revela o resultado
+  detalhado e o botão **“Nova partida”** atrás dele, e o placar por
+  rodada continua no botão
   **Placar** do cabeçalho. Com movimento reduzido no aparelho, o pódio
   aparece estático, sem confetes (o som continua).
 - **Quem começa a próxima rodada** (versão 116): continua a ordem que
@@ -440,6 +442,15 @@ cifrado. Precisa de **internet nos dispositivos**.
   outra rodada, com confirmação em dois toques no próprio botão
   (“Confirmar encerramento?” por 5s); vale o placar das rodadas
   encerradas (rodada em andamento não pontua) e todos vão ao pódio.
+- **Pódio em tela cheia (versão 123):** ao terminar a partida (meta
+  atingida, 4 sereias) ou encerrar pelo botão, o pódio aparece na
+  hora para todos ocupando a tela, no meio, com o fundo embaçado e
+  escurecido atrás — 1º na frente e maior com coroa, 2º à esquerda,
+  3º à direita um pouco abaixo, sobem um por vez com confetes e
+  fanfarra uma vez. Tocar na tela fecha e revela o resultado
+  detalhado, o placar e o botão **Nova partida** atrás; não fecha
+  sozinho. Reconectar com a partida já encerrada mostra o pódio
+  parado, sem fanfarra.
 - **Sair:** botão discreto no topo da sala e da mesa, igual para todos.
   Quem sai volta à tela inicial e **os outros continuam conectados e
   jogando** — inclusive quem criou a sala. Ainda na sala, sair tira o nome

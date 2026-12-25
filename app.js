@@ -1432,9 +1432,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=122 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=123 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=122#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=123#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2178,6 +2178,13 @@
        reanima (o HTML é refeito a cada desenho) e reconectar com a
        partida já encerrada mostra o pódio parado, sem fanfarra. */
     podioAnimado: null,
+    /* v123/item 141: pódio em tela cheia — apresentação protegida
+       como as pílulas (v121): { key, inicio, fechado, saiuEm,
+       geracao, fanfarraPendente } ou null. O relógio da subida
+       mora aqui, fora do desenho: redesenho simultâneo continua
+       a animação pelo atraso negativo, sem reiniciar nem apagar;
+       tocar na tela fecha (fechado) e revela o resultado atrás. */
+    podioTela: null,
     /* toque em área livre do bloco da mão durante a contagem (v59):
        espera para saber se é toque (cancela a contagem) ou arrasto
        vertical (sobe/desce o bloco, contagem continua, igual à alça) */
@@ -4195,6 +4202,7 @@
     }
     if (!ui.role || !ui.view) {
       encerrarLegendaCaranguejo();
+      marcarPodioForaDeTela();
       /* v120: fora da mesa a decisão saiu de tela — voltar a ela
          depois é entrada nova e as pílulas se apresentam */
       if (ui.decisaoApresentacao && !ui.decisaoApresentacao.saiuEm) {
@@ -4204,6 +4212,7 @@
     }
     if (ui.view.phase === 'lobby') {
       encerrarLegendaCaranguejo();
+      marcarPodioForaDeTela();
       if (ui.decisaoApresentacao && !ui.decisaoApresentacao.saiuEm) {
         ui.decisaoApresentacao.saiuEm = Date.now();
       }
@@ -4268,7 +4277,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 122</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 123</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -4355,7 +4364,7 @@
         '>Entrar com link ou QR Code</button>' +
         '</div>') +
       '</div></section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 122</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 123</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5659,7 +5668,7 @@
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 122</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 123</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5973,9 +5982,12 @@
     if (!d.anunciar) return false;
     piscarBordaFimRodada(view.roundResult && view.roundResult.reason);
     /* v115: partida encerrada ganha a fanfarra do pódio no lugar do
-       sino de fim de rodada (sem duplicar os dois sons) */
-    if (view.phase === 'matchEnd') playVictoryFanfare();
-    else playRoundEndSound(false);
+       sino de fim de rodada (sem duplicar os dois sons).
+       v123/item 141: a fanfarra toca junto da apresentação do
+       pódio em tela cheia, ancorada no quadro pintado (ver
+       confirmarQuadroPodio) — aparelho ocupado não toca o som
+       antes de a subida ser vista. */
+    if (view.phase !== 'matchEnd') playRoundEndSound(false);
     return true;
   }
 
@@ -6757,6 +6769,20 @@
       /* nada se decide nem se revela em segundo plano */
       ui.compraAnimandoAte = Date.now() + COMPRA_EFEITO_PENDENTE_MS;
     }
+    var pt = ui.podioTela;
+    if (pt && !pt.fechado) {
+      pt.ocultouEm = Date.now();
+      pt.completouAoOcultar = pt.inicio != null &&
+        pt.ocultouEm - pt.inicio >= PODIO_APRESENTACAO_MS;
+      if (!pt.completouAoOcultar) {
+        pt.geracao = (pt.geracao || 0) + 1;
+        pt.quadroAgendado = false;
+        if (pt.tetoTimer) clearTimeout(pt.tetoTimer);
+        pt.tetoTimer = null;
+        if (pt.fimTimer) clearTimeout(pt.fimTimer);
+        pt.fimTimer = null;
+      }
+    }
     var ap = ui.decisaoApresentacao;
     if (ap) {
       ap.ocultouEm = Date.now();
@@ -6775,6 +6801,11 @@
   function aoVoltarAnimacoes() {
     var efeito = ui.compraEfeito;
     var ap = ui.decisaoApresentacao;
+    var pt = ui.podioTela;
+    var reapresentarPodio = !!(pt && pt.ocultouEm &&
+      !pt.completouAoOcultar && !pt.fechado);
+    if (pt) pt.ocultouEm = 0;
+    if (reapresentarPodio) reiniciarApresentacaoPodio(pt);
     var reapresentarPilulas = !!(ap && ap.ocultouEm &&
       !ap.completouAoOcultar);
     if (ap) ap.ocultouEm = 0;
@@ -6787,7 +6818,7 @@
       if (ui.view) render();
       return;
     }
-    if (reapresentarPilulas && ui.view) render();
+    if ((reapresentarPilulas || reapresentarPodio) && ui.view) render();
   }
   function mesmosIdsCompra(a, b) {
     if (!a || !b || a.length !== b.length) return false;
@@ -7103,6 +7134,7 @@
     /* v97/item 112: rodada acabou (qualquer caminho) — som + borda
        piscando para todos, uma vez por rodada */
     anunciarFimRodadaSeNovo(view);
+    atualizarPodioTela(view);
     atualizarFinalizacao(view, myTurn);
     atualizarApresentacaoDecisao(view, myTurn);
     posicionarLegendaPeixe();
@@ -7163,7 +7195,8 @@
       ui.sharkAutoKey = null;
     }
 
-    var html = finalizandoHtml() + decisaoMeioHtml(view, myTurn);
+    var html = finalizandoHtml() + decisaoMeioHtml(view, myTurn) +
+      podioOverlayHtml(view);
 
     /* "Mais uma vez de cada" pedido: pop-up fixo na tela (não some ao
        rolar a página) só com "MAIS UMA VEZ DE CADA (nome)", + borda em
@@ -7773,6 +7806,9 @@
 
     $app.innerHTML = html;
     posicionarDecisao();
+    /* v123: com o pódio em tela cheia no desenho, agenda a
+       confirmação do quadro pintado que ancora a subida */
+    if (podioTelaAberto(view)) agendarQuadroPodio(ui.podioTela);
 
     /* espaço para a mão fixa não cobrir o fim da página */
     atualizarAlcaMao();
@@ -7906,31 +7942,177 @@
     }).join('');
   }
 
-  /* Pódio de fim de partida (v115/item 132, prévia aprovada): na
-     frente do resultado/placar, 1º no alto e maior com coroa
-     balançando, 2º abaixo à esquerda, 3º abaixo à direita e um
-     pouco abaixo do 2º (escadinha, 1º por cima na sobreposição),
-     4º em linha discreta. Sobem um por vez (3º, 2º, 1º por último)
-     com confetes nas cores das cartas — só na primeira vez que este
-     aparelho vê o fim (ui.podioAnimado); redesenho mostra parado e
-     reconectar com a partida encerrada também. Movimento reduzido:
-     CSS desliga subida/confetes/coroa, o pódio fica estático. */
-  function podioHtml(view) {
+  /* Pódio de fim de partida em tela cheia (v115/item 132 +
+     v123/item 141, prévia aprovada): ao terminar a partida (meta,
+     4 sereias) ou encerrar pelo botão do placar (v118), o pódio
+     aparece na hora para todos ocupando a tela, no MEIO, com o
+     fundo (cabeçalho/mesa/mão/resultado) embaçado e escurecido
+     atrás do véu — não mais lá em cima no cartão de resultado.
+     1º na frente, no alto e maior, coroa balançando; 2º abaixo à
+     esquerda (prata); 3º abaixo à direita e um pouco abaixo do 2º
+     (bronze) — escadinha com o 1º por cima na sobreposição; 4º em
+     linha discreta; empate no topo lado a lado. Sobem um por vez
+     (3º, 2º, 1º por último) com confetes nas cores das cartas e
+     fanfarra uma vez. Tocar na tela fecha e revela o resultado
+     detalhado/placar/Nova partida que ficam atrás; não fecha
+     sozinho. Reconectar com a partida já encerrada mostra o pódio
+     parado, sem fanfarra. Movimento reduzido: estático, sem
+     subida/confetes/coroa.
+     Proteção como as pílulas (v121): a apresentação nasce
+     "aguardando quadro" e o relógio só ancora no primeiro quadro
+     realmente pintado (rAF duplo) — aparelho ocupado não come a
+     subida, em iPhone e Android; redesenho simultâneo redesenha
+     com animation-delay NEGATIVO pelo já decorrido e a animação
+     continua do ponto em que estava; empate/snapshot que desfaz
+     e reaplica o fim de partida reapresenta completo se a subida
+     não tinha terminado, e flicker curto depois de fechado não
+     reabre à toa. Uma vez por fim de partida. */
+  var PODIO_SUBIDA_ATRASOS_MS = { direita: 0, esquerda: 180,
+    centro: 380, 'topo-esq': 380, 'topo-meio': 380, 'topo-dir': 380 };
+  var PODIO_APRESENTACAO_MS = 380 + 700;
+  var PODIO_CONFETE_MS = 2300 + 2800;
+  var PODIO_FLICKER_MS = 3000;
+  var PODIO_QUADRO_TETO_MS = 4000;
+  function reiniciarApresentacaoPodio(pt) {
+    pt.inicio = movimentoReduzido()
+      ? Date.now() - PODIO_CONFETE_MS : null;
+    pt.geracao = (pt.geracao || 0) + 1;
+    pt.quadroAgendado = false;
+    if (pt.tetoTimer) clearTimeout(pt.tetoTimer);
+    pt.tetoTimer = null;
+    if (pt.fimTimer) clearTimeout(pt.fimTimer);
+    pt.fimTimer = null;
+  }
+  function tocarFanfarraPodioSePendente(pt) {
+    if (pt && pt.fanfarraPendente) {
+      pt.fanfarraPendente = false;
+      playVictoryFanfare();
+    }
+  }
+  function confirmarQuadroPodio(pt, geracao) {
+    if (ui.podioTela !== pt || pt.inicio != null ||
+        pt.geracao !== geracao || pt.fechado) return;
+    if (document.hidden) return; /* voltar reapresenta */
+    pt.quadroAgendado = false;
+    if (pt.tetoTimer) clearTimeout(pt.tetoTimer);
+    pt.tetoTimer = null;
+    pt.inicio = Date.now();
+    tocarFanfarraPodioSePendente(pt);
+    render();
+    pt.fimTimer = setTimeout(function () {
+      pt.fimTimer = null;
+      if (ui.podioTela === pt && !pt.fechado) render();
+    }, PODIO_CONFETE_MS + 60);
+  }
+  function agendarQuadroPodio(pt) {
+    if (!pt || pt.inicio != null || pt.quadroAgendado || pt.fechado) return;
+    pt.quadroAgendado = true;
+    var geracao = pt.geracao;
+    if (window.requestAnimationFrame) {
+      window.requestAnimationFrame(function () {
+        window.requestAnimationFrame(function () {
+          confirmarQuadroPodio(pt, geracao);
+        });
+      });
+    }
+    pt.tetoTimer = setTimeout(function () {
+      confirmarQuadroPodio(pt, geracao);
+    }, PODIO_QUADRO_TETO_MS);
+  }
+  function marcarPodioForaDeTela() {
+    var pt = ui.podioTela;
+    if (pt && !pt.saiuEm) pt.saiuEm = Date.now();
+  }
+  function atualizarPodioTela(view) {
+    if (view.phase !== 'matchEnd') {
+      marcarPodioForaDeTela();
+      return;
+    }
+    var chave = chaveFimRodada(view);
+    var anunciarAgora = ui.podioAnimado === chave;
+    if (anunciarAgora) ui.podioAnimado = null;
+    var pt = ui.podioTela;
+    if (!pt || pt.key !== chave) {
+      pt = ui.podioTela = { key: chave, inicio: null, fechado: false,
+        saiuEm: 0, geracao: 0, fanfarraPendente: anunciarAgora };
+      if (anunciarAgora) {
+        reiniciarApresentacaoPodio(pt);
+        /* movimento reduzido: apresentação estática, fanfarra já */
+        if (pt.inicio != null) tocarFanfarraPodioSePendente(pt);
+      } else {
+        /* reconectar/entrar já encerrado: pódio parado, sem fanfarra */
+        pt.inicio = Date.now() - PODIO_CONFETE_MS;
+      }
+      return;
+    }
+    if (anunciarAgora) {
+      /* fim de partida reaplicado depois de ausência longa
+         (desfez e refez): apresenta completo de novo, com fanfarra */
+      pt.fechado = false;
+      pt.saiuEm = 0;
+      pt.fanfarraPendente = true;
+      reiniciarApresentacaoPodio(pt);
+      if (pt.inicio != null) tocarFanfarraPodioSePendente(pt);
+      return;
+    }
+    if (pt.saiuEm) {
+      var ausencia = Date.now() - pt.saiuEm;
+      var completouAntes = pt.inicio != null &&
+        pt.inicio + PODIO_APRESENTACAO_MS <= pt.saiuEm;
+      pt.saiuEm = 0;
+      if (!completouAntes) {
+        /* empate/snapshot no meio da subida: reapresenta completo */
+        pt.fechado = false;
+        reiniciarApresentacaoPodio(pt);
+        if (pt.inicio != null) tocarFanfarraPodioSePendente(pt);
+      } else if (ausencia >= PODIO_FLICKER_MS) {
+        /* ausência longa e voltou encerrado: mostra de novo, parado */
+        pt.fechado = false;
+        pt.inicio = Date.now() - PODIO_CONFETE_MS;
+      }
+      /* flicker curto: fica como estava (aberto parado ou fechado) */
+    }
+  }
+  function podioTelaAberto(view) {
+    var pt = ui.podioTela;
+    return !!(view && view.phase === 'matchEnd' && pt && !pt.fechado &&
+      pt.key === chaveFimRodada(view));
+  }
+  function fecharPodioTela() {
+    var pt = ui.podioTela;
+    if (!pt || pt.fechado) return;
+    pt.fechado = true;
+    pt.geracao = (pt.geracao || 0) + 1;
+    if (pt.tetoTimer) clearTimeout(pt.tetoTimer);
+    pt.tetoTimer = null;
+    if (pt.fimTimer) clearTimeout(pt.fimTimer);
+    pt.fimTimer = null;
+    render();
+  }
+  function podioOverlayHtml(view) {
+    if (!podioTelaAberto(view)) return '';
     var rows = podioPartida(view);
     if (!rows.length) return '';
-    var chave = chaveFimRodada(view);
-    /* só anima no desenho em que o fim foi anunciado (transição vista
-       neste aparelho); consome a marca para redesenho não reanimar */
-    var animando = ui.podioAnimado === chave;
-    if (animando) ui.podioAnimado = null;
+    var pt = ui.podioTela;
+    var aguardando = pt.inicio == null;
+    var decorrido = aguardando ? 0 : Date.now() - pt.inicio;
+    var animando = !aguardando && decorrido < PODIO_CONFETE_MS;
+    var atraso = function (baseMs) {
+      if (!animando) return '';
+      /* negativo pelo já decorrido: redesenho no meio continua a
+         subida/confetes, não recomeça nem apaga */
+      return ' style="animation-delay:' + (baseMs - decorrido) + 'ms"';
+    };
     var coresConfete = ['#f2c230', '#e04a63', '#1f74b5', '#1e9e6a',
       '#7a56c4', '#e07b2a', '#e56b9a', '#3fa7dd'];
     var confetes = '';
-    for (var i = 0; i < 26; i++) {
+    for (var i = 0; i < 34; i++) {
       confetes += '<span class="podio-confete" aria-hidden="true" style="' +
         'left:' + ((i * 37) % 96 + 2) + '%;background:' +
         coresConfete[i % coresConfete.length] +
-        ';animation-delay:' + ((i * 13) % 24) / 10 + 's"></span>';
+        (animando
+          ? ';animation-delay:' + (((i * 13) % 24) * 100 - decorrido) + 'ms'
+          : '') + '"></span>';
     }
     var inicial = function (nome) {
       var t = String(nome || '?').trim();
@@ -7939,7 +8121,8 @@
     var lugarHtml = function (r) {
       var primeiro = r.posicao === 1;
       return '<div class="podio-lugar slot-' + r.slot +
-        ' pos-' + Math.min(r.posicao, 4) + '">' +
+        ' pos-' + Math.min(r.posicao, 4) + '"' +
+        atraso(PODIO_SUBIDA_ATRASOS_MS[r.slot] || 0) + '>' +
         (primeiro
           ? '<div class="podio-coroa" aria-hidden="true">👑</div>' : '') +
         '<div class="podio-avatar" style="background-color:' +
@@ -7954,14 +8137,16 @@
     var subtitulo = view.tie
       ? 'Empate no topo!'
       : esc(playerName(view, view.winnerId)) + ' venceu!';
-    return '<div class="podio' + (animando ? ' animando' : '') +
-      (rows.length === 2 ? ' dois-jogadores' : '') +
-      (rows.filter(function (r) { return r.posicao === 1; }).length >= 3
-        ? ' empate-topo-3' : '') +
-      '" role="img" aria-label="Pódio: ' +
+    return '<div class="podio-veu" data-action="fechar-podio" ' +
+      'role="dialog" aria-label="Pódio: ' +
       esc(rows.map(function (r) {
         return r.posicao + 'º ' + r.name + ', ' + r.total + ' pontos';
-      }).join('; ')) + '">' +
+      }).join('; ')) + '. Toque para ver o resultado">' +
+      '<div class="podio' + (animando ? ' animando' : '') +
+      (aguardando ? ' aguardando-quadro' : '') +
+      (rows.length === 2 ? ' dois-jogadores' : '') +
+      (rows.filter(function (r) { return r.posicao === 1; }).length >= 3
+        ? ' empate-topo-3' : '') + '">' +
       '<h2 class="podio-titulo">🏆 Fim da partida</h2>' +
       '<p class="podio-subtitulo">' + subtitulo + '</p>' +
       '<div class="podio-palco">' + confetes +
@@ -7972,7 +8157,8 @@
           playerColorInfo(r.color).hex + '"></span> ' + r.posicao +
           'º ' + esc(r.name) + ' · ' + r.total + ' pts</p>';
       }).join('') +
-      '</div>';
+      '</div>' +
+      '<p class="podio-dica">Toque para ver o resultado</p></div>';
   }
 
   function roundResultHtml(view) {
@@ -7985,10 +8171,12 @@
     var controls = view.phase === 'roundEnd'
       ? '<button class="botao grande" data-action="proxima-rodada">Próxima rodada</button>'
       : '<button class="botao grande" data-action="nova-partida">Nova partida</button>';
-    /* v115: pódio na frente, resultado detalhado e botão logo abaixo
+    /* v123/item 141: o pódio saiu daqui e ocupa a tela no meio,
+       com o fundo embaçado (podioOverlayHtml); atrás dele fica o
+       resultado detalhado e o botão, revelados ao tocar na tela
        (placar por rodada continua no botão Placar do cabeçalho) */
     return '<section class="cartao destaque resultado-cartao">' +
-      (fimPartida ? podioHtml(view) : '<h2>' + title + '</h2>') +
+      '<h2>' + title + '</h2>' +
       '<p class="legenda">' + roundReasonText(r.reason, r.betWon,
         r.reason === 'encerrada'
           ? { nome: esc(playerName(view, r.endedById)),
@@ -10158,7 +10346,7 @@
     /* v97: voltar ao início zera a detecção de fim de rodada —
        reentrar numa rodada já encerrada não anuncia de novo */
     ui.fimRodadaFaseAnterior = null; ui.fimRodadaAnunciada = null;
-    ui.podioAnimado = null;
+    ui.podioAnimado = null; ui.podioTela = null;
     if (ui.topoTimer) clearTimeout(ui.topoTimer);
     ui.topoTimer = null; ui.topoChave = null; ui.topoExpandido = false;
     limparHashConvite();
@@ -10925,6 +11113,7 @@
         break;
       case 'stop': doAction({ type: 'declareStop' }); break;
       case 'ultima-chance': doAction({ type: 'declareUltimaChance' }); break;
+      case 'fechar-podio': fecharPodioTela(); break;
       case 'proxima-rodada': doAction({ type: 'nextRound' }); break;
       case 'nova-partida': doAction({ type: 'newMatch' }); break;
     }

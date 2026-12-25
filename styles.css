@@ -2455,3 +2455,94 @@ button.dupla-descida:focus-visible {
 .podio.empate-topo-3 .podio-lugar.slot-topo-dir { right: 0; }
 .podio.empate-topo-3 .pos-1 .podio-avatar { width: 64px; height: 64px; }
 .podio.empate-topo-3 .pos-1 .podio-base { width: 88px; }
+
+/* --- v123/item 141: pódio ocupando a tela, fundo embaçado ---
+   Véu fixo em tela cheia com o pódio no meio; o fundo
+   (cabeçalho/mesa/mão/resultado) fica embaçado e escurecido
+   atrás (backdrop-filter no véu, sem transformar o fundo —
+   transformar quebraria a mão fixa). Valores da prévia
+   aprovada. Tocar fecha e revela o resultado atrás. */
+.podio-veu {
+  position: fixed; inset: 0; z-index: 28;
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center;
+  padding: calc(1rem + env(safe-area-inset-top)) 0.6rem
+    calc(1rem + env(safe-area-inset-bottom));
+  background: radial-gradient(120% 90% at 50% 42%,
+    rgba(8, 31, 56, 0.25), rgba(3, 14, 26, 0.72));
+  -webkit-backdrop-filter: blur(9px) brightness(0.55) saturate(0.85);
+  backdrop-filter: blur(9px) brightness(0.55) saturate(0.85);
+  color: #fff; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.podio-veu .podio {
+  background: none; margin: 0; padding: 0; overflow: visible;
+  width: 100%; max-width: 520px;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.65);
+}
+.podio-veu .podio-titulo { font-size: 1.9rem; }
+.podio-veu .podio-subtitulo { font-size: 1.15rem; margin-bottom: 0.8rem; }
+.podio-veu .podio-palco { height: 372px; }
+.podio-veu .podio-lugar { width: 124px; }
+.podio-veu .podio-lugar.slot-centro { width: 142px; }
+.podio-veu .podio-lugar.slot-esquerda { left: 0; top: 158px; }
+.podio-veu .podio-lugar.slot-direita { right: 0; top: 192px; }
+.podio-veu .podio-coroa { font-size: 2.4rem; }
+.podio-veu .podio-avatar { width: 72px; height: 72px; font-size: 1.9rem; }
+.podio-veu .podio-lugar.pos-1 .podio-avatar {
+  width: 98px; height: 98px; font-size: 2.5rem;
+}
+.podio-veu .podio-nome { font-size: 1.05rem; }
+.podio-veu .podio-lugar.pos-1 .podio-nome { font-size: 1.22rem; }
+.podio-veu .podio-pontos { font-size: 0.95rem; }
+.podio-veu .podio-base { width: 104px; height: 48px; font-size: 1.5rem; }
+.podio-veu .podio-lugar.pos-1 .podio-base {
+  width: 122px; height: 74px; font-size: 2.1rem;
+}
+.podio-veu .podio-lugar.pos-3 .podio-base,
+.podio-veu .podio-lugar.pos-4 .podio-base { height: 36px; }
+.podio-veu .podio-confete { width: 9px; height: 15px; }
+.podio-veu .podio.animando .podio-confete {
+  animation-name: podio-confete-cai-tela;
+}
+@keyframes podio-confete-cai-tela {
+  0% { opacity: 0; transform: translateY(0) rotate(0deg); }
+  8% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(400px) rotate(560deg); }
+}
+/* aguardando o quadro pintado: lugares no estado inicial da
+   subida, confetes escondidos — a apresentação só começa no
+   quadro confirmado (v121) */
+.podio-veu .podio.aguardando-quadro .podio-lugar {
+  opacity: 0; margin-top: 46px;
+}
+.podio-dica {
+  margin: 1.1rem 0 0; color: rgba(255, 255, 255, 0.75);
+  font-size: 0.85rem; font-weight: 600;
+}
+/* empate triplo no véu: lugares menores para os três caberem */
+.podio-veu .podio.empate-topo-3 .podio-lugar { width: 108px; }
+.podio-veu .podio.empate-topo-3 .pos-1 .podio-avatar {
+  width: 76px; height: 76px;
+}
+.podio-veu .podio.empate-topo-3 .pos-1 .podio-base { width: 100px; }
+@media (min-width: 700px) {
+  .podio-veu .podio { max-width: 680px; }
+  .podio-veu .podio-titulo { font-size: 2.3rem; }
+  .podio-veu .podio-subtitulo { font-size: 1.3rem; }
+  .podio-veu .podio-palco { height: 430px; max-width: 640px; }
+  .podio-veu .podio-lugar { width: 150px; }
+  .podio-veu .podio-lugar.slot-centro { width: 170px; }
+  .podio-veu .podio-lugar.slot-esquerda { left: 4%; top: 185px; }
+  .podio-veu .podio-lugar.slot-direita { right: 4%; top: 225px; }
+  .podio-veu .podio-avatar { width: 88px; height: 88px; }
+  .podio-veu .podio-lugar.pos-1 .podio-avatar {
+    width: 116px; height: 116px;
+  }
+  .podio-veu .podio.empate-topo-3 .podio-lugar { width: 140px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .podio-veu .podio.aguardando-quadro .podio-lugar {
+    opacity: 1; margin-top: 0;
+  }
+}
