@@ -49,7 +49,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **74**; quem estiver numa versão antiga
+   anterior. A versão atual é a **75**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -131,7 +131,9 @@ cifrado. Precisa de **internet nos dispositivos**.
   o tracejado sai e a carta fica firme na mão. Tocar na tracejada ou no
   lugar vazio desfaz a escolha; tocar na outra troca qual está tracejada.
   **Descartou a carta comprada (ou pegou do descarte), começa uma
-  contagem de 3 segundos** com número e barra decrescente: sem tocar em
+  contagem de 3 segundos** logo abaixo do bloco da mesa (baralho e
+  pilhas), centralizada, com número e barra decrescente — sem cobrir a
+  mão, a faixa da dupla nem os botões de declarar: sem tocar em
   nada, a vez passa sozinha; **tocar em qualquer parte da tela desfaz**
   (a carta volta para onde estava e a vez continua sua, sem som/brilho
   de vez nova). A passagem só acontece ao zerar, então os outros nunca

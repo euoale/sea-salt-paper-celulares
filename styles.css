@@ -1070,14 +1070,22 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   .ultima-chance-aviso, .borda-ultima-chance { animation: none; }
 }
 
-/* v42: contagem de 3s para desfazer antes de finalizar — pílula fixa
-   acima da barra da mão, número grande + barra decrescente; não
-   captura toque (quem captura é a tela inteira) nem cobre a mão. */
+/* v42/v75: contagem de 3s/10s para desfazer/decidir antes de
+   finalizar — pílula centralizada logo abaixo do bloco da mesa
+   (baralho/pilhas), posição ancorada no bloco pelo app.js
+   (posicionarFinalizando, a cada tick da contagem): acompanha a
+   rolagem sem passar por trás do cabeçalho e sem descer sobre o
+   bloco da mão — não cobre as cartas, a faixa Usar/Agora não da
+   dupla nem os botões STOP/ÚLTIMA CHANCE. Número grande + barra
+   decrescente; não captura toque (quem captura é a tela inteira).
+   Nasce fora da tela (top negativo) e o primeiro tick já a põe no
+   lugar, sem piscar na posição antiga acima da mão. */
 .finalizando {
   position: fixed; z-index: 16; pointer-events: none;
-  bottom: calc(11.5rem + env(safe-area-inset-bottom));
+  top: -999px;
   left: 50%; transform: translateX(-50%);
   display: flex; align-items: center; gap: 0.7rem;
+  width: max-content;
   max-width: calc(100vw - 1.6rem);
   background: var(--cartao); color: var(--texto);
   border: 3px solid var(--dourado); border-radius: 18px;

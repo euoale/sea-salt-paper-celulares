@@ -1235,9 +1235,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=74 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=75 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=74#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=75#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -3516,7 +3516,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 74</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 75</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3582,7 +3582,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 74</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 75</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4768,7 +4768,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 74</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 75</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5138,6 +5138,7 @@
     ui.finalizando = f;
     f.tick = setInterval(function () {
       var resta = Math.max(0, f.endsAt - Date.now());
+      posicionarFinalizando();
       var num = document.getElementById('finalizando-numero');
       if (num) num.textContent = String(Math.ceil(resta / 1000));
       var barra = document.getElementById('finalizando-barra');
@@ -5212,6 +5213,37 @@
       iniciarFinalizacao(view);
     }
   }
+  /* v75: a pílula da contagem fica um pouco abaixo do bloco da mesa
+     (baralho/pilhas), centralizada — antes ela flutuava acima da mão
+     e caía na frente da decisão da dupla (faixa Usar/Agora não) e
+     dos botões de declarar. A posição é ancorada na base do bloco
+     da mesa e recalculada a cada tick (100ms), então acompanha a
+     rolagem, a rotação e a mão expandida: nunca sobe para trás do
+     cabeçalho (que fica sempre na frente, v68) nem desce sobre o
+     bloco da mão — se a mão expandida subir até a mesa, a pílula
+     encosta acima dela em vez de cobrir a faixa da dupla. Tempos e
+     comportamento de toque inalterados. */
+  function posicionarFinalizando() {
+    var pilula = document.getElementById('finalizando');
+    if (!pilula) return;
+    var cabecalho = document.querySelector('.cabecalho');
+    var mesa = document.querySelector('.mesa-jogo-cartao');
+    var mao = document.querySelector('.mao-fixa');
+    var topoMin = (cabecalho
+      ? cabecalho.getBoundingClientRect().bottom : 0) + 8;
+    var topo = mesa
+      ? mesa.getBoundingClientRect().bottom + 10
+      : topoMin;
+    var topoMax = (mao
+      ? mao.getBoundingClientRect().top
+      : window.innerHeight) - pilula.offsetHeight - 8;
+    if (topoMax >= topoMin) {
+      topo = Math.max(topoMin, Math.min(topo, topoMax));
+    } else {
+      topo = topoMin;
+    }
+    pilula.style.top = Math.round(topo) + 'px';
+  }
   function finalizandoHtml() {
     if (!ui.finalizando) return '';
     var f = ui.finalizando;
@@ -5222,7 +5254,7 @@
       : 'Finalizando…<br>toque para desfazer';
     return '<div class="finalizando' +
       (f.declarar ? ' finalizando-declarar' : '') +
-      '" role="alert" aria-live="polite">' +
+      '" id="finalizando" role="alert" aria-live="polite">' +
       '<span class="finalizando-numero" id="finalizando-numero">' +
       Math.ceil(resta / 1000) + '</span>' +
       '<span class="finalizando-texto">' + texto + '</span>' +
@@ -6216,7 +6248,8 @@
         'Pegar do descarte',
         'Arraste a carta de cima de uma pilha para a sua mão, embaixo — ' +
         'basta <strong>parte dela</strong> entrar na área da mão e ' +
-        'soltar — ou toque nela. Aí aparece uma <strong>contagem de 3 ' +
+        'soltar — ou toque nela. Aí aparece, logo abaixo do bloco do ' +
+        'baralho, uma <strong>contagem de 3 ' +
         'segundos</strong>: sem tocar em nada, a vez passa sozinha; ' +
         'tocando em qualquer parte da tela, você desfaz e a carta ' +
         'volta para a pilha. Também dá para arrastar a carta de volta ' +
