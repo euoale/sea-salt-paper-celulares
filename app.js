@@ -1432,9 +1432,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=128 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=129 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=128#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=129#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2454,11 +2454,18 @@
     return n;
   }
   /* v117/item 134: sem nome preenchido (vazio ou só espaços) não se
-     entra nem se cria sala — os botões ficam desabilitados de verdade
-     e um aviso curto diz o que falta; digitar o nome habilita na
-     hora, apagar desabilita de novo, sem perder o código digitado
-     (só troca disabled/hidden, nada redesenha). nome explícito é o
-     que a tela está mostrando; sem ele, vale o campo atual. */
+     entra nem se cria sala — os botões ficam cinza e um aviso curto
+     diz o que falta; digitar o nome habilita na hora, apagar
+     desabilita de novo, sem perder o código digitado (só troca
+     estado/hidden, nada redesenha). nome explícito é o que a tela
+     está mostrando; sem ele, vale o campo atual.
+     v129/item 147: botão cinza POR FALTA DE NOME não usa disabled
+     (disabled não recebe toque e parecia quebrado no ícone da tela
+     do iPhone, onde o nome salvo do Safari não vem junto): usa
+     aria-disabled, continua focável pelo teclado, e tocar nele
+     avisa "Preencha seu nome para entrar" e foca o campo do nome,
+     sem executar a ação. Desabilitado por outro motivo (Entrar sem
+     código completo) segue disabled de verdade, como antes. */
   function nomePreenchido(nome) {
     return !!String(nome != null ? nome : myName()).trim();
   }
@@ -2469,7 +2476,23 @@
   }
   function attrsExigeNome(avisoId, nome) {
     return ' data-exige-nome aria-describedby="' + avisoId + '"' +
-      (nomePreenchido(nome) ? '' : ' disabled');
+      (nomePreenchido(nome) ? '' : ' aria-disabled="true"');
+  }
+  /* v129/item 147: tocar no botão cinza por falta de nome mostra o
+     aviso bem visível (toast do jogo) e leva ao campo do nome,
+     rolando até ele se preciso e já focando para digitar. */
+  function avisarFaltaNome() {
+    toast('Preencha seu nome para entrar');
+    atualizarBotoesNome();
+    var campoNome = document.getElementById('nome');
+    if (!campoNome) return;
+    if (campoNome.scrollIntoView) {
+      try {
+        campoNome.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      } catch (e) { campoNome.scrollIntoView(); }
+    }
+    try { campoNome.focus({ preventScroll: true }); }
+    catch (e) { campoNome.focus(); }
   }
   /* v128/item 146: o botão Entrar (código) também só habilita com
      código completo — 3 letras, ou código antigo válido de 5
@@ -2486,8 +2509,17 @@
       campoCodigo ? campoCodigo.value : ui.inicioCodigo);
     document.querySelectorAll('[data-exige-nome]').forEach(
       function (botao) {
-        botao.disabled = !ok ||
-          (botao.hasAttribute('data-exige-codigo') && !codigoOk);
+        /* v129: falta nome (mesmo faltando código junto) = cinza
+           tocável que avisa e foca o nome; só falta código =
+           disabled de verdade, sem aviso de nome */
+        if (!ok) {
+          botao.disabled = false;
+          botao.setAttribute('aria-disabled', 'true');
+        } else {
+          botao.removeAttribute('aria-disabled');
+          botao.disabled = botao.hasAttribute('data-exige-codigo') &&
+            !codigoOk;
+        }
       });
     document.querySelectorAll('.aviso-nome').forEach(
       function (aviso) { aviso.hidden = ok; });
@@ -3495,7 +3527,7 @@
   /* ---------- criar sala / entrar / continuar ---------- */
   function criarSala() {
     var name = saveName();
-    if (!name) { toast('Escreva seu nome primeiro.'); return; }
+    if (!name) { avisarFaltaNome(); return; }
     /* destino explícito novo: convite/hash de outra sala não ressuscita */
     ui.pendingInvite = null;
     limparHashConvite();
@@ -3575,7 +3607,7 @@
     if (ui.relay && ui.relay.joining && ui.relay.secret && invite.secret &&
         bytesToB64url(ui.relay.secret) === bytesToB64url(invite.secret)) return;
     var name = saveName();
-    if (!name) { toast('Escreva seu nome primeiro.'); return; }
+    if (!name) { avisarFaltaNome(); return; }
     /* entrada explícita manda: mesmo com partida salva de outra sala,
        entra nesta; a salva só é substituída depois de entrar de fato
        (concluirEntrada grava), nunca antes nem se a entrada falhar.
@@ -3971,11 +4003,13 @@
   }
   function enterByCode(rawCode) {
     if (!nomePreenchido()) {
-      toast('Preencha seu nome para entrar');
-      atualizarBotoesNome();
-      var campoNome = document.getElementById('nome');
-      if (campoNome && !$modal.classList.contains('aberto')) {
-        campoNome.focus();
+      /* com modal aberto (ex.: "Tentar de novo") não rouba o foco
+         para trás do modal; só o aviso */
+      if ($modal.classList.contains('aberto')) {
+        toast('Preencha seu nome para entrar');
+        atualizarBotoesNome();
+      } else {
+        avisarFaltaNome();
       }
       return;
     }
@@ -4092,10 +4126,7 @@
      trocado/não achado) volta à tela inicial com o Entrar expandido. */
   function startJoin() {
     if (!nomePreenchido()) {
-      toast('Preencha seu nome para entrar');
-      atualizarBotoesNome();
-      var campoNome = document.getElementById('nome');
-      if (campoNome) campoNome.focus();
+      avisarFaltaNome();
       return;
     }
     saveName();
@@ -4107,10 +4138,7 @@
   }
   function lerQrCodeConvite() {
     if (!nomePreenchido()) {
-      toast('Preencha seu nome para entrar');
-      atualizarBotoesNome();
-      var campoNome = document.getElementById('nome');
-      if (campoNome) campoNome.focus();
+      avisarFaltaNome();
       return;
     }
     saveName();
@@ -4258,15 +4286,14 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 128</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 129</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
       input.addEventListener('keydown', function (ev) {
         if (ev.key === 'Enter' && ui.pendingInvite) {
           if (!nomePreenchido()) {
-            toast('Preencha seu nome para entrar');
-            atualizarBotoesNome();
+            avisarFaltaNome();
             return;
           }
           acceptInvite(ui.pendingInvite);
@@ -4345,7 +4372,7 @@
         '>Ler QR Code</button>' +
         '</div>') +
       '</div></section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 128</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 129</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5649,7 +5676,7 @@
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 128</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 129</p>';
     if (ui.qrAberto) showQr(inviteQrText());
   }
 
@@ -10597,6 +10624,17 @@
       return;
     }
     if (!el || el.disabled) return;
+    /* v129/item 147: botão cinza por falta de nome recebe o toque só
+       para avisar e focar o campo do nome — a ação não executa.
+       Vale para Criar uma sala, Entrar (código), Ler QR Code e
+       Entrar na sala (convite), inclusive pelo teclado (Enter/
+       Espaço num botão focado também cai aqui). */
+    if (el.hasAttribute && el.hasAttribute('data-exige-nome') &&
+        !nomePreenchido()) {
+      ev.preventDefault();
+      avisarFaltaNome();
+      return;
+    }
     var action = el.getAttribute('data-action');
     var id = el.getAttribute('data-id');
     var pile = el.getAttribute('data-pile');

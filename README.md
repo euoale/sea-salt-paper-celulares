@@ -37,6 +37,10 @@ cifrado. Precisa de **internet nos dispositivos**.
    digitar o nome habilita na hora (sem perder o código digitado) e
    apagar desabilita de novo. Vale também na tela do convite
    (só o nome; os nomes predefinidos continuam entrando direto).
+   Tocar num botão cinza por falta de nome (versão 129) mostra o
+   aviso bem visível e foca o campo do nome, sem executar a ação —
+   no ícone da tela do iPhone o nome salvo do Safari não vem junto
+   (armazenamento separado), e o botão cinza parecia quebrado.
    O botão **“Entrar”** do código também fica desabilitado, cinza,
    até o código estar completo (versão 128) — 3 letras, ou código
    antigo válido de 5 caracteres; apagar uma letra desabilita de
@@ -71,7 +75,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **128**; quem estiver numa versão antiga
+   é a **129**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -397,6 +401,13 @@ cifrado. Precisa de **internet nos dispositivos**.
   exigência do nome; e o **“Mostrar QR Code”** da sala e do pop-up
   Convite ficou mais estreito e mais baixo, largura acompanhando o
   texto.
+- **Aviso do nome ao tocar em botão cinza** (versão 129): **“Criar
+  uma sala”**, **“Entrar”**, **“Ler QR Code”** e **“Entrar na
+  sala”** (convite) cinza por falta de nome, ao serem tocados,
+  mostram **“Preencha seu nome para entrar”** e focam o campo do
+  nome, sem executar a ação. Faltando nome e código juntos, o
+  aviso é o do nome; só sem código completo o **“Entrar”** segue
+  desabilitado sem aviso de nome.
 - **Segure numa carta da pilha ou da sua mão** (também vale nas compradas
   em evidência e nas duplas baixadas) para ver ela grande na frente da
   tela, com

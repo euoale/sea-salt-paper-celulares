@@ -127,7 +127,10 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   margin-top: 0.6rem;
 }
 .botao:active { background: var(--azul-escuro); }
-.botao:disabled { background: var(--desabilitado); cursor: default; }
+/* v129/item 147: cinza por falta de nome usa aria-disabled (recebe
+   o toque para avisar e focar o nome) com a MESMA cara do disabled */
+.botao:disabled,
+.botao[aria-disabled="true"] { background: var(--desabilitado); cursor: default; }
 .botao.secundario { background: var(--superficie); color: var(--azul-escuro); border: 1.5px solid var(--azul); }
 .botao.secundario:disabled {
   background: var(--desabilitado); color: rgba(255, 255, 255, 0.75);
@@ -1069,11 +1072,13 @@ h1, h2 { color: var(--azul-escuro); }
    do verde (mesma especificidade, mais abaixo) pintava por cima do
    cinza de :disabled e "Começar partida" parecia ativado com 1 só
    jogador na sala. Vale nos dois temas, sem destaque nenhum. */
-.botao.grande:disabled {
+.botao.grande:disabled,
+.botao.grande[aria-disabled="true"] {
   background: var(--desabilitado); color: rgba(255, 255, 255, 0.75);
   cursor: default; box-shadow: none; filter: saturate(0.4);
 }
-.botao.grande:disabled:active { filter: saturate(0.4); }
+.botao.grande:disabled:active,
+.botao.grande[aria-disabled="true"]:active { filter: saturate(0.4); }
 .codigo-sala-destaque {
   background: var(--dourado-fundo); border: 2px dashed var(--dourado);
   border-radius: 14px; padding: 0.6rem 0.8rem; margin-bottom: 0.6rem;
@@ -2275,8 +2280,11 @@ button.dupla-descida:focus-visible {
    as cores fixas acima (verde/roxo, especificidade maior) pintavam
    por cima do cinza de :disabled; o aviso curto diz o que falta. */
 .inicio-opcoes .botao.grande.opcao-criar:disabled,
+.inicio-opcoes .botao.grande.opcao-criar[aria-disabled="true"],
 .inicio-opcoes .botao.grande.roxo-entrar:disabled,
-.inicio-opcoes .caixa-entrar .codigo-entrar:disabled {
+.inicio-opcoes .botao.grande.roxo-entrar[aria-disabled="true"],
+.inicio-opcoes .caixa-entrar .codigo-entrar:disabled,
+.inicio-opcoes .caixa-entrar .codigo-entrar[aria-disabled="true"] {
   background: var(--desabilitado); color: rgba(255, 255, 255, 0.75);
   cursor: default; box-shadow: none; filter: saturate(0.4);
 }
