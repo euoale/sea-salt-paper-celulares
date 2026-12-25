@@ -305,14 +305,30 @@ cifrado. Precisa de **internet nos dispositivos**.
 - **Fim de rodada com som e borda piscando** (versão 97): quando a
   rodada termina — STOP, ÚLTIMA CHANCE resolvida, 4 sereias ou
   baralho acabado — toca um som próprio de fim de rodada (três
-  notas de sino descendentes; se a partida também acabou, uma
-  quarta nota aguda fecha) e a **borda da tela pisca três vezes**
+  notas de sino descendentes; se a partida também acabou, toca a
+  fanfarra do pódio, versão 115) e a **borda da tela pisca três vezes**
   (~2 segundos) na cor do desfecho: STOP rosa-coral, ÚLTIMA CHANCE
   roxo, sereias/baralho dourado — para todos os jogadores, uma vez
   por rodada, com vibração curta onde o aparelho permite. Entrar
   ou reconectar numa rodada já encerrada não repete o efeito.
   Como os outros sons, o navegador só libera o áudio depois de um
   toque na página; bloqueado, a borda pisca mesmo assim.
+- **Pódio no fim da partida** (versão 115): ao acabar, na frente do
+  resultado aparece como ficou — **1º na frente, no alto e maior**,
+  com coroa balançando, círculo na cor do jogador e base dourada mais
+  alta; **2º abaixo à esquerda** (base prateada); **3º abaixo à
+  direita e um pouco abaixo do 2º** (base bronze), nessa escadinha de
+  quem ficou na frente de quem; com 4 jogadores, o **4º** entra numa
+  linha discreta abaixo. Eles **sobem um por vez** (3º, 2º, 1º por
+  último) com **confetes nas cores das cartas** e uma **fanfarra de
+  vitória** (notas ascendentes, diferente do sino de fim de rodada),
+  uma vez só para todos — redesenho não repete e reconectar com a
+  partida já encerrada mostra o pódio parado. Empate real no topo
+  divide o 1º lado a lado; quem junta as 4 sereias fica em 1º mesmo
+  com total menor. O resultado detalhado e o botão **“Nova partida”**
+  ficam logo abaixo, e o placar por rodada continua no botão
+  **Placar** do cabeçalho. Com movimento reduzido no aparelho, o pódio
+  aparece estático, sem confetes (o som continua).
 - **Código da sala só com letras** (versão 98): código novo (criar sala
   ou trocar pela setinha ↻) sai sempre com 3 letras, sem número nem
   caractere especial. Código antigo com número continua entrando, para

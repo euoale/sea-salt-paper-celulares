@@ -2151,3 +2151,123 @@ button.dupla-descida:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .inicio-painel { transition: none; }
 }
+
+/* --- v115/item 132: pódio de fim de partida (prévia aprovada) ---
+   1º na frente, no alto e maior, coroa balançando, base dourada
+   mais alta; 2º abaixo à esquerda (prateada); 3º abaixo à direita
+   e um pouco abaixo do 2º (bronze) — escadinha com o 1º por cima
+   na sobreposição. Sobem um por vez (3º, 2º, 1º) com confetes nas
+   cores das cartas, só no desenho em que o fim foi anunciado
+   (.animando); redesenho/reconexão mostra parado. */
+.podio {
+  position: relative; overflow: hidden; border-radius: 16px;
+  background: linear-gradient(170deg, #123a5e, #081f38);
+  color: #fff; padding: 1rem 0.6rem 1.1rem; margin-bottom: 0.9rem;
+  text-align: center;
+}
+.podio-titulo { margin: 0.1rem 0 0.15rem; color: #fff; font-size: 1.35rem; }
+.podio-subtitulo { margin: 0 0 0.4rem; opacity: 0.88; font-weight: 600; }
+.podio-palco {
+  position: relative; height: 302px; max-width: 520px; margin: 0 auto;
+}
+.podio-lugar { position: absolute; width: 112px; text-align: center; }
+.podio-lugar.slot-centro {
+  left: 50%; top: 0; width: 126px; z-index: 3;
+  transform: translateX(-50%);
+}
+.podio-lugar.slot-esquerda { left: 1%; top: 130px; z-index: 2; }
+.podio-lugar.slot-direita { right: 1%; top: 160px; z-index: 1; }
+.podio.dois-jogadores .podio-lugar.slot-esquerda { left: 7%; }
+.podio-lugar.slot-topo-esq { left: 9%; top: 4px; z-index: 3; }
+.podio-lugar.slot-topo-dir { right: 9%; top: 4px; z-index: 3; }
+.podio-lugar.slot-topo-meio {
+  left: 50%; top: 0; z-index: 4; transform: translateX(-50%);
+}
+.podio-coroa {
+  font-size: 1.9rem; line-height: 1; margin-bottom: -0.45rem;
+  animation: podio-coroa 1.6s ease-in-out infinite;
+}
+@keyframes podio-coroa {
+  0%, 100% { transform: rotate(-7deg); }
+  50% { transform: rotate(7deg); }
+}
+.podio-avatar {
+  width: 62px; height: 62px; border-radius: 50%; margin: 0 auto;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.6rem; font-weight: 800; color: #fff;
+  border: 4px solid #fff; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+}
+.podio-lugar.pos-1 .podio-avatar {
+  width: 82px; height: 82px; font-size: 2.1rem; border-color: #f2c230;
+  box-shadow: 0 0 0 4px rgba(242, 194, 48, 0.45),
+    0 10px 26px rgba(0, 0, 0, 0.45);
+}
+.podio-nome {
+  font-weight: 800; margin-top: 0.35rem; font-size: 0.98rem;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.podio-lugar.pos-1 .podio-nome { font-size: 1.08rem; }
+.podio-pontos { font-size: 0.85rem; opacity: 0.92; }
+.podio-base {
+  margin: 0.45rem auto 0; border-radius: 10px 10px 4px 4px;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 900; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.35);
+  width: 92px; height: 40px; font-size: 1.35rem;
+  background: linear-gradient(180deg, #cfd6de, #9aa6b2);
+}
+.podio-lugar.pos-1 .podio-base {
+  width: 106px; height: 62px; font-size: 1.85rem;
+  background: linear-gradient(180deg, #f2c230, #c9930a);
+}
+.podio-lugar.pos-3 .podio-base, .podio-lugar.pos-4 .podio-base {
+  height: 30px; font-size: 1.2rem;
+  background: linear-gradient(180deg, #e0a06a, #b56f35);
+}
+.podio-quarto {
+  margin: 0.55rem 0 0; font-weight: 700; opacity: 0.92;
+  display: flex; align-items: center; justify-content: center; gap: 0.4rem;
+}
+.podio-confete {
+  position: absolute; top: -14px; width: 8px; height: 13px;
+  border-radius: 2px; opacity: 0; pointer-events: none; z-index: 5;
+}
+.podio.animando .podio-confete {
+  animation: podio-confete-cai 2.8s ease-in 1 forwards;
+}
+@keyframes podio-confete-cai {
+  0% { opacity: 0; transform: translateY(0) rotate(0deg); }
+  8% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(330px) rotate(560deg); }
+}
+.podio.animando .podio-lugar { animation: podio-sobe 0.7s cubic-bezier(.2,.9,.3,1.2) both; }
+.podio.animando .podio-lugar.slot-direita { animation-delay: 0s; }
+.podio.animando .podio-lugar.slot-esquerda { animation-delay: 0.18s; }
+.podio.animando .podio-lugar.slot-centro,
+.podio.animando .podio-lugar.slot-topo-esq,
+.podio.animando .podio-lugar.slot-topo-meio,
+.podio.animando .podio-lugar.slot-topo-dir { animation-delay: 0.38s; }
+@keyframes podio-sobe {
+  from { opacity: 0; margin-top: 46px; }
+  to { opacity: 1; margin-top: 0; }
+}
+@media (min-width: 700px) {
+  .podio-palco { height: 340px; max-width: 600px; }
+  .podio-lugar { width: 132px; }
+  .podio-lugar.slot-centro { width: 148px; }
+  .podio-lugar.slot-esquerda { left: 5%; top: 148px; }
+  .podio-lugar.slot-direita { right: 5%; top: 180px; }
+  .podio-avatar { width: 72px; height: 72px; }
+  .podio-lugar.pos-1 .podio-avatar { width: 94px; height: 94px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .podio-coroa, .podio.animando .podio-lugar,
+  .podio.animando .podio-confete { animation: none; }
+  .podio-confete { display: none; }
+}
+
+/* empate triplo no topo: lugares menores para os três caberem */
+.podio.empate-topo-3 .podio-lugar { width: 94px; }
+.podio.empate-topo-3 .podio-lugar.slot-topo-esq { left: 0; }
+.podio.empate-topo-3 .podio-lugar.slot-topo-dir { right: 0; }
+.podio.empate-topo-3 .pos-1 .podio-avatar { width: 64px; height: 64px; }
+.podio.empate-topo-3 .pos-1 .podio-base { width: 88px; }

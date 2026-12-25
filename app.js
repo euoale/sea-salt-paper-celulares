@@ -1124,6 +1124,69 @@
     return pares;
   }
 
+  /* Classificação do pódio de fim de partida (v115/item 132, prévia
+     aprovada): 1º na frente/no alto, 2º abaixo à esquerda, 3º abaixo
+     à direita e um pouco abaixo do 2º; 4º em linha discreta abaixo.
+     O vencedor (winnerId — inclusive pelas 4 sereias, mesmo com total
+     menor) fica em 1º sozinho; os demais ordenam pelo total e, no
+     empate de total, pelos pontos da última rodada (o desempate que
+     o jogo já usa). Empate real no topo (tie): os empatados dividem
+     o 1º lado a lado no alto e a posição seguinte pula (1º, 1º, 3º).
+     Empate nas outras posições também divide a posição. Função pura
+     sobre a visão (players/history/winnerId/tie) para poder testar. */
+  function podioPartida(view) {
+    var players = (view && view.players) || [];
+    var history = (view && view.history) || [];
+    var last = history.length ? (history[history.length - 1].scores || []) : [];
+    var gainedOf = function (id) {
+      var g = 0;
+      last.forEach(function (sc) { if (sc.playerId === id) g = sc.gained || 0; });
+      return g;
+    };
+    var rows = players.map(function (p, i) {
+      return { id: p.id, name: p.name, color: p.color, total: p.total || 0,
+        gained: gainedOf(p.id), ordem: i, posicao: null, slot: null };
+    });
+    var winnerId = view && view.winnerId ? view.winnerId : null;
+    rows.sort(function (a, b) {
+      if (winnerId) {
+        if (a.id === winnerId) return -1;
+        if (b.id === winnerId) return 1;
+      }
+      return (b.total - a.total) || (b.gained - a.gained) ||
+        (a.ordem - b.ordem);
+    });
+    var melhor = function (x, y) {
+      return x.total > y.total ||
+        (x.total === y.total && x.gained > y.gained);
+    };
+    rows.forEach(function (r, i) {
+      if (winnerId && r.id === winnerId) { r.posicao = 1; return; }
+      var acima = 0;
+      rows.forEach(function (o) {
+        if (o === r) return;
+        if (winnerId && o.id === winnerId) { acima++; return; }
+        if (winnerId && r.id === winnerId) return;
+        if (melhor(o, r)) acima++;
+      });
+      r.posicao = acima + 1;
+    });
+    var noTopo = rows.filter(function (r) { return r.posicao === 1; }).length;
+    rows.forEach(function (r, i) {
+      if (noTopo >= 2 && r.posicao === 1) {
+        var idxTopo = rows.slice(0, i).filter(function (o) {
+          return o.posicao === 1;
+        }).length;
+        r.slot = noTopo >= 3
+          ? ['topo-esq', 'topo-meio', 'topo-dir'][idxTopo] || 'linha'
+          : ['topo-esq', 'topo-dir'][idxTopo];
+      } else if (i === 0) r.slot = 'centro';
+      else if (noTopo >= 2) r.slot = i === noTopo ? 'esquerda' : 'linha';
+      else r.slot = ['centro', 'esquerda', 'direita', 'linha'][i] || 'linha';
+    });
+    return rows;
+  }
+
   /* Visão de um jogador para a tela: só a própria mão aparece (o estado
      completo está no aparelho, mas a tela não mostra mãos alheias, exceto
      na revelação de fim de rodada/partida). presence: mapa id->bool local. */
@@ -1293,9 +1356,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=114 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=115 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=114#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=115#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1856,7 +1919,7 @@
     TARGETS: TARGETS, cardType: cardType, cardColor: cardColor, cardLabel: cardLabel,
     scoreCards: scoreCards, colorBonus: colorBonus,
     createGame: createGame, applyAction: applyAction, viewFor: viewFor,
-    duplasDescidas: duplasDescidas,
+    duplasDescidas: duplasDescidas, podioPartida: podioPartida,
     markConnected: markConnected, allCardCount: allCardCount,
     playerPoints: playerPoints, sharkTargets: sharkTargets,
     stolenFromMe: stolenFromMe, stolenByMe: stolenByMe,
@@ -2029,6 +2092,11 @@
        snapshot da mesma rodada não repetir. Só interface. */
     fimRodadaFaseAnterior: null,
     fimRodadaAnunciada: null,
+    /* v115/item 132: pódio de fim de partida — chave do pódio cuja
+       subida/confetes já animaram neste aparelho; redesenho não
+       reanima (o HTML é refeito a cada desenho) e reconectar com a
+       partida já encerrada mostra o pódio parado, sem fanfarra. */
+    podioAnimado: null,
     /* toque em área livre do bloco da mão durante a contagem (v59):
        espera para saber se é toque (cancela a contagem) ou arrasto
        vertical (sobe/desce o bloco, contagem continua, igual à alça) */
@@ -4047,7 +4115,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 114</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 115</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -4124,7 +4192,7 @@
         'data-action="entrar-sala">Entrar com link ou QR Code</button>' +
         '</div>') +
       '</div></section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 114</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 115</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5428,7 +5496,7 @@
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 114</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 115</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5685,14 +5753,62 @@
     void el.offsetWidth; // reinicia a animação
     el.classList.add('piscando');
   }
+  /* Fanfarra de vitória do pódio (v115/item 132): notas ascendentes
+     rápidas fechando numa aguda longa — bem diferente do sino
+     descendente de fim de rodada (v97). Mesmo contexto destravado
+     dos outros sons; bloqueado, o pódio aparece do mesmo jeito. */
+  function playVictoryFanfare() {
+    try {
+      if (navigator.vibrate) navigator.vibrate([120, 70, 120, 70, 260]);
+    } catch (e) { /* sem vibração */ }
+    try {
+      unlockAudio();
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      var t0 = audioCtx.currentTime + 0.02;
+      var notas = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
+      notas.forEach(function (freq, i) {
+        var ultima = i === notas.length - 1;
+        var osc = audioCtx.createOscillator();
+        var harm = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        var gainHarm = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        harm.type = 'sine';
+        harm.frequency.value = freq * 2;
+        var start = t0 + i * 0.14;
+        var dur = ultima ? 0.9 : 0.34;
+        var volume = ultima ? 0.24 : 0.18;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(volume, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+        gainHarm.gain.setValueAtTime(0.0001, start);
+        gainHarm.gain.exponentialRampToValueAtTime(volume * 0.3,
+          start + 0.015);
+        gainHarm.gain.exponentialRampToValueAtTime(0.0001,
+          start + dur * 0.7);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        harm.connect(gainHarm); gainHarm.connect(audioCtx.destination);
+        osc.start(start); osc.stop(start + dur + 0.05);
+        harm.start(start); harm.stop(start + dur);
+      });
+    } catch (e) { /* som é bônus; o pódio continua */ }
+  }
   function anunciarFimRodadaSeNovo(view) {
     var d = decisaoFimRodada(ui.fimRodadaFaseAnterior,
       ui.fimRodadaAnunciada, view);
     ui.fimRodadaFaseAnterior = d.fase;
     ui.fimRodadaAnunciada = d.anunciada;
+    if (view.phase === 'playing') ui.podioAnimado = null;
+    if (d.anunciar && view.phase === 'matchEnd') {
+      ui.podioAnimado = chaveFimRodada(view);
+    }
     if (!d.anunciar) return false;
     piscarBordaFimRodada(view.roundResult && view.roundResult.reason);
-    playRoundEndSound(view.phase === 'matchEnd');
+    /* v115: partida encerrada ganha a fanfarra do pódio no lugar do
+       sino de fim de rodada (sem duplicar os dois sons) */
+    if (view.phase === 'matchEnd') playVictoryFanfare();
+    else playRoundEndSound(false);
     return true;
   }
 
@@ -7371,16 +7487,89 @@
     }).join('');
   }
 
+  /* Pódio de fim de partida (v115/item 132, prévia aprovada): na
+     frente do resultado/placar, 1º no alto e maior com coroa
+     balançando, 2º abaixo à esquerda, 3º abaixo à direita e um
+     pouco abaixo do 2º (escadinha, 1º por cima na sobreposição),
+     4º em linha discreta. Sobem um por vez (3º, 2º, 1º por último)
+     com confetes nas cores das cartas — só na primeira vez que este
+     aparelho vê o fim (ui.podioAnimado); redesenho mostra parado e
+     reconectar com a partida encerrada também. Movimento reduzido:
+     CSS desliga subida/confetes/coroa, o pódio fica estático. */
+  function podioHtml(view) {
+    var rows = podioPartida(view);
+    if (!rows.length) return '';
+    var chave = chaveFimRodada(view);
+    /* só anima no desenho em que o fim foi anunciado (transição vista
+       neste aparelho); consome a marca para redesenho não reanimar */
+    var animando = ui.podioAnimado === chave;
+    if (animando) ui.podioAnimado = null;
+    var coresConfete = ['#f2c230', '#e04a63', '#1f74b5', '#1e9e6a',
+      '#7a56c4', '#e07b2a', '#e56b9a', '#3fa7dd'];
+    var confetes = '';
+    for (var i = 0; i < 26; i++) {
+      confetes += '<span class="podio-confete" aria-hidden="true" style="' +
+        'left:' + ((i * 37) % 96 + 2) + '%;background:' +
+        coresConfete[i % coresConfete.length] +
+        ';animation-delay:' + ((i * 13) % 24) / 10 + 's"></span>';
+    }
+    var inicial = function (nome) {
+      var t = String(nome || '?').trim();
+      return esc(t ? t.charAt(0).toUpperCase() : '?');
+    };
+    var lugarHtml = function (r) {
+      var primeiro = r.posicao === 1;
+      return '<div class="podio-lugar slot-' + r.slot +
+        ' pos-' + Math.min(r.posicao, 4) + '">' +
+        (primeiro
+          ? '<div class="podio-coroa" aria-hidden="true">👑</div>' : '') +
+        '<div class="podio-avatar" style="background-color:' +
+        playerColorInfo(r.color).hex + '" aria-hidden="true">' +
+        inicial(r.name) + '</div>' +
+        '<div class="podio-nome">' + esc(r.name) + '</div>' +
+        '<div class="podio-pontos">' + r.total + ' pts</div>' +
+        '<div class="podio-base">' + r.posicao + 'º</div></div>';
+    };
+    var noPodio = rows.filter(function (r) { return r.slot !== 'linha'; });
+    var naLinha = rows.filter(function (r) { return r.slot === 'linha'; });
+    var subtitulo = view.tie
+      ? 'Empate no topo!'
+      : esc(playerName(view, view.winnerId)) + ' venceu!';
+    return '<div class="podio' + (animando ? ' animando' : '') +
+      (rows.length === 2 ? ' dois-jogadores' : '') +
+      (rows.filter(function (r) { return r.posicao === 1; }).length >= 3
+        ? ' empate-topo-3' : '') +
+      '" role="img" aria-label="Pódio: ' +
+      esc(rows.map(function (r) {
+        return r.posicao + 'º ' + r.name + ', ' + r.total + ' pontos';
+      }).join('; ')) + '">' +
+      '<h2 class="podio-titulo">🏆 Fim da partida</h2>' +
+      '<p class="podio-subtitulo">' + subtitulo + '</p>' +
+      '<div class="podio-palco">' + confetes +
+      noPodio.map(lugarHtml).join('') + '</div>' +
+      naLinha.map(function (r) {
+        return '<p class="podio-quarto">' +
+          '<span class="cor-bolinha mini" style="background-color:' +
+          playerColorInfo(r.color).hex + '"></span> ' + r.posicao +
+          'º ' + esc(r.name) + ' · ' + r.total + ' pts</p>';
+      }).join('') +
+      '</div>';
+  }
+
   function roundResultHtml(view) {
     var r = view.roundResult;
     if (!r) return '';
-    var title = view.phase === 'matchEnd'
+    var fimPartida = view.phase === 'matchEnd';
+    var title = fimPartida
       ? (view.tie ? 'Empate!' : esc(playerName(view, view.winnerId)) + ' venceu a partida!')
       : 'Fim da rodada ' + view.round;
     var controls = view.phase === 'roundEnd'
       ? '<button class="botao grande" data-action="proxima-rodada">Próxima rodada</button>'
       : '<button class="botao grande" data-action="nova-partida">Nova partida</button>';
-    return '<section class="cartao destaque resultado-cartao"><h2>' + title + '</h2>' +
+    /* v115: pódio na frente, resultado detalhado e botão logo abaixo
+       (placar por rodada continua no botão Placar do cabeçalho) */
+    return '<section class="cartao destaque resultado-cartao">' +
+      (fimPartida ? podioHtml(view) : '<h2>' + title + '</h2>') +
       '<p class="legenda">' + roundReasonText(r.reason, r.betWon) + '</p>' +
       roundEntriesHtml(r.entries, r) + controls + '</section>';
   }
@@ -9525,6 +9714,7 @@
     /* v97: voltar ao início zera a detecção de fim de rodada —
        reentrar numa rodada já encerrada não anuncia de novo */
     ui.fimRodadaFaseAnterior = null; ui.fimRodadaAnunciada = null;
+    ui.podioAnimado = null;
     if (ui.topoTimer) clearTimeout(ui.topoTimer);
     ui.topoTimer = null; ui.topoChave = null; ui.topoExpandido = false;
     limparHashConvite();
