@@ -20,8 +20,13 @@ cifrado. Precisa de **internet nos dispositivos**.
 ## Como jogar
 
 1. Uma pessoa abre o link, escreve o nome e toca em **“Criar sala”**.
-2. Na sala aparece primeiro o **código curto da sala** (5 letras e números,
-   ex.: `K7QX2`), com quem já entrou logo abaixo. O QR Code não aparece de
+2. Na sala aparece primeiro o **código curto da sala** (3 letras e números,
+   ex.: `K7Q`), com quem já entrou logo abaixo. Ao lado do código há uma
+   **setinha circular ↻**: qualquer pessoa na sala pode gerar um **código
+   novo para a mesma sala** (com confirmação curta) — quem já está dentro
+   continua jogando sem cair, o código antigo deixa de valer com aviso de
+   que foi trocado, e é o novo que se manda para quem for entrar. Códigos
+   antigos de 5 caracteres continuam entrando. O QR Code não aparece de
    cara: só tocando em **“Mostrar QR Code”** (tocando de novo, esconde). O
    endereço do link também não fica exposto: está escrito só **“Link do
    convite”** e tocar nele já copia o link para a área de transferência,
@@ -42,7 +47,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **39**; quem estiver numa versão antiga
+   anterior. A versão atual é a **40**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -196,10 +201,18 @@ cifrado. Precisa de **internet nos dispositivos**.
   nesse caso, criar uma sala nova tentará outro servidor.
 - Quem tiver o link de convite pode tentar entrar na sala (até encher os 4
   lugares ou a partida começar). Trate o convite como a chave da sala.
-- O **código curto** é conveniência para jogo entre conhecidos: o convite
-  fica guardado no servidor público cifrado com chave derivada do próprio
-  código (PBKDF2 + AES-GCM), num tópico derivado do hash do código — o
-  código e o segredo não aparecem em claro. Mesmo assim, quem adivinhar o
+- O **código curto** (3 caracteres; antigos de 5 continuam aceitos) é
+  conveniência para jogo entre conhecidos: o convite fica guardado no
+  servidor público cifrado com chave derivada do próprio código
+  (PBKDF2 + AES-GCM), num tópico derivado do hash do código — o código e
+  o segredo não aparecem em claro. Quem está na sala **republica o
+  convite retido a cada minuto** (antes era só na conexão, e o código
+  podia morrer com a sala viva se o servidor derrubasse o retido, outra
+  sala com o mesmo código sobrescrevesse ou alguém apagasse achando que
+  era o último). Como 3 caracteres podem colidir entre duas salas, quem
+  gera um código confere antes se ele está livre e, se mesmo assim
+  houver duas salas com o mesmo código, quem entra escolhe pela lista de
+  quem já está em cada uma — sem cair na sala errada. Mesmo assim, quem adivinhar o
   código durante a partida poderia tentar entrar; a sala continua limitada
   a 4 jogadores e, com a partida começada, gente nova não entra (só
   reconexão de quem já estava, pelo mesmo nome). As mensagens do jogo em

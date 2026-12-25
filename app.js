@@ -1180,23 +1180,37 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=39 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=40 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=39#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=40#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
-  /* Código curto da sala: 5 caracteres derivados do segredo (hash com
-     domínio próprio — o código não revela o segredo e é o mesmo ao retomar
-     a partida salva). Sem caracteres ambíguos (0/O, 1/I/L). */
+  /* Código curto da sala: 3 caracteres (pedido dele — cinco não é
+     necessário), sem caracteres ambíguos (0/O, 1/I/L). O código é
+     independente do segredo da sala: nasce sorteado, fica guardado na
+     partida salva, viaja entre os pares e pode ser trocado pela setinha
+     ↻ sem desconectar ninguém. Códigos antigos de 5 caracteres continuam
+     aceitos na entrada e ao retomar partida salva antiga. Como 3
+     caracteres colidem mais (31^3), quem gera confere antes se o código
+     está livre e quem entra pelo código confere os candidatos (ver
+     chooseCodeCandidates): se houver mais de uma sala com o mesmo código,
+     ele escolhe pela lista de quem já está nela, sem cair na sala errada. */
   var ROOM_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   function normalizeRoomCode(text) {
     var clean = String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (clean.length !== 5) return null;
+    if (clean.length !== 3 && clean.length !== 5) return null;
     for (var i = 0; i < clean.length; i++) {
       if (ROOM_CODE_CHARS.indexOf(clean[i]) === -1) return null;
     }
     return clean;
+  }
+  function randomRoomCode() {
+    var bytes = randomBytes(3), code = '';
+    for (var i = 0; i < 3; i++) {
+      code += ROOM_CODE_CHARS[bytes[i] % ROOM_CODE_CHARS.length];
+    }
+    return code;
   }
   function sha256Bytes(parts) {
     var total = 0;
@@ -1206,18 +1220,22 @@
     return global.crypto.subtle.digest('SHA-256', buf)
       .then(function (hash) { return new Uint8Array(hash); });
   }
-  function deriveRoomCode(secretBytes) {
+  /* Código derivado do segredo: só para reconhecer o código antigo de
+     5 caracteres de partidas salvas de antes da v40 (e conferir convite
+     retido antigo). Salas novas sorteiam o código de 3. */
+  function deriveRoomCode(secretBytes, length) {
+    var wanted = length || 5;
     var prefix = new TextEncoder().encode('ssp-codigo-sala-v1:');
     function attempt(counter) {
       var parts = [prefix, secretBytes];
       if (counter) parts.push(new Uint8Array([counter]));
       return sha256Bytes(parts).then(function (hash) {
         var code = '';
-        for (var i = 0; i < hash.length && code.length < 5; i++) {
+        for (var i = 0; i < hash.length && code.length < wanted; i++) {
           /* rejeição p/ não enviesar: 248 = 31 x 8 */
           if (hash[i] < 248) code += ROOM_CODE_CHARS[hash[i] % 31];
         }
-        return code.length === 5 ? code : attempt(counter + 1);
+        return code.length === wanted ? code : attempt(counter + 1);
       });
     }
     return attempt(0);
@@ -1247,13 +1265,28 @@
           ['encrypt', 'decrypt']);
       });
   }
-  function encryptInviteForCode(code, inviteText) {
+  /* Conteúdo retido do código (v40): JSON com o convite, o próprio
+     código, quando foi publicado (ts), quem já está na sala e a fase —
+     é o que permite conferir colisão: código de 3 caracteres pode ter
+     duas salas, e quem entra escolhe pela lista de nomes em vez de cair
+     na errada. Código trocado pela setinha ↻ deixa um aviso de revogado
+     no código antigo, para quem digitar o antigo receber mensagem clara.
+     Retido antigo (antes da v40) era só o texto do convite: continua
+     abrindo, com ts 0 (o mais velho na comparação). */
+  function encryptInviteForCode(code, inviteText, meta) {
     var iv = randomBytes(12);
+    var inner = JSON.stringify({
+      v: 4, invite: inviteText || null, code: code,
+      ts: (meta && meta.ts) || Date.now(),
+      revogado: !!(meta && meta.revogado),
+      nomes: (meta && meta.nomes) || [],
+      fase: (meta && meta.fase) || null
+    });
     return importCodeKey(code).then(function (key) {
       return global.crypto.subtle.encrypt(
         { name: 'AES-GCM', iv: iv,
           additionalData: new TextEncoder().encode('ssp-codigo-convite-v1') },
-        key, new TextEncoder().encode(inviteText));
+        key, new TextEncoder().encode(inner));
     }).then(function (cipher) {
       return JSON.stringify({ v: 3, iv: bytesToB64url(iv),
         data: bytesToB64url(new Uint8Array(cipher)) });
@@ -1270,8 +1303,53 @@
           additionalData: new TextEncoder().encode('ssp-codigo-convite-v1') },
         key, b64urlToBytes(env.data));
     }).then(function (plain) {
-      return new TextDecoder().decode(plain);
+      var texto = new TextDecoder().decode(plain);
+      try {
+        var inner = JSON.parse(texto);
+        if (inner && inner.v === 4) {
+          return { invite: inner.invite || null, code: inner.code || code,
+            ts: inner.ts || 0, revogado: !!inner.revogado,
+            nomes: Array.isArray(inner.nomes) ? inner.nomes : [],
+            fase: inner.fase || null };
+        }
+      } catch (e) { /* retido antigo: texto puro do convite */ }
+      return { invite: texto, code: code, ts: 0, revogado: false,
+        nomes: [], fase: null };
     }).catch(function () { return null; }); // código errado/adulterado
+  }
+  /* Dos convites retidos encontrados nos servidores para um código,
+     decide: salas distintas (segredos diferentes) viram candidatos —
+     quem entra escolhe se houver mais de uma; aviso de código trocado
+     mais novo que qualquer convite significa código antigo revogado.
+     Convite velho de sala encerrada perde para o republicado há pouco
+     (quem está na sala republica a cada minuto). */
+  function chooseCodeCandidates(candidates) {
+    var porSegredo = {}, revogadoTs = -1;
+    (candidates || []).forEach(function (c) {
+      if (!c) return;
+      if (c.revogado) {
+        if ((c.ts || 0) > revogadoTs) revogadoTs = c.ts || 0;
+        return;
+      }
+      if (!c.invite) return;
+      var segredo;
+      try { segredo = bytesToB64url(decodeInvite(c.invite).secret); }
+      catch (e) { return; }
+      if (!porSegredo[segredo] || (c.ts || 0) > (porSegredo[segredo].ts || 0)) {
+        porSegredo[segredo] = c;
+      }
+    });
+    var salas = Object.keys(porSegredo).map(function (k) {
+      return porSegredo[k];
+    }).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+    if (!salas.length) {
+      return revogadoTs >= 0 ? { revogado: true, salas: [] }
+        : { revogado: false, salas: [] };
+    }
+    if (revogadoTs > (salas[0].ts || 0) && salas.length === 1) {
+      return { revogado: true, salas: [] };
+    }
+    return { revogado: false, salas: salas };
   }
 
   function deriveTopics(secretBytes) {
@@ -1357,7 +1435,7 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo estado +
    * mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var PROTO = 22; // 22: descartar a carta comprada passa a vez sozinha (sem nada útil a fazer) + marca da última carta juntada; 21: roubo do tubarão em fases
+  var PROTO = 23; // 23: código da sala de 3 caracteres, trocável pela setinha ↻ e viajando entre os pares; 22: descartar passa a vez sozinha
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
     var copy = cloneJson(state);
@@ -1437,13 +1515,18 @@
     return saved.secret === bytesToB64url(invite.secret)
       ? 'mesma-sala' : 'outra-sala';
   }
-  /* O convite encontrado pelo código tem que ser mesmo daquela sala:
-     o código derivado do segredo do convite é o código digitado. */
-  function inviteMatchesCode(code, inviteText) {
+  /* O convite encontrado pelo código tem que ser mesmo daquele código:
+     no formato novo o próprio conteúdo retido diz o código; no antigo,
+     o código de 5 derivado do segredo tem que ser o digitado. */
+  function inviteMatchesCode(code, found) {
     var normalized = normalizeRoomCode(code);
-    if (!normalized) return Promise.resolve(false);
+    if (!normalized || !found) return Promise.resolve(false);
+    if (typeof found === 'object') {
+      return Promise.resolve(normalizeRoomCode(found.code) === normalized &&
+        !found.revogado && !!found.invite);
+    }
     var invite;
-    try { invite = decodeInvite(inviteText); }
+    try { invite = decodeInvite(found); }
     catch (e) { return Promise.resolve(false); }
     return deriveRoomCode(invite.secret).then(function (derived) {
       return derived === normalized;
@@ -1463,6 +1546,8 @@
     var onChange = opts.onChange || function () {};
     var onPresence = opts.onPresence || function () {};
     var onIncompatible = opts.onIncompatible || function () {};
+    var getRoomCode = opts.getRoomCode || function () { return null; };
+    var onRoomCode = opts.onRoomCode || function () {};
     var now = opts.now || function () { return Date.now(); };
     var buffer = {}; // seq -> mensagem de ação esperando o buraco fechar
     var lastApplied = null; // {seq, actor, action, prev} p/ resolver empate
@@ -1490,15 +1575,27 @@
       onChange(peer.state, { kind: 'snapshot' });
       processBuffer();
     };
+    function codigoAtual() {
+      var c = getRoomCode();
+      return c && c.code ? { roomCode: c.code, roomCodeTs: c.ts || 0 } : {};
+    }
     peer.requestSync = function (force) {
       if (syncWanted && !force) return;
       syncWanted = true;
-      emit('todos', { type: 'sync-request', playerId: peer.myId,
-        name: peer.name, haveSeq: peer.seq() });
+      emit('todos', Object.assign({ type: 'sync-request',
+        playerId: peer.myId, name: peer.name, haveSeq: peer.seq() },
+        codigoAtual()));
     };
     peer.announcePresence = function (to) {
-      emit(to || 'todos', { type: 'presenca', playerId: peer.myId,
-        name: peer.name, seq: peer.seq() });
+      emit(to || 'todos', Object.assign({ type: 'presenca',
+        playerId: peer.myId, name: peer.name, seq: peer.seq() },
+        codigoAtual()));
+    };
+    /* código trocado pela setinha ↻: avisa todos na sala, sem mexer no
+       estado do jogo nem desconectar ninguém */
+    peer.announceRoomCode = function (code, ts) {
+      emit('todos', { type: 'codigo-novo', playerId: peer.myId,
+        name: peer.name, roomCode: code, roomCodeTs: ts || Date.now() });
     };
     peer.askPresence = function () {
       emit('todos', { type: 'quem-esta-ai', playerId: peer.myId,
@@ -1597,15 +1694,18 @@
         };
         if (msg.type === 'presenca' || msg.type === 'sair') onPresence(peer.presence);
       }
+      if (msg.roomCode) onRoomCode(msg.roomCode, msg.roomCodeTs || 0, from);
       switch (msg.type) {
+        case 'codigo-novo':
+          break; // tratado acima, pelo onRoomCode
         case 'acao':
           handleAction(msg);
           break;
         case 'sync-request':
           if (peer.state && from !== peer.peerId) {
-            emit(from, { type: 'snapshot', playerId: peer.myId,
-              name: peer.name, seq: peer.state.seq,
-              state: sanitizeState(peer.state) });
+            emit(from, Object.assign({ type: 'snapshot',
+              playerId: peer.myId, name: peer.name, seq: peer.state.seq,
+              state: sanitizeState(peer.state) }, codigoAtual()));
           }
           break;
         case 'snapshot':
@@ -1651,6 +1751,8 @@
     makeDeduper: makeDeduper, makeSeqGuard: makeSeqGuard,
     PROTO: PROTO, makePeer: makePeer, planJoin: planJoin,
     entryDestination: entryDestination, inviteMatchesCode: inviteMatchesCode,
+    randomRoomCode: randomRoomCode,
+    chooseCodeCandidates: chooseCodeCandidates,
     PLAYER_COLORS: PLAYER_COLORS, DEFAULT_PLAYER_COLORS: DEFAULT_PLAYER_COLORS,
     playerColorInfo: playerColorInfo, pickPlayerColor: pickPlayerColor,
     assignedPlayerColors: assignedPlayerColors,
@@ -2092,6 +2194,8 @@
         peerId: ui.relay.peerId,
         secret: bytesToB64url(ui.relay.secret),
         brokerIndex: ui.relay.brokerIndex,
+        roomCode: ui.relay.roomCode || null,
+        roomCodeTs: ui.relay.roomCodeTs || 0,
         name: ui.peer.name
       }));
     } catch (e) { /* armazenamento cheio/indisponível */ }
@@ -2247,12 +2351,14 @@
         try { client.end(true); } catch (e) { /* ok */ }
         attemptPos++;
         if (attemptPos < order.length) attempt();
-        else if (onlyPreferred) {
-          /* quem entra: fica tentando o servidor da sala, sem desistir */
+        else {
+          /* todos falharam agora: tenta o ciclo de novo em vez de
+             desistir — sem isso, quem cria a sala numa falha momentânea
+             dos servidores mostrava um código que nunca era publicado */
           controller.hadFailure = true;
           setRelayStatus('falhou');
           setTimeout(function () { attemptPos = 0; attempt(); }, 6000);
-        } else setRelayStatus('falhou');
+        }
       }
       client.on('connect', function () {
         if (controller.closedByUs) return;
@@ -2311,14 +2417,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 39.');
+            'recarregar a página — todos precisam estar na versão 40.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 39).' }).then(function (t) {
+                'entrar na sala (versão 40).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2335,6 +2441,7 @@
     clearInterval(ui.relay.pingTimer);
     clearInterval(ui.relay.checkTimer);
     clearInterval(ui.relay.joinTimer);
+    clearInterval(ui.relay.codeTimer);
     if (ui.relay.mqtt) ui.relay.mqtt.close();
     ui.relay = null;
     ui.relayStatus = null;
@@ -2346,22 +2453,23 @@
       topics: null, key: null, mqtt: null, seq: 0,
       session: randomHex(6), sendQueue: Promise.resolve(),
       recvQueue: Promise.resolve(), seqGuard: makeSeqGuard(),
-      peerId: null, roomCode: null, codeTopic: null,
-      pingTimer: null, checkTimer: null, joinTimer: null,
+      peerId: null, roomCode: null, roomCodeTs: 0, codeTopic: null,
+      codePronto: true, // false enquanto confere se o código está livre
+      pingTimer: null, checkTimer: null, joinTimer: null, codeTimer: null,
       joining: null, presenceSig: '', incompatibleToastAt: 0,
       showInviteWhenConnected: false
     };
   }
   function prepareRelay(relay) {
     return Promise.resolve().then(function () {
-      return Promise.all([deriveTopics(relay.secret), importRoomKey(relay.secret),
-        deriveRoomCode(relay.secret)]);
+      return Promise.all([deriveTopics(relay.secret),
+        importRoomKey(relay.secret)]);
     })
       .then(function (parts) {
         relay.topics = parts[0];
         relay.key = parts[1];
-        relay.roomCode = parts[2];
-        return roomCodeTopic(relay.roomCode);
+        return relay.roomCode ? roomCodeTopic(relay.roomCode)
+          : Promise.resolve(null);
       })
       .then(function (topic) {
         relay.codeTopic = topic;
@@ -2375,21 +2483,79 @@
         }
       });
   }
-  /* Qualquer par guarda o convite (cifrado com o código) retido no servidor,
-     para quem digitar o código curto encontrar a sala. Republicado a cada
-     conexão/reconexão, por quem estiver presente. */
+  /* Qualquer par que já entrou guarda o convite (cifrado com o código)
+     retido no servidor, para quem digitar o código curto encontrar a
+     sala. Republicado a cada conexão/reconexão E a cada minuto por quem
+     estiver presente: antes era só na conexão, e o código morria com a
+     sala viva se o servidor público derrubasse/expirasse o retido, se
+     outra sala com o mesmo código sobrescrevesse, ou se alguém saísse
+     achando que era o último e apagasse o retido dos outros. */
   function publishRoomCode(relay) {
     if (!relay || !relay.mqtt || !relay.mqtt.connected ||
-        !relay.roomCode || !relay.codeTopic) return;
+        !relay.roomCode || !relay.codeTopic || !relay.codePronto) return;
+    if (!ui.peer || !ui.peer.joined) return;
     var brokerIndex = relay.brokerIndex;
-    encryptInviteForCode(relay.roomCode,
-      encodeInvite(relay.secret, brokerIndex)).then(function (payload) {
+    var code = relay.roomCode, topic = relay.codeTopic;
+    var nomes = ui.peer.state ? ui.peer.state.players.map(function (p) {
+      return p.name;
+    }) : [];
+    encryptInviteForCode(code,
+      encodeInvite(relay.secret, brokerIndex),
+      { ts: Date.now(), nomes: nomes,
+        fase: ui.peer.state ? ui.peer.state.phase : null })
+      .then(function (payload) {
         if (ui.relay === relay && relay.mqtt && relay.mqtt.connected &&
-            relay.brokerIndex === brokerIndex) {
-          relay.mqtt.publish(relay.codeTopic, payload,
-            { qos: 1, retain: true });
+            relay.brokerIndex === brokerIndex &&
+            relay.roomCode === code && relay.codeTopic === topic) {
+          relay.mqtt.publish(topic, payload, { qos: 1, retain: true });
         }
-      }).catch(function () { /* próxima conexão republica */ });
+      }).catch(function () { /* daqui a um minuto republica */ });
+  }
+  /* Código antigo trocado pela setinha ↻: deixa aviso de revogado no
+     retido dele, para quem digitar o antigo saber que foi trocado. */
+  function publishCodeRevoked(relay, oldCode, oldTopic, ts) {
+    if (!relay || !relay.mqtt || !relay.mqtt.connected || !oldTopic) return;
+    encryptInviteForCode(oldCode, null, { ts: ts, revogado: true })
+      .then(function (payload) {
+        if (relay.mqtt && relay.mqtt.connected) {
+          relay.mqtt.publish(oldTopic, payload, { qos: 1, retain: true });
+        }
+      }).catch(function () { /* o código novo já está valendo */ });
+  }
+  /* Adota um código para esta sala (sorteado, trocado pela ↻ ou aprendido
+     de outro par). Não mexe no segredo/tópicos do jogo: ninguém cai.
+     Vale o mais recente; empate de relógio resolve pelo menor código,
+     para todos convergirem no mesmo. */
+  function aplicarCodigoSala(code, ts, origem) {
+    var relay = ui.relay;
+    code = normalizeRoomCode(code);
+    if (!relay || !code) return false;
+    ts = ts || 0;
+    if (relay.roomCode === code) {
+      if (ts > relay.roomCodeTs) relay.roomCodeTs = ts;
+      return false;
+    }
+    if (relay.roomCode && ts < relay.roomCodeTs) return false;
+    if (relay.roomCode && ts === relay.roomCodeTs &&
+        code > relay.roomCode) return false;
+    var oldCode = relay.roomCode, oldTopic = relay.codeTopic;
+    relay.roomCode = code;
+    relay.roomCodeTs = ts;
+    relay.codePronto = true;
+    roomCodeTopic(code).then(function (topic) {
+      if (ui.relay !== relay || relay.roomCode !== code) return;
+      relay.codeTopic = topic;
+      if (origem === 'local' && oldCode && oldTopic) {
+        publishCodeRevoked(relay, oldCode, oldTopic, ts);
+      }
+      publishRoomCode(relay);
+      persistGame();
+      if (ui.view) render();
+      if (ui.conviteAberto) refreshInvite();
+    });
+    persistGame();
+    if (ui.view) render();
+    return true;
   }
   function clearRoomCode(relay) {
     if (!relay || !relay.mqtt || !relay.mqtt.connected ||
@@ -2413,7 +2579,14 @@
           if (ui.view) render();
         }
       },
-      onIncompatible: function () { /* tratado em relayReceive */ }
+      onIncompatible: function () { /* tratado em relayReceive */ },
+      getRoomCode: function () {
+        return ui.relay && ui.relay.roomCode
+          ? { code: ui.relay.roomCode, ts: ui.relay.roomCodeTs } : null;
+      },
+      onRoomCode: function (code, ts) {
+        aplicarCodigoSala(code, ts, 'par');
+      }
     });
     return ui.peer;
   }
@@ -2443,6 +2616,10 @@
     });
     clearInterval(relay.pingTimer);
     clearInterval(relay.checkTimer);
+    clearInterval(relay.codeTimer);
+    relay.codeTimer = setInterval(function () {
+      publishRoomCode(relay);
+    }, 50000);
     relay.pingTimer = setInterval(function () {
       if (ui.peer && ui.peer.joined) ui.peer.announcePresence();
     }, 5000);
@@ -2455,9 +2632,12 @@
       }
     }, 5000);
   }
-  function startRelay(secret, brokerIndex, onlyBroker, name) {
+  function startRelay(secret, brokerIndex, onlyBroker, name, roomCode,
+      roomCodeTs) {
     stopRelay();
     var relay = newRelay(secret, brokerIndex, onlyBroker);
+    relay.roomCode = normalizeRoomCode(roomCode);
+    relay.roomCodeTs = roomCodeTs || 0;
     ui.relay = relay;
     setRelayStatus('conectando');
     return prepareRelay(relay).then(function () {
@@ -2475,8 +2655,10 @@
     ui.pendingInvite = null;
     limparHashConvite();
     var secret = randomBytes(16);
-    startRelay(secret, 0, false, name).then(function (relay) {
+    startRelay(secret, 0, false, name, randomRoomCode(), Date.now())
+      .then(function (relay) {
       if (ui.relay !== relay) return;
+      relay.codePronto = false; // confere se o código está livre
       ui.role = 'peer';
       ui.myId = relay.peerId;
       var seedBytes = randomBytes(4);
@@ -2484,6 +2666,7 @@
         seedBytes[2] * 256 + seedBytes[3]) >>> 0;
       ui.peer.setGenesis(createGame(name, seed, relay.peerId, corParaEntrar()));
       connectRelay(relay);
+      conferirCodigoLivre(relay, 0);
       persistGame();
       requestWakeLock();
       render();
@@ -2519,7 +2702,15 @@
         onlyBroker = false;
       }
     }
-    startRelay(secret, brokerIndex, onlyBroker, name).then(function (relay) {
+    var codigoSalvo = saved && normalizeRoomCode(saved.roomCode);
+    var codigoTs = (saved && saved.roomCodeTs) || 0;
+    var prepararCodigo = codigoSalvo
+      ? Promise.resolve(codigoSalvo)
+      : deriveRoomCode(secret); // salva antiga: código de 5 de antes
+    prepararCodigo.then(function (codigo) {
+      return startRelay(secret, brokerIndex, onlyBroker, name, codigo,
+        codigoTs);
+    }).then(function (relay) {
       if (ui.relay !== relay) return;
       ui.role = 'peer';
       ui.myId = myId;
@@ -2534,7 +2725,7 @@
         : 'Partida restaurada. Sincronizando com quem estiver na sala…');
     }).catch(function () { setRelayStatus('falhou'); });
   }
-  function entrarNaSala(invite) {
+  function entrarNaSala(invite, codigoDigitado) {
     /* toque duplo no nome/botão não reinicia a entrada */
     if (ui.relay && ui.relay.joining && ui.relay.secret && invite.secret &&
         bytesToB64url(ui.relay.secret) === bytesToB64url(invite.secret)) return;
@@ -2548,7 +2739,8 @@
     ui.pendingInvite = null;
     limparHashConvite();
     var destino = entryDestination(savedGameV18(), invite);
-    startRelay(invite.secret, invite.brokerIndex, true, name)
+    startRelay(invite.secret, invite.brokerIndex, true, name,
+        codigoDigitado || null, codigoDigitado ? Date.now() : 0)
       .then(function (relay) {
         if (ui.relay !== relay) return;
         relay.joining = { name: name, color: corParaEntrar(),
@@ -2574,7 +2766,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 39 — versões antigas não entram na mesma partida.' +
+              'versão 40 — versões antigas não entram na mesma partida.' +
               (savedGameV18() || savedLegacyGame()
                 ? ' Sua partida salva continua guardada neste dispositivo.'
                 : '') + '</p>' +
@@ -2600,6 +2792,7 @@
     ui.role = 'peer';
     ui.peer.joined = true;
     ui.peer.announcePresence();
+    publishRoomCode(relay);
     closeModal();
     requestWakeLock();
     toast('Você entrou na sala!');
@@ -2747,7 +2940,12 @@
     var code = ui.relay && ui.relay.roomCode;
     return (code
         ? '<div class="codigo-sala-destaque"><span>Código da sala</span>' +
-          '<strong>' + esc(code) + '</strong></div>' +
+          '<div class="codigo-sala-linha"><strong>' + esc(code) +
+          '</strong>' +
+          '<button type="button" class="atualizar-codigo" ' +
+          'data-action="atualizar-codigo" ' +
+          'aria-label="Atualizar o código da sala" ' +
+          'title="Atualizar o código da sala">↻</button></div></div>' +
           '<p class="legenda">Quem for jogar pode digitar esse código na ' +
           'tela inicial do jogo, ler o QR Code com a câmera do dispositivo ou ' +
           'receber o link. O mesmo convite vale para todos os jogadores.</p>'
@@ -2796,7 +2994,7 @@
       '<button class="botao fantasma" data-action="fechar-modal">Fechar</button>');
     if (ui.qrAberto) showQr(inviteLink());
   }
-  function acceptInvite(text) {
+  function acceptInvite(text, codigoDigitado) {
     var invite;
     try { invite = decodeInvite(text); }
     catch (e) { toast(e.message); return; }
@@ -2811,11 +3009,15 @@
       return;
     }
     ui.pendingInvite = null;
-    entrarNaSala(invite);
+    entrarNaSala(invite, codigoDigitado);
   }
 
-  /* Procura a sala pelo código curto: pergunta aos servidores conhecidos
-     em paralelo pelo convite retido e abre com o código digitado. */
+  /* Procura salas pelo código curto: pergunta aos servidores conhecidos
+     em paralelo pelos convites retidos e junta os candidatos. Não para
+     no primeiro que responder: código de 3 caracteres pode ter duas
+     salas (colisão) ou um convite velho de sala encerrada num servidor
+     e o da sala viva em outro — quem entra confere antes de cair numa
+     sala. Espera uma folga depois do primeiro candidato e tem teto. */
   var codeLookup = null; // {cancelled: bool, clients: []}
   function cancelCodeLookup() {
     if (!codeLookup) return;
@@ -2825,24 +3027,26 @@
     });
     codeLookup = null;
   }
-  function findRoomByCode(code) {
+  function findCodeCandidates(code, maxMs) {
     return roomCodeTopic(code).then(function (topic) {
       return new Promise(function (resolve) {
-        if (!global.mqtt) return resolve(null);
+        if (!global.mqtt) return resolve({ revogado: false, salas: [] });
         var lookup = { cancelled: false, clients: [] };
         codeLookup = lookup;
-        var done = false;
-        function finish(inviteText) {
+        var candidatos = [], done = false, graceTimer = null;
+        function finish() {
           if (done) return;
           done = true;
           clearTimeout(timer);
+          clearTimeout(graceTimer);
           lookup.clients.forEach(function (c) {
             try { c.end(true); } catch (e) { /* ok */ }
           });
           if (codeLookup === lookup) codeLookup = null;
-          resolve(lookup.cancelled ? 'cancelado' : inviteText);
+          resolve(lookup.cancelled ? 'cancelado'
+            : chooseCodeCandidates(candidatos));
         }
-        var timer = setTimeout(function () { finish(null); }, 9000);
+        var timer = setTimeout(finish, maxMs || 15000);
         BROKERS.forEach(function (url) {
           var client;
           try {
@@ -2860,25 +3064,74 @@
             if (t !== topic || done) return;
             var text = payload.toString();
             if (!text) return; // retido limpo (sala encerrada)
-            decryptInviteWithCode(code, text).then(function (inviteText) {
-              if (!inviteText) return;
-              /* confere código x convite antes de entrar: convite de
-                 outra sala (ex.: a partida salva) nunca é aceito aqui */
-              inviteMatchesCode(code, inviteText).then(function (ok) {
-                if (ok) finish(inviteText);
-              });
+            decryptInviteWithCode(code, text).then(function (found) {
+              if (!found || done) return;
+              candidatos.push(found);
+              if (!graceTimer) graceTimer = setTimeout(finish, 2500);
             });
           });
           client.on('error', function () { /* outro servidor pode responder */ });
         });
-        if (!lookup.clients.length) finish(null);
+        if (!lookup.clients.length) finish();
       });
     });
+  }
+  /* Antes de adotar um código sorteado/trocado, confere se já há outra
+     sala viva com ele (convite retido recente de outro segredo). Se
+     houver, sorteia outro — é a defesa contra colisão dos 3 caracteres.
+     Servidor inacessível não trava: adota e publica mesmo assim, e quem
+     entrar ainda confere os candidatos pela lista de nomes. */
+  function conferirCodigoLivre(relay, tentativas) {
+    var code = relay.roomCode;
+    if (!code) { relay.codePronto = true; return; }
+    findCodeCandidates(code, 3000).then(function (resultado) {
+      if (ui.relay !== relay || relay.roomCode !== code) return;
+      var meuSegredo = bytesToB64url(relay.secret);
+      var ocupada = resultado && resultado.salas && resultado.salas.some(
+        function (sala) {
+          var segredo = null;
+          try { segredo = bytesToB64url(decodeInvite(sala.invite).secret); }
+          catch (e) { /* convite inválido não ocupa */ }
+          return segredo && segredo !== meuSegredo &&
+            Date.now() - (sala.ts || 0) < 10 * 60 * 1000;
+        });
+      if (ocupada && tentativas < 6) {
+        aplicarCodigoSala(randomRoomCode(), Date.now(), 'local');
+        relay.codePronto = false;
+        conferirCodigoLivre(relay, tentativas + 1);
+        return;
+      }
+      relay.codePronto = true;
+      publishRoomCode(relay);
+      if (ui.view) render();
+    }).catch(function () {
+      if (ui.relay === relay) {
+        relay.codePronto = true;
+        publishRoomCode(relay);
+      }
+    });
+  }
+  /* Setinha ↻: gera código novo para a MESMA sala. O segredo e a partida
+     não mudam, ninguém cai; o código antigo ganha aviso de revogado e
+     quem já está dentro aprende o novo pela sala. */
+  function gerarNovoCodigo() {
+    var relay = ui.relay;
+    if (!relay || !ui.peer || !ui.peer.joined) return;
+    var novo = randomRoomCode();
+    while (novo === relay.roomCode) novo = randomRoomCode();
+    var ts = Date.now();
+    aplicarCodigoSala(novo, ts, 'local');
+    relay.codePronto = false;
+    ui.peer.announceRoomCode(novo, ts);
+    conferirCodigoLivre(relay, 0);
+    closeModal();
+    toast('Código novo da sala: ' + novo);
+    refreshInvite();
   }
   function enterByCode(rawCode) {
     var code = normalizeRoomCode(rawCode);
     if (!code) {
-      toast('O código tem 5 letras e números. Confira e tente de novo.');
+      toast('O código tem 3 letras e números. Confira e tente de novo.');
       return;
     }
     saveName(); // guarda o nome digitado, se houver
@@ -2887,12 +3140,23 @@
       'Um instante.</p>' +
       '<button class="botao fantasma" data-action="cancelar-busca-codigo">' +
       'Cancelar</button>');
-    findRoomByCode(code).then(function (inviteText) {
-      if (inviteText === 'cancelado') return;
-      if (!inviteText) {
+    findCodeCandidates(code).then(function (resultado) {
+      if (resultado === 'cancelado') return;
+      if (resultado.revogado) {
+        openModal('<h2>Esse código foi trocado</h2>' +
+          '<p class="legenda">Quem está na sala gerou um código novo e ' +
+          'o <strong>' + esc(code) + '</strong> não vale mais. Peça o ' +
+          'código novo a quem está jogando.</p>' +
+          '<button class="botao" data-action="entrar-sala">Tentar de novo</button>' +
+          '<button class="botao fantasma" data-action="cancelar-entrada">' +
+          'Cancelar</button>');
+        return;
+      }
+      if (!resultado.salas.length) {
         openModal('<h2>Não achei a sala</h2>' +
           '<p class="legenda">Não achei sala com esse código. Confira as ' +
-          'letras e tente de novo.' +
+          'letras e tente de novo — ou peça a quem está na sala para ' +
+          'tocar na setinha ↻ ao lado do código e mandar o código novo.' +
           (savedGameV18() || savedLegacyGame()
             ? ' Sua partida salva continua guardada neste dispositivo.'
             : '') + '</p>' +
@@ -2901,7 +3165,27 @@
           'Cancelar</button>');
         return;
       }
-      acceptInvite(inviteText);
+      if (resultado.salas.length > 1) {
+        /* colisão: duas salas com o mesmo código — escolhe pelos nomes,
+           sem cair na sala errada */
+        ui.codigoCandidatos = { code: code, salas: resultado.salas };
+        var opcoes = resultado.salas.map(function (sala, i) {
+          var nomes = sala.nomes && sala.nomes.length
+            ? sala.nomes.join(', ') : 'jogadores sem nome no convite';
+          return '<button class="botao grande" ' +
+            'data-action="escolher-sala-codigo" data-id="' + i + '">' +
+            'Sala de ' + esc(nomes) +
+            (sala.fase && sala.fase !== 'lobby' ? ' (jogando)' : '') +
+            '</button>';
+        }).join('');
+        openModal('<h2>Tem mais de uma sala com esse código</h2>' +
+          '<p class="legenda">Confira quem já está na sua sala e toque ' +
+          'nela:</p>' + opcoes +
+          '<button class="botao fantasma" data-action="cancelar-entrada">' +
+          'Cancelar</button>');
+        return;
+      }
+      acceptInvite(resultado.salas[0].invite, code);
     }).catch(function () {
       toast('Não achei sala com esse código. Confira as letras e tente de novo.');
       closeModal();
@@ -3018,7 +3302,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 39</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 40</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3079,7 +3363,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + continueHtml + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 39</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 40</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -3198,7 +3482,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 39</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 40</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -3821,7 +4105,7 @@
     }
 
     html += regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 39</p>' +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 40</p>' +
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
          vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';
@@ -4148,7 +4432,7 @@
       '<p>Se o baralho acabar no fim de uma vez sem ninguém encerrar, a rodada termina ' +
       'e ninguém pontua.</p>' +
       '<p><strong>Entrar e sair:</strong> qualquer um na sala mostra o ' +
-      '<strong>código da sala</strong> (5 letras e números), o QR Code ou o ' +
+      '<strong>código da sala</strong> (3 letras e números), o QR Code ou o ' +
       'link — o mesmo convite vale para todos, e qualquer um pode começar a ' +
       'partida. Quem já está no site digita só o código. Todos os dispositivos ' +
       'guardam a partida, então ninguém depende de quem criou a sala: se ' +
@@ -4418,6 +4702,9 @@
   }
 
   /* ---------- eventos ---------- */
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) publishRoomCode(ui.relay);
+  });
   document.addEventListener('keydown', function (ev) {
     if (ev.key === 'Escape' && $modal.classList.contains('aberto')) {
       closeModal();
@@ -4500,7 +4787,33 @@
         } catch (e) { /* ok */ }
         renderHome();
         break;
-      case 'mostrar-convite': openInviteModal(); break;
+      case 'mostrar-convite':
+        publishRoomCode(ui.relay); // código fresco antes de compartilhar
+        openInviteModal();
+        break;
+      case 'atualizar-codigo': {
+        var codigoAtual = ui.relay && ui.relay.roomCode;
+        openModal('<h2>Gerar um código novo?</h2>' +
+          '<p class="legenda">O código <strong>' + esc(codigoAtual || '') +
+          '</strong> deixa de valer e um código novo passa a valer para ' +
+          'esta mesma sala. Quem já está na sala continua jogando, sem ' +
+          'cair. Mande o código novo para quem for entrar.</p>' +
+          '<button class="botao grande" ' +
+          'data-action="confirmar-atualizar-codigo">Gerar código novo</button>' +
+          '<button class="botao fantasma" data-action="fechar-modal">' +
+          'Cancelar</button>');
+        break;
+      }
+      case 'confirmar-atualizar-codigo':
+        gerarNovoCodigo();
+        break;
+      case 'escolher-sala-codigo': {
+        var candidatos = ui.codigoCandidatos;
+        var escolhida = candidatos && candidatos.salas[Number(id)];
+        ui.codigoCandidatos = null;
+        if (escolhida) acceptInvite(escolhida.invite, candidatos.code);
+        break;
+      }
       case 'escolher-cor': openColorPicker(); break;
       case 'trocar-cor': {
         var corNova = el.getAttribute('data-cor');

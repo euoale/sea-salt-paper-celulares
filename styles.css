@@ -475,6 +475,18 @@ body.arrastando { overflow: hidden; }
   letter-spacing: 0.22em; margin-right: -0.22em; color: var(--azul-escuro);
   font-family: ui-monospace, Menlo, Consolas, monospace;
 }
+.codigo-sala-linha {
+  display: flex; align-items: center; justify-content: center; gap: 0.7rem;
+}
+.codigo-sala-linha strong { display: inline-block; }
+/* setinha circular para gerar código novo da mesma sala */
+.atualizar-codigo {
+  flex: none; width: 2.6rem; height: 2.6rem; border-radius: 50%;
+  border: 2px solid var(--dourado); background: var(--superficie);
+  color: var(--azul-escuro); font-size: 1.5rem; line-height: 1;
+  cursor: pointer; padding: 0;
+}
+.atualizar-codigo:active { transform: rotate(90deg); }
 .codigo-entrada { display: flex; gap: 0.5rem; align-items: stretch; }
 .codigo-entrada .codigo-sala-input {
   flex: 1; min-width: 0; text-align: center; text-transform: uppercase;
