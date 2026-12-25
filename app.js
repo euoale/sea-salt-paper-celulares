@@ -1432,9 +1432,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=124 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=125 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=124#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=125#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2027,15 +2027,10 @@
 
   /* ================= Interface (navegador) ================= */
   /* ---------- tema claro/escuro (lembrado neste celular) ---------- */
-  function temaGuardado() {
-    try {
-      var t = localStorage.getItem('ssp-tema');
-      return (t === 'escuro' || t === 'claro') ? t : null;
-    } catch (e) { return null; }
-  }
   function temaAtual() {
-    return document.documentElement.getAttribute('data-tema') === 'escuro'
-      ? 'escuro' : 'claro';
+    /* v125/item 143: sem marca nenhuma, o padrão é escuro */
+    return document.documentElement.getAttribute('data-tema') === 'claro'
+      ? 'claro' : 'escuro';
   }
   /* tela estreita: cabeçalho com Convite + Placar + tema só cabe com
      textos curtos nos botões */
@@ -2057,17 +2052,10 @@
       try { localStorage.setItem('ssp-tema', tema); } catch (e) { /* ok */ }
     }
   }
-  /* o script inline do index.html já definiu o tema antes de pintar;
-     aqui só sincroniza o botão e segue o sistema enquanto não houver escolha */
+  /* o script inline do index.html já definiu o tema antes de pintar
+     (v125/item 143: escuro por padrão, sem seguir o sistema; a escolha
+     manual guardada é respeitada); aqui só sincroniza o botão */
   aplicarTema(temaAtual(), false);
-  if (window.matchMedia) {
-    var mqTema = window.matchMedia('(prefers-color-scheme: dark)');
-    var seguirSistema = function (ev) {
-      if (!temaGuardado()) aplicarTema(ev.matches ? 'escuro' : 'claro', false);
-    };
-    if (mqTema.addEventListener) mqTema.addEventListener('change', seguirSistema);
-    else if (mqTema.addListener) mqTema.addListener(seguirSistema);
-  }
 
   var $app = document.getElementById('app');
   var $modal = document.getElementById('modal');
@@ -4284,7 +4272,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 124</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 125</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -4371,7 +4359,7 @@
         '>Entrar com link ou QR Code</button>' +
         '</div>') +
       '</div></section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 124</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 125</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5675,7 +5663,7 @@
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 124</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 125</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
