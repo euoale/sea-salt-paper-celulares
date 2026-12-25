@@ -40,50 +40,85 @@
   var PRESET_NAMES = ['João Paulo', 'Luciane', 'Eduardo', 'Alexandre', 'Marcele',
     'Leonardo', 'Maria Júlia'];
   var TARGETS = { 2: 40, 3: 35, 4: 30 };
-  /* Cor de cada jogador (bolinha ao lado do nome): paleta das cartas do
-     jogo. Nunca duas pessoas com a mesma cor; escolher a cor de outra
-     pessoa troca as cores entre os dois.
+  /* Cor de cada jogador (bolinha ao lado do nome). Nunca duas pessoas
+     com a mesma cor; escolher a cor de outra pessoa troca as cores
+     entre os dois.
+     v136/item 154: paleta nova, 8 cores bem distintas (prévia
+     aprovada) — preto, vermelho, um único azul, amarelo, verde, roxo,
+     laranja e rosa, tons fortes, sem pastel e sem par parecido. Saíram
+     o azul claro e o cinza da paleta antiga (migração logo abaixo). A
+     bolinha já tem contorno branco no CSS, então o preto aparece no
+     fundo escuro; o nome de quem é preto vai em cinza bem claro.
      v133/item 151: o NOME de cada jogador aparece na cor que ele
-     escolheu. Como algumas cores puras somem no fundo escuro (azul e
-     roxo, por exemplo), cada cor tem a variante `texto` — o mesmo
-     matiz, clareado só o bastante para o nome ficar legível (contraste
-     de pelo menos ~4,6:1 nos fundos escuros do jogo, inclusive o
-     dourado de quem está ganhando). A bolinha e a borda continuam na
-     cor pura (`hex`). `textoToast` é a variante escurecida para o
-     aviso momentâneo, que tem fundo claro. `textoAviso` (v135/item
-     153) é a variante bem clareada para o aviso passageiro da última
-     rodada, cujo fundo é rosa-coral: sem nenhum fundinho atrás do
-     nome (ele pediu para retirar), o tom clareado mantém o matiz da
-     cor e a leitura (contraste ~4,0:1 sobre o rosa-coral, nome em
-     negrito). */
+     escolheu. Como algumas cores puras somem no fundo escuro, cada cor
+     tem a variante `texto` — o mesmo matiz, clareado só o bastante
+     para o nome ficar legível (contraste de pelo menos ~4,5:1 nos
+     fundos escuros do jogo, inclusive o dourado de quem está
+     ganhando). A bolinha e a borda continuam na cor pura (`hex`).
+     `textoToast` é a variante escurecida para o aviso momentâneo, que
+     tem fundo claro. `textoAviso` (v135/item 153) é a variante bem
+     clareada para o aviso passageiro da última rodada, cujo fundo é
+     rosa-coral: sem nenhum fundinho atrás do nome, o tom clareado
+     mantém o matiz da cor e a leitura (contraste ~4,0:1 sobre o
+     rosa-coral, nome em negrito). */
   var PLAYER_COLORS = [
-    { id: 'azul', name: 'Azul', hex: '#1f74b5',
-      texto: '#67aee5', textoToast: '#1d6daa', textoAviso: '#d4e8f8' },
-    { id: 'azul-claro', name: 'Azul claro', hex: '#3fa7dd',
-      texto: '#7cc4ec', textoToast: '#1b6f9b', textoAviso: '#cfe9f8' },
-    { id: 'amarelo', name: 'Amarelo', hex: '#e9a90c',
-      texto: '#e9a90c', textoToast: '#886307', textoAviso: '#f8e4b2' },
-    { id: 'verde', name: 'Verde', hex: '#1e9e6a',
-      texto: '#25c081', textoToast: '#177750', textoAviso: '#c6efde' },
-    { id: 'roxo', name: 'Roxo', hex: '#7a56c4',
-      texto: '#b39edd', textoToast: '#7954c3', textoAviso: '#e9e3f5' },
-    { id: 'rosa', name: 'Rosa', hex: '#e56b9a',
-      texto: '#eb8cb0', textoToast: '#c72362', textoAviso: '#f9dfe9' },
-    { id: 'laranja', name: 'Laranja', hex: '#e07b2a',
-      texto: '#e69554', textoToast: '#a15517', textoAviso: '#f8e2d0' },
-    { id: 'cinza', name: 'Cinza', hex: '#7d8a91',
-      texto: '#a0a9ae', textoToast: '#606b71', textoAviso: '#e3e6e8' }
+    { id: 'preto', name: 'Preto', hex: '#141414',
+      texto: '#f2f2f2', textoToast: '#141414', textoAviso: '#f2f2f2' },
+    { id: 'vermelho', name: 'Vermelho', hex: '#e5392e',
+      texto: '#ff8276', textoToast: '#c53128', textoAviso: '#ffdedb' },
+    { id: 'azul', name: 'Azul', hex: '#1e88e5',
+      texto: '#5facf6', textoToast: '#186bb5', textoAviso: '#d3e8fc' },
+    { id: 'amarelo', name: 'Amarelo', hex: '#f5c400',
+      texto: '#f5c400', textoToast: '#7f6600', textoAviso: '#fbe58f' },
+    { id: 'verde', name: 'Verde', hex: '#1faa59',
+      texto: '#2fd673', textoToast: '#16793f', textoAviso: '#bcf2d2' },
+    { id: 'roxo', name: 'Roxo', hex: '#8e44ec',
+      texto: '#c094f2', textoToast: '#8741e0', textoAviso: '#ede1fb' },
+    { id: 'laranja', name: 'Laranja', hex: '#f07d12',
+      texto: '#ff9a3d', textoToast: '#a3550c', textoAviso: '#ffe0c3' },
+    { id: 'rosa', name: 'Rosa', hex: '#ec2f8f',
+      texto: '#ff79b8', textoToast: '#c22775', textoAviso: '#ffdced' }
   ];
+  /* v136/item 154: cores da paleta antiga que saíram e a equivalente
+     nova de cada uma. Quem tinha azul claro ou cinza — guardado no
+     aparelho, numa partida salva ou em andamento, ou vindo de um
+     aparelho ainda na versão antiga — cai para a equivalente se ela
+     estiver livre, senão para o padrão do nome ou uma cor livre: nunca
+     duas pessoas com a mesma cor. Aparelho antigo recebendo 'preto' ou
+     'vermelho' não conhece a cor e a trata como inválida na própria
+     tela (bolinha/nome na cor reserva dele), sem travar a partida. */
+  var CORES_ANTIGAS = { 'azul-claro': 'azul', cinza: 'preto' };
+  function corEquivalente(id) {
+    if (PLAYER_COLORS.some(function (c) { return c.id === id; })) return id;
+    return CORES_ANTIGAS[id] || null;
+  }
+  /* Primeira cor livre para quem não tem padrão nem escolha: azul
+     primeiro (é a cor que o seletor mostra para nome sem padrão),
+     depois a ordem da paleta. */
+  function primeiraCorLivre(used) {
+    var ordem = ['azul'].concat(PLAYER_COLORS.map(function (c) {
+      return c.id;
+    }).filter(function (id) { return id !== 'azul'; }));
+    for (var i = 0; i < ordem.length; i++) {
+      if (!used[ordem[i]]) return ordem[i];
+    }
+    return 'azul';
+  }
   /* Cores já definidas pelo Alexandre para a turma dele. */
   var DEFAULT_PLAYER_COLORS = {
     'luciane': 'rosa', 'eduardo': 'laranja',
     'alexandre': 'azul', 'joao paulo': 'verde'
   };
   function playerColorInfo(id) {
+    var equivalente = corEquivalente(id);
     for (var i = 0; i < PLAYER_COLORS.length; i++) {
-      if (PLAYER_COLORS[i].id === id) return PLAYER_COLORS[i];
+      if (PLAYER_COLORS[i].id === equivalente) return PLAYER_COLORS[i];
     }
-    return PLAYER_COLORS[0];
+    /* cor desconhecida (ex.: de uma versão futura): reserva azul,
+       sem travar a tela */
+    return PLAYER_COLORS.filter(function (c) {
+      return c.id === 'azul';
+    })[0];
   }
   function normalizePlayerName(name) {
     var n = String(name || '').trim().toLowerCase();
@@ -102,14 +137,14 @@
     });
     state.players.forEach(function (p) {
       if (result[p.id]) return;
+      /* cor antiga (azul claro/cinza) ou duplicada: equivalente nova
+         se livre, senão padrão do nome, senão primeira livre */
+      var equivalente = corEquivalente(p.color);
       var padrao = DEFAULT_PLAYER_COLORS[normalizePlayerName(p.name)];
-      var color = (padrao && !used[padrao]) ? padrao : null;
-      if (!color) {
-        for (var i = 0; i < PLAYER_COLORS.length; i++) {
-          if (!used[PLAYER_COLORS[i].id]) { color = PLAYER_COLORS[i].id; break; }
-        }
-      }
-      result[p.id] = color || PLAYER_COLORS[0].id;
+      var color = (equivalente && !used[equivalente]) ? equivalente
+        : (padrao && !used[padrao]) ? padrao
+        : primeiraCorLivre(used);
+      result[p.id] = color;
       used[result[p.id]] = true;
     });
     return result;
@@ -126,16 +161,11 @@
     var used = {};
     var map = assignedPlayerColors(state);
     Object.keys(map).forEach(function (id) { used[map[id]] = true; });
-    if (wanted && !used[wanted] &&
-        PLAYER_COLORS.some(function (c) { return c.id === wanted; })) {
-      return wanted;
-    }
+    var querida = corEquivalente(wanted);
+    if (querida && !used[querida]) return querida;
     var padrao = DEFAULT_PLAYER_COLORS[normalizePlayerName(name)];
     if (padrao && !used[padrao]) return padrao;
-    for (var i = 0; i < PLAYER_COLORS.length; i++) {
-      if (!used[PLAYER_COLORS[i].id]) return PLAYER_COLORS[i].id;
-    }
-    return PLAYER_COLORS[0].id;
+    return primeiraCorLivre(used);
   }
   var COLLECTIONS = {
     concha: [0, 0, 2, 4, 6, 8, 10],
@@ -598,10 +628,8 @@
       case 'setColor': {
         /* só o próprio jogador troca a própria cor; escolher a cor de
            outra pessoa troca as cores entre os dois (nunca duplica) */
-        var cor = action.color;
-        if (!PLAYER_COLORS.some(function (c) { return c.id === cor; })) {
-          return err('Cor inválida.');
-        }
+        var cor = corEquivalente(action.color);
+        if (!cor) return err('Cor inválida.');
         if (player.color === cor) return OK;
         var dono = state.players.filter(function (p) {
           return p.id !== player.id && p.color === cor;
@@ -1717,7 +1745,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 135;
+  var VERSAO_ATUAL = 136;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -2040,7 +2068,8 @@
     randomRoomCode: randomRoomCode,
     chooseCodeCandidates: chooseCodeCandidates,
     PLAYER_COLORS: PLAYER_COLORS, DEFAULT_PLAYER_COLORS: DEFAULT_PLAYER_COLORS,
-    playerColorInfo: playerColorInfo, pickPlayerColor: pickPlayerColor,
+    playerColorInfo: playerColorInfo, corEquivalente: corEquivalente,
+    pickPlayerColor: pickPlayerColor,
     assignedPlayerColors: assignedPlayerColors,
     ensurePlayerColors: ensurePlayerColors,
     sanitizeState: sanitizeState, convertLegacyState: convertLegacyState
@@ -2278,10 +2307,10 @@
     inicioCodigo: ''
   };
   try {
-    var corGuardada = localStorage.getItem('ssp-cor');
-    if (corGuardada && PLAYER_COLORS.some(function (c) {
-      return c.id === corGuardada;
-    })) {
+    /* cor guardada da paleta antiga (azul claro/cinza) migra para a
+       equivalente nova (azul/preto), mantendo a escolha manual */
+    var corGuardada = corEquivalente(localStorage.getItem('ssp-cor'));
+    if (corGuardada) {
       ui.corInicial = corGuardada;
       ui.corInicialManual = true;
     }
@@ -2737,8 +2766,7 @@
      João Paulo verde), ou a primeira da paleta para nome sem padrão. */
   function corInicialEfetiva(name) {
     if (ui.corInicialManual && ui.corInicial) return ui.corInicial;
-    return DEFAULT_PLAYER_COLORS[normalizePlayerName(name)] ||
-      PLAYER_COLORS[0].id;
+    return DEFAULT_PLAYER_COLORS[normalizePlayerName(name)] || 'azul';
   }
   /* Cor enviada ao criar/entrar: só a manual; sem troca manual vai null e
      o motor aplica o padrão do nome ou uma livre, sem roubar de ninguém. */

@@ -669,7 +669,14 @@ se a cor já estiver ocupada, a pessoa recebe uma livre, sem roubar de
 ninguém —,
 e mostrada na bolinha ao lado do nome na sala, na mesa e junto do QR
 Code. Padrões: Luciane rosa, Eduardo laranja, Alexandre azul, João
-Paulo verde; os outros recebem uma cor livre.
+Paulo verde; os outros recebem uma cor livre. Desde a versão 136 as
+8 cores são bem distintas — **preto, vermelho, azul, amarelo, verde,
+roxo, laranja e rosa**, um tom forte de cada, sem pastel nem par
+parecido (saíram o azul claro e o cinza; quem tinha uma delas guardada
+ou numa partida salva cai para a equivalente nova — azul ou preto —
+se estiver livre, senão para uma cor livre, nunca repetindo). A
+bolinha do preto tem contorno branco e o nome vai em cinza bem claro,
+para ler no fundo escuro.
 Nunca duas pessoas com a mesma cor: tocar na própria bolinha abre o
 seletor e escolher a cor de outra pessoa **troca** as cores entre os
 dois. A cor fica no estado replicado, igual para todos os dispositivos.
