@@ -1204,11 +1204,13 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
    Escolher o oponente (com a quantidade de cartas), alvo embaralhando
    com posições numeradas, e versos nas posições para pegar. */
 .roubar-alvo-botao .cor-bolinha { margin-right: 0.45rem; }
-/* v35: também numa fileira só (rola na horizontal se forem muitas),
-   para a ordem das posições ficar sempre da esquerda para a direita */
+/* v65: cartas em fileiras que cabem na largura da tela — sem
+   rolagem lateral (arrastar a carta capturava o gesto e a fileira
+   única não rolava). A ordem das posições continua óbvia: da
+   esquerda para a direita, de cima para baixo, numerada. Vale
+   igual para embaralhar e para os versos de quem pega. */
 .embaralhar-mao, .versos-mao {
-  display: flex; flex-wrap: nowrap; justify-content: safe center;
-  overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin;
+  display: flex; flex-wrap: wrap; justify-content: center;
   gap: 0.55rem; margin: 0.4rem 0 0.2rem; padding: 0.45rem 0.1rem 0.3rem;
 }
 .embaralhar-carta, .verso-botao {
@@ -1502,12 +1504,10 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 .pilha-zona, .baralho-zona { padding: 0.25rem 0.15rem 0.35rem; }
 .pilha-quantidade { margin-bottom: 0.25rem; }
 
-/* escolhendo entre as compradas: tudo compacto e com teto pela altura
-   da tela, para as duas cartas ficarem no meio da tela vendo as
-   pilhas em cima e a mão embaixo ao mesmo tempo */
-.mesa-escolhendo .mesa-jogo .pilha-carta,
-.mesa-escolhendo .mesa-jogo .carta.vazia,
-.mesa-escolhendo .carta-verso { width: min(25vw, 15.5vh, 118px); }
+/* escolhendo entre as compradas (v64): só respiros menores — as
+   cartas NÃO mudam de tamanho ao comprar nem ao levantar a mão
+   (itens 66/68); a mão levantada se sobrepõe aos blocos acima,
+   parando antes de cobrir baralho/pilhas na vez dele */
 .mesa-escolhendo .compradas {
   margin-top: 0.5rem; padding: 0.55rem 0.5rem 0.65rem;
 }
@@ -1515,17 +1515,8 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   margin-bottom: 0.35rem; font-size: 0.95rem;
 }
 .mesa-escolhendo .compradas-cartas { gap: 0.7rem; padding-top: 0.8rem; }
-.mesa-escolhendo .compradas .grande-carta {
-  width: min(33vw, 19.5vh, 148px);
-}
 .mesa-escolhendo .compradas .carta-botao.esperando {
   transform: translateY(-8px);
-}
-.mesa-escolhendo .compradas .carta-botao.esperando .grande-carta {
-  width: min(28vw, 16.5vh, 124px);
-}
-.app-jogo:has(.mesa-escolhendo) .mao-rolavel .mao-carta {
-  width: min(19vw, 11.5vh, 84px);
 }
 
 /* desenho do bloco que abre/recolhe no Como jogar */
@@ -1548,34 +1539,13 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   .cartao.topo-popup.recolhido { padding: 0.38rem 1.2rem; }
   .cartao.topo-popup.expandido { padding: 0.7rem 1.4rem; }
   .mesa-jogo-cartao { padding: 0.9rem 1.2rem 1rem; }
-  .mesa-escolhendo .mesa-jogo .pilha-carta,
-  .mesa-escolhendo .mesa-jogo .carta.vazia,
-  .mesa-escolhendo .carta-verso { width: min(22vw, 17vh, 176px); }
   .mesa-escolhendo .compradas { padding: 0.7rem 1rem 0.8rem; }
-  .mesa-escolhendo .compradas .grande-carta {
-    width: min(26vw, 21vh, 200px);
-  }
-  .mesa-escolhendo .compradas .carta-botao.esperando .grande-carta {
-    width: min(22vw, 18vh, 168px);
-  }
-  .app-jogo:has(.mesa-escolhendo) .mao-rolavel .mao-carta {
-    width: min(13vw, 12vh, 108px);
-  }
 }
 @media (min-width: 1000px) and (min-height: 600px) and (orientation: landscape) {
   .app-jogo { padding-top: 0.6rem; row-gap: 0.65rem; }
   .app-jogo > .topo-popup.recolhido { padding: 0.38rem 1.4rem; }
   .app-jogo > .topo-popup.expandido { padding: 0.7rem 1.4rem; }
-  .mesa-escolhendo .mesa-jogo .pilha-carta,
-  .mesa-escolhendo .mesa-jogo .carta.vazia,
-  .mesa-escolhendo .carta-verso { width: min(17vw, 23vh, 196px); }
   .mesa-escolhendo .compradas { margin-top: 0.55rem; }
-  .mesa-escolhendo .compradas .grande-carta {
-    width: min(19vw, 27vh, 216px);
-  }
-  .mesa-escolhendo .compradas .carta-botao.esperando .grande-carta {
-    width: min(16vw, 23vh, 180px);
-  }
 }
 /* desenho do Como jogar: palavra Jogadores apagada no bloco da vez */
 .tela-jogadores { color: var(--texto-suave); opacity: 0.85; font-size: 0.92em; }

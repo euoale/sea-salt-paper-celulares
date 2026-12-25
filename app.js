@@ -1206,9 +1206,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=63 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=65 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=63#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=65#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -3450,7 +3450,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 63</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 65</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3516,7 +3516,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 63</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 65</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4702,7 +4702,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 63</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 65</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -6237,7 +6237,9 @@
         '<strong>não muda de tamanho</strong>, é o bloco da mão que ' +
         'se sobrepõe a ela. Dá para <strong>pegar do descarte, ' +
         'comprar do baralho, escolher/descartar a comprada, baixar ' +
-        'dupla e declarar</strong> sem recolher a mão. ' +
+        'dupla e declarar</strong> sem recolher a mão — inclusive ' +
+        'com as <strong>cartas compradas na tela</strong>, levantando ' +
+        'a mão por cima dos blocos acima dela. ' +
         'Se o bloco aberto ficar <strong>por cima de outro bloco</strong> ' +
         'e você ficar <strong>8 segundos sem tocar nem mexer na ' +
         'tela</strong>, ele <strong>abaixa devagar sozinho</strong> ' +
@@ -6263,7 +6265,10 @@
         'outros protegidos/sem cartas — não há escolha: vai ' +
         '<strong>direto para ele embaralhar</strong>. ' +
         'Ele recebe o aviso <strong>com som e vibração</strong> e ' +
-        'embaralha a mão dele — arrastando, tocando em duas cartas ou ' +
+        'embaralha a mão dele — as cartas ficam em fileiras numeradas, ' +
+        'da esquerda para a direita e de cima para baixo, cabendo na ' +
+        'tela sem rolar de lado; arrastando uma carta até outra ' +
+        'posição, tocando em duas cartas ou ' +
         'no botão <strong>Embaralhar</strong> — e confirma em ' +
         '“Pronto, pode pegar”. Aí as cartas dele aparecem viradas, nas ' +
         'posições exatas que ele deixou: toque numa posição e você ' +
@@ -6575,15 +6580,40 @@
     var teto = Math.round((window.innerHeight || 700) * 0.7) - resto;
     return { base: base, teto: Math.max(base + 40, teto) };
   }
-  /* Teto da expansão na vez dele (v60): o limite sem sobrepor a
-     mesa/outros blocos — baralho e pilhas ficam visíveis e
-     alcançáveis com o bloco para cima. Fora da vez, o teto é o de
-     sempre (~70% da tela) e vale a descida após 8s se sobrepor. */
+  /* Limite protegendo só baralho/pilhas (v64): a maior altura da
+     área das cartas para o topo do bloco da mão não cobrir a
+     fileira do baralho e das pilhas (.mesa-jogo). O resto do
+     cartão da mesa — inclusive as cartas compradas, que moram
+     abaixo das pilhas — a mão pode sobrepor ao levantar. Era esse
+     o bug ao comprar: o teto usava a base do cartão inteiro da
+     mesa, que com as compradas desce até perto da mão, e o limite
+     caía abaixo do tamanho original — a mão não levantava (e, se
+     já estava levantada, o redesenho a derrubava). */
+  function maoLimiteAcoes(els) {
+    if (!els.bloco || !els.cartas ||
+        !els.bloco.getBoundingClientRect) return null;
+    var mao = els.bloco.getBoundingClientRect();
+    if (!mao || !(mao.bottom > 0)) return null;
+    var fileira = document.querySelector('.app-jogo .mesa-jogo');
+    if (!fileira || !fileira.getBoundingClientRect) return null;
+    var r = fileira.getBoundingClientRect();
+    if (!r || !(r.width > 0) || !(r.height > 0)) return null;
+    var resto = Math.max(0,
+      (els.bloco.offsetHeight || mao.height || 0) -
+      (els.cartas.offsetHeight || ui.maoAltura || 0));
+    return mao.bottom - r.bottom - resto;
+  }
+  /* Teto da expansão na vez dele (v60, corrigido na v64): para
+     antes de cobrir baralho/pilhas — eles ficam visíveis e
+     alcançáveis com o bloco para cima, sobrepondo os blocos acima
+     da mão (compradas, topo). Fora da vez, o teto é o de sempre
+     (~70% da tela) e vale a descida após 8s se sobrepor. */
   function maoTetoAcoes(els, lim) {
     var view = ui.view;
     if (!view || view.phase !== 'playing' ||
         view.currentId !== view.youId) return lim.teto;
-    var limite = maoLimiteSemSobrepor(els);
+    var limite = maoLimiteAcoes(els);
+    if (limite == null) limite = maoLimiteSemSobrepor(els);
     if (limite == null) return lim.teto;
     return Math.min(lim.teto, Math.max(lim.base, limite));
   }
@@ -6888,6 +6918,48 @@
     }
   }
 
+  /* v65: posição do embaralhar sob o dedo — a carta tocada ou, nos
+     vãos entre cartas/fileiras, a posição mais perto do dedo, para
+     soltar nos espaços também trocar (fileiras que cabem na tela,
+     sem rolagem lateral). Fora da área das cartas, nada. */
+  function posicaoEmbaralharSobDedo(x, y) {
+    var alvo = alvoSobDedo(x, y);
+    if (alvo && alvo.getAttribute('data-drop') === 'posicao') return alvo;
+    var area = document.querySelector('.embaralhar-mao');
+    if (!area) return null;
+    var ar = area.getBoundingClientRect();
+    if (x < ar.left - 14 || x > ar.right + 14 ||
+        y < ar.top - 14 || y > ar.bottom + 14) return null;
+    var botoes = area.querySelectorAll('[data-drop="posicao"]');
+    var melhor = null, melhorDist = Infinity;
+    Array.prototype.forEach.call(botoes, function (b) {
+      var r = b.getBoundingClientRect();
+      var dx = x - (r.left + r.width / 2);
+      var dy = y - (r.top + r.height / 2);
+      var d = dx * dx + dy * dy;
+      if (d < melhorDist) { melhorDist = d; melhor = b; }
+    });
+    return melhor;
+  }
+  /* v65: arrastando carta do embaralhar perto da borda de cima/baixo
+     da tela, a página rola sozinha — dá para levar a carta a uma
+     fileira longe sem soltar o dedo */
+  function autoRolarEmbaralhar() {
+    var drag = dragState;
+    if (!drag || !drag.ativo || drag.kind !== 'embaralhar') return;
+    var altura = window.innerHeight || 0;
+    var antes = window.scrollY || window.pageYOffset || 0;
+    if (drag.lastY < 56) window.scrollBy(0, -12);
+    else if (altura && drag.lastY > altura - 56) window.scrollBy(0, 12);
+    else return;
+    if ((window.scrollY || window.pageYOffset || 0) === antes) return;
+    var alvo = posicaoEmbaralharSobDedo(drag.lastX, drag.lastY);
+    document.querySelectorAll('.alvo-hover').forEach(function (el) {
+      if (el !== alvo) el.classList.remove('alvo-hover');
+    });
+    if (alvo) alvo.classList.add('alvo-hover');
+  }
+
   function encerrarArrasto() {
     if (dragState && dragState.ghost) dragState.ghost.remove();
     if (dragState && dragState.insercaoEl) dragState.insercaoEl.remove();
@@ -6898,6 +6970,7 @@
       dragState.origem.classList.remove('arrastando-origem');
     }
     document.body.classList.remove('arrastando');
+    document.body.classList.remove('arrastando-embaralhar');
     limparDestaques();
     dragState = null;
   }
@@ -6932,6 +7005,14 @@
       doAction({ type: 'reorderHand', order: ordem });
       return;
     }
+    if (drag.kind === 'embaralhar') {
+      var posAlvo = posicaoEmbaralharSobDedo(x, y);
+      if (posAlvo) {
+        trocarPosicoesEmbaralhar(drag.id,
+          Number(posAlvo.getAttribute('data-posicao')));
+      }
+      return;
+    }
     if (!dropValido(drag, alvo)) return;
     var tipo = alvo.getAttribute('data-drop');
     if (drag.kind === 'descarte' && tipo === 'mao') {
@@ -6947,9 +7028,6 @@
       var fica = view.pendingDraw.filter(function (id) { return id !== drag.id; })[0];
       doAction({ type: 'keepCard', cardId: fica,
         pile: Number(alvo.getAttribute('data-pile')) });
-    } else if (drag.kind === 'embaralhar' && tipo === 'posicao') {
-      trocarPosicoesEmbaralhar(drag.id,
-        Number(alvo.getAttribute('data-posicao')));
     }
   }
 
@@ -7033,7 +7111,10 @@
         return;
       }
       dragState.ativo = true;
-      document.body.classList.add('arrastando');
+      /* v65: no embaralhar a página continua rolável (fileiras),
+         para a rolagem automática das bordas funcionar */
+      document.body.classList.add(dragState.kind === 'embaralhar'
+        ? 'arrastando-embaralhar' : 'arrastando');
       dragState.origem.classList.add('arrastando-origem');
       if (dragState.imgSrc) {
         var ghost = document.createElement('img');
@@ -7046,6 +7127,8 @@
       destacarAlvos(dragState);
       if (dragState.kind === 'mao') {
         dragState.autoTimer = setInterval(autoRolarMao, 50);
+      } else if (dragState.kind === 'embaralhar') {
+        dragState.autoTimer = setInterval(autoRolarEmbaralhar, 50);
       }
     }
     ev.preventDefault();
@@ -7073,6 +7156,9 @@
       } else {
         mostrarInsercao(insercaoMao(ev.clientX, ev.clientY));
       }
+    } else if (dragState.kind === 'embaralhar') {
+      var posHover = posicaoEmbaralharSobDedo(ev.clientX, ev.clientY);
+      if (posHover) posHover.classList.add('alvo-hover');
     } else if (alvo && dropValido(dragState, alvo)) {
       alvo.classList.add('alvo-hover');
     }
