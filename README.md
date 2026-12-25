@@ -226,30 +226,24 @@ cifrado. Precisa de **internet nos dispositivos**.
   baixar (sem 7+) ou esperando a decisão dos 7+, antes de baixar dupla
   ainda dá para **arrastar a carta de volta para a
   pilha** (ou tocar em “Devolver à pilha”) e comprar de novo.
-- **Usou caranguejos ou tubarão+nadador** (barcos começam vez
-  nova), **nenhuma contagem regressiva roda** (versão 95): a vez
-  espera a pessoa tocar em **“Finalizar jogada”** — com 7+, espera
-  decidir entre **STOP**, **ÚLTIMA CHANCE** e **Finalizar jogada**,
-  sem pisco, sem o ciclo de espera dos 7+ e sem contagem final.
-  Vale para efeitos encadeados (dispensar outra dupla com “Agora
-  não” depois de já ter usado um desses efeitos também não entra em
-  contagem) e na última vez da ÚLTIMA CHANCE. “Agora não” sozinho,
-  sem ter usado efeito, continua entrando na contagem de 3 segundos
-  como sempre. Declarar STOP/ÚLTIMA CHANCE e baixar dupla não têm
-  contagem de desfazer.
-- **Peixes finalizam sozinhos** (versão 100): baixar a dupla de
-  peixes e comprar 1 carta já finaliza a jogada pelo fluxo comum —
-  contagem de 3 segundos, ou a espera de decisão com 7+ — sem botão
-  de finalizar. Ao comprar, uma **legenda momentânea** (“Uma carta
-  foi comprada do baralho”) aparece rapidinho **acima da mão, só
-  para quem usou** (os outros não veem), sem bloquear toques, e
-  some sozinha em ~1,6s; usar peixes de novo reexibe. Peixe depois
-  de caranguejos/tubarão na mesma vez não apaga a espera manual já
-  instaurada; caranguejos/tubarão depois do peixe viram espera
-  manual.
+- **Usou o efeito de qualquer dupla, a jogada finaliza sozinha**
+  (versão 102, revertendo a espera manual da versão 95): peixes,
+  caranguejos e tubarão+nadador, feita a ação, não deixam botão
+  “Finalizar jogada” esperando — entra direto o fluxo comum:
+  contagem regressiva de 3 segundos (toque cancela/desfaz), ou a
+  espera de decisão com 7+ (STOP/ÚLTIMA CHANCE/Finalizar). Vale
+  para efeitos encadeados e na última vez da ÚLTIMA CHANCE;
+  “Agora não” também entra na contagem. Barcos começam vez nova.
+  Declarar STOP/ÚLTIMA CHANCE e baixar dupla não têm contagem de
+  desfazer.
+- **Legenda do peixe** (versão 100): ao baixar a dupla de peixes e
+  comprar 1 carta, uma **legenda momentânea** (“Uma carta foi
+  comprada do baralho”) aparece rapidinho **acima da mão, só para
+  quem usou** (os outros não veem), sem bloquear toques, e some
+  sozinha em ~1,6s; usar peixes de novo reexibe.
 - **O descarte só aparece para os outros quando a jogada termina**
   (versão 96): enquanto a contagem de 3 segundos corre, a espera dos
-  7+ ou a espera manual depois de usar um efeito, a pilha na tela dos
+  7+, a pilha na tela dos
   outros continua como estava (topo anterior, ou vazia se estava
   vazia) e a faixinha não mostra a carta descartada. Quem descartou
   vê a própria carta normalmente; desfazer/trocar a escolha nessa
@@ -289,10 +283,10 @@ cifrado. Precisa de **internet nos dispositivos**.
   fechada, só com o topo visível). Toque na carta que você quer: forma a **contagem de 3
   segundos** — tocando fora, cancela e dá para escolher outra ali mesmo;
   sem tocar, a carta vai para a sua mão sem mostrar aos outros e o resto
-  volta na mesma ordem; como o efeito foi usado, não há contagem
-  regressiva depois: a vez espera o **“Finalizar jogada”** (com 7+,
-  a decisão STOP/ÚLTIMA CHANCE/Finalizar; com outra dupla para
-  baixar, a faixa Usar/Agora não, sem contagem mesmo dispensando). Não há botão “Ver” debaixo
+  volta na mesma ordem; feita a ação, entra a contagem que passa
+  a vez, sem botão de finalizar esperando (com 7+, a decisão
+  STOP/ÚLTIMA CHANCE/Finalizar; com outra dupla para baixar, a
+  faixa Usar/Agora não). Não há botão “Ver” debaixo
   das pilhas.
 - **Conexão:** só uma **bolinha** no canto superior esquerdo — verde
   conectado, amarela pulsando reconectando, vermelha sem conexão. Tocando
