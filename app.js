@@ -707,8 +707,8 @@
            aparelhos — os outros nunca veem a vez passar e voltar. Com
            dupla baixável sem 7+ a faixa Usar/Agora não segura a
            contagem até ele resolver ("Agora não" entra nela); com
-           7+ são 10 segundos avisando que STOP/ÚLTIMA CHANCE estão
-           disponíveis (v52). Com 1 carta comprada só não há
+           7+ não há contagem: a tela dele espera a decisão
+           STOP/ÚLTIMA CHANCE/Finalizar (v82). Com 1 carta comprada só não há
            descarte: a contagem é só de finalizar, toque cancela. */
         /* compra do monte pode ser reconsiderada (trocar a escolha)
            enquanto a vez espera a decisão dele; com 1 carta só, não há */
@@ -1235,9 +1235,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=81 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=82 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=81#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=82#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1910,24 +1910,32 @@
        para escolher outra; ao zerar, crabPick + fim da vez (se não
        houver escolha real). Nada é replicado antes de zerar. */
     crabSel: null,
-    /* contagem para desfazer antes de finalizar (v42; 10s com aviso
-       de STOP/ÚLTIMA CHANCE quando há 7+, v52/v71; só na minha tela):
-       { endsAt, duracao, declarar, timer, tick, undo, key } ou null;
-       chave da contagem cancelada por toque sem desfazer */
+    /* contagem para desfazer antes de finalizar (v42; só na minha
+       tela): { endsAt, duracao, declarar, timer, tick, undo, key }
+       ou null; declarar=true só na contagem final de 3s depois da
+       espera de decisão dos 7+ (v82). Chave da contagem cancelada
+       por toque sem desfazer */
     finalizando: null,
     finalizarCancelado: null,
+    /* v82: espera de decisão com 7+ (STOP/ÚLTIMA CHANCE/Finalizar
+       visíveis, sem contagem): { key, inicio, timers } ou null;
+       aviso do topo uma vez por partida + pisco do botão Finalizar */
+    declararEspera: null,
+    declararAviso: false,
+    declararAvisoTimer: null,
+    declararAvisoVistoChave: null,
+    declararPiscandoAte: 0,
+    declararPiscoTimer: null,
     /* toque em área livre do bloco da mão durante a contagem (v59):
        espera para saber se é toque (cancela a contagem) ou arrasto
        vertical (sobe/desce o bloco, contagem continua, igual à alça) */
     contagemToqueLivre: null,
-    /* respiro depois de cancelar a contagem por toque (v54; nesse
-       estado aparece o botão "Finalizar jogada", v78): timer que
-       recomeça a contagem sozinho se
-       ele não declarar nem baixar dupla — a vez nunca trava sem saída.
-       Com STOP/ÚLTIMA CHANCE disponíveis, o respiro é de 30s e tocar
-       de novo renova (v71); no caso comum, continua curto. */
+    /* respiro depois de cancelar a contagem comum por toque sem
+       desfazer (v54; nesse estado aparece o botão "Finalizar
+       jogada", v78): timer curto que recomeça a contagem sozinho —
+       a vez nunca trava sem saída. Com 7+ não há respiro: vale a
+       espera de decisão da v82 (declararEspera). */
     finalizarRespiro: null,
-    finalizarRespiroDeclarar: false,
     /* roubo: posição tocada para trocar ao embaralhar (só interface) e
        chave do aviso sonoro já tocado para o alvo não repetir a cada
        redesenho */
@@ -2473,6 +2481,13 @@
       }
     } else if (cause.kind === 'snapshot' || cause.kind === 'genesis') {
       ui.jaAgiuNestaVez = false;
+    }
+    /* v82: partida nova (voltar à sala ou começar) mostra de novo,
+       uma vez, o aviso de STOP/ÚLTIMA CHANCE no topo */
+    if (cause.kind === 'action' && cause.action &&
+        (cause.action.type === 'newMatch' ||
+         cause.action.type === 'startMatch')) {
+      limparAvisoDeclararVisto();
     }
     var roubo = stolenFromMe(ui.state, state, ui.myId, cause) ||
       stolenByMe(ui.state, state, ui.myId, cause);
@@ -3550,7 +3565,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 81</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 82</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3609,7 +3624,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 81</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 82</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4795,7 +4810,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 81</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 82</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5066,41 +5081,33 @@
     el.classList.add('brilhando');
   }
 
-  /* Contagem para desfazer antes de finalizar (v42; aviso na v52,
-     10s desde a v74 (15s na v71); botão "Finalizar jogada" só no
-     respiro de decisão, v78): fora desse estado, a vez termina
-     pela contagem. A ação que encerraria a vez (pegar do
-     descarte, descartar a carta comprada, pegar a carta do
-     caranguejo, resolver efeito de dupla sem escolha restante)
-     mostra o contador e, sem toque, a vez passa sozinha ao zerar;
-     tocar em qualquer parte da tela desfaz (carta volta, vez
-     continua minha, sem aviso de vez nova). A passagem só se
-     concretiza/replica ao zerar (endTurn só então) — os outros nunca
-     veem a vez passar e voltar. Com dupla baixável e sem 7+, a faixa
-     Usar/Agora não segura a contagem: "Agora não" entra na contagem
-     de 3s (sugestão já dispensada nesta vez não segura nada). Com 7+
-     (STOP/ÚLTIMA CHANCE disponíveis, mesmo tendo dupla também), a
-     contagem é de 10 segundos e o aviso diz que dá para usar STOP ou
-     ÚLTIMA CHANCE: tocar cancela a contagem e volta para a escolha
-     (declarar ou baixar dupla) sem desfazer a compra; ela só volta
-     depois de 30 segundos (tocar de novo renova esse tempo) e, sem
-     toque na contagem que voltou, a vez passa. Na última vez da ÚLTIMA CHANCE de outro jogador
-     declarar não é opção: vale a regra comum (3s, ou segura na
-     faixa da dupla). Quando o toque cancela sem desfazer (7+, ou
-     depois de efeito de dupla sem pegada para desfazer), abre um
-     respiro para decidir — 30 segundos com declaração disponível,
-     curto no caso comum: se ele não declarar nem baixar dupla, a
-     contagem recomeça sozinha (10s se 7+, 3s se não) e a vez passa
-     se ele não tocar de novo — a vez nunca trava sem saída. Nesse
-     respiro (decidindo declarar, ou o comum pós-efeito) aparece o
-     botão "Finalizar jogada" junto aos de declarar: se ele mudou de
-     ideia e não quer declarar, toca nele e a vez passa na hora, sem
-     esperar a contagem voltar (v78). Fora do respiro, sem botão,
-     como na v54. Declarar STOP/ÚLTIMA CHANCE e baixar dupla não
-     têm contagem. Fechar/sair no meio: nada é enviado, a vez fica
-     esperando (ao voltar, a contagem recomeça); sair pelo botão
-     exige tocar de novo, pois o primeiro toque desfaz/cancela, como
-     em qualquer parte da tela. */
+  /* Contagem para desfazer antes de finalizar (v42) e espera de
+     decisão com 7+ (v82, desenho aprovado pelo Alexandre):
+     - Sem 7+: a ação que encerraria a vez (pegar do descarte,
+       descartar a comprada, pegar a carta do caranguejo, resolver
+       efeito sem escolha restante) mostra a contagem padrão de 3s;
+       sem toque a vez passa ao zerar, tocar desfaz/cancela (respiro
+       curto + botão "Finalizar jogada" nesse momento, v54/v78).
+       Dupla baixável sem 7+ segura na faixa Usar/Agora não.
+     - Com 7+ (STOP/ÚLTIMA CHANCE disponíveis, mesmo tendo dupla):
+       NÃO há contagem finalizando. A vez espera a decisão, com
+       STOP, ÚLTIMA CHANCE e "Finalizar jogada" visíveis. O aviso
+       "Você pode usar STOP ou ÚLTIMA CHANCE" aparece só uma vez por
+       partida, no topo da tela, por 10s. O botão Finalizar pisca
+       duas vezes aos 10s, depois de mais 20s e depois de mais 30s;
+       segue 1 minuto de espera silenciosa (total ≈ 2 minutos) e só
+       então vem a contagem padrão de 3s, que finaliza por ele.
+       Tocar nesses 3s volta à decisão e reinicia o ciclo inteiro,
+       sem repetir o aviso do topo. Baixar dupla e continuar com 7+
+       também reinicia o ciclo (sem repetir o aviso); declarar,
+       finalizar, perder os 7+ ou a vez passar cancela tudo.
+       Reordenar a mão não reinicia nada.
+     - Na última vez da ÚLTIMA CHANCE de outro jogador declarar não
+       é opção: vale a regra comum.
+     A passagem só se concretiza/replica ao zerar (endTurn só
+     então). Fechar/sair no meio: nada é enviado, a vez fica
+     esperando; ao voltar, o ciclo recomeça do zero (o aviso do
+     topo não repete se já foi visto nesta partida). */
   function podeDeclarar(view) {
     return !view.ultimaChance && view.yourPoints >= 7;
   }
@@ -5113,38 +5120,151 @@
     return view.round + '|' + ui.turnSeq + '|' +
       view.yourHand.join(',') + '|' + (eu ? eu.table.join(',') : '');
   }
+  /* mesma mão em outra ordem (reordenar) não é estado novo */
+  function mesmaChaveFinalizacao(a, b) {
+    if (a === b) return true;
+    if (!a || !b) return false;
+    var antes = a.split('|'), depois = b.split('|');
+    if (antes.length !== 4 || depois.length !== 4) return false;
+    var mesmaMao = antes[2].split(',').sort().join(',') ===
+      depois[2].split(',').sort().join(',');
+    return antes[0] === depois[0] && antes[1] === depois[1] &&
+      mesmaMao && antes[3] === depois[3];
+  }
   function pararFinalizacao() {
     if (ui.finalizarRespiro) {
       clearTimeout(ui.finalizarRespiro);
       ui.finalizarRespiro = null;
-      ui.finalizarRespiroDeclarar = false;
     }
     if (!ui.finalizando) return;
     clearTimeout(ui.finalizando.timer);
     clearInterval(ui.finalizando.tick);
     ui.finalizando = null;
   }
-  /* v54/v71: respiro depois de cancelar a contagem por toque sem
-     desfazer (7+ decidindo STOP/ÚLTIMA CHANCE, ou pós-efeito sem
-     pegada para desfazer). Decidindo declarar, são 30 segundos até a
-     contagem voltar, e tocar de novo renova; no caso comum, o
-     respiro curto de sempre. Nesse estado aparece o botão
-     "Finalizar jogada" (v78); sem tocar nele, a contagem recomeça
-     sozinha depois do respiro se nada mudou
-     (mesma mão/mesa, ainda minha vez de agir): se ele declarou,
-     baixou dupla, devolveu a carta ou a vez passou, a chave não
-     bate e nada acontece. */
+  /* ---- v82: aviso do topo, uma vez por partida ---- */
+  function chaveAvisoDeclarar() {
+    var sala = (ui.relay && ui.relay.topics && ui.relay.topics.room) ||
+      (ui.relay && ui.relay.secret
+        ? bytesToB64url(ui.relay.secret) : 'sem-sala');
+    return 'ssp-aviso-declarar-' + sala + '-' + (ui.myId || '');
+  }
+  function avisoDeclararJaVisto() {
+    var chave = chaveAvisoDeclarar();
+    if (ui.declararAvisoVistoChave === chave) return true;
+    try {
+      if (localStorage.getItem(chave)) {
+        ui.declararAvisoVistoChave = chave;
+        return true;
+      }
+    } catch (e) { /* sem armazenamento: vale a memória da sessão */ }
+    return false;
+  }
+  function marcarAvisoDeclararVisto() {
+    var chave = chaveAvisoDeclarar();
+    ui.declararAvisoVistoChave = chave;
+    try { localStorage.setItem(chave, '1'); } catch (e) { /* ok */ }
+  }
+  function limparAvisoDeclararVisto() {
+    ui.declararAvisoVistoChave = null;
+    try { localStorage.removeItem(chaveAvisoDeclarar()); }
+    catch (e) { /* ok */ }
+  }
+  function esconderAvisoDeclarar() {
+    if (ui.declararAvisoTimer) clearTimeout(ui.declararAvisoTimer);
+    ui.declararAvisoTimer = null;
+    ui.declararAviso = false;
+  }
+  function mostrarAvisoDeclararSePrimeiraVez() {
+    if (ui.declararAviso || avisoDeclararJaVisto()) return;
+    marcarAvisoDeclararVisto();
+    ui.declararAviso = true;
+    ui.declararAvisoTimer = setTimeout(function () {
+      ui.declararAvisoTimer = null;
+      ui.declararAviso = false;
+      var el = document.getElementById('declarar-aviso');
+      if (el && el.parentNode) el.parentNode.removeChild(el);
+    }, 10000);
+  }
+  function declararAvisoHtml() {
+    if (!ui.declararAviso) return '';
+    return '<div class="declarar-aviso" id="declarar-aviso" ' +
+      'role="alert">Você pode usar <strong>STOP</strong> ou ' +
+      '<strong>ÚLTIMA CHANCE</strong></div>';
+  }
+  /* ---- v82: ciclo de espera decidindo declarar ---- */
+  var ESPERA_DECLARAR_PISCOS_MS = [10000, 30000, 60000];
+  var ESPERA_DECLARAR_TOTAL_MS = 120000; // piscos + 1min silencioso
+  function pararEsperaDeclarar() {
+    if (ui.declararEspera) {
+      ui.declararEspera.timers.forEach(function (t) {
+        clearTimeout(t);
+      });
+      ui.declararEspera = null;
+    }
+    if (ui.declararPiscoTimer) clearTimeout(ui.declararPiscoTimer);
+    ui.declararPiscoTimer = null;
+    ui.declararPiscandoAte = 0;
+  }
+  function piscarFinalizar() {
+    ui.declararPiscandoAte = Date.now() + 1300;
+    var btn = document.querySelector(
+      '[data-action="finalizar-jogada"]');
+    if (btn) btn.classList.add('piscando');
+    if (ui.declararPiscoTimer) clearTimeout(ui.declararPiscoTimer);
+    ui.declararPiscoTimer = setTimeout(function () {
+      ui.declararPiscoTimer = null;
+      ui.declararPiscandoAte = 0;
+      var b = document.querySelector(
+        '[data-action="finalizar-jogada"]');
+      if (b) b.classList.remove('piscando');
+    }, 1300);
+  }
+  function esperandoDeclarar(view) {
+    return !!ui.declararEspera && !ui.finalizando &&
+      mesmaChaveFinalizacao(ui.declararEspera.key,
+        chaveFinalizacao(view));
+  }
+  function iniciarEsperaDeclarar(view) {
+    pararFinalizacao();
+    pararEsperaDeclarar();
+    ui.finalizarCancelado = null;
+    var espera = { key: chaveFinalizacao(view), inicio: Date.now(),
+      timers: [] };
+    ui.declararEspera = espera;
+    mostrarAvisoDeclararSePrimeiraVez();
+    ESPERA_DECLARAR_PISCOS_MS.forEach(function (marco) {
+      espera.timers.push(setTimeout(function () {
+        if (ui.declararEspera !== espera) return;
+        /* aba em segundo plano: pisco muito atrasado não vale */
+        if (Date.now() - espera.inicio > marco + 2500) return;
+        piscarFinalizar();
+      }, marco));
+    });
+    espera.timers.push(setTimeout(function () {
+      if (ui.declararEspera !== espera) return;
+      ui.declararEspera = null;
+      var v = ui.view;
+      if (v && v.phase === 'playing' && v.currentId === v.youId &&
+          v.turnPhase === 'action' && !v.pendingEffect &&
+          podeDeclarar(v) &&
+          mesmaChaveFinalizacao(espera.key, chaveFinalizacao(v))) {
+        iniciarFinalizacao(v, true);
+        render();
+      }
+    }, ESPERA_DECLARAR_TOTAL_MS));
+  }
+  /* respiro curto depois de cancelar a contagem comum por toque sem
+     desfazer (pós-efeito, sem pegada para desfazer): nesse estado
+     aparece o botão "Finalizar jogada" (v78); sem tocar nele, a
+     contagem recomeça sozinha se nada mudou. */
   var RESPIRO_FINALIZAR_MS = 4000;
-  var RESPIRO_DECLARAR_MS = 30000;
-  function agendarRespiroFinalizacao(key, declarar) {
+  function agendarRespiroFinalizacao(key) {
     if (ui.finalizarRespiro) clearTimeout(ui.finalizarRespiro);
-    ui.finalizarRespiroDeclarar = !!declarar;
     ui.finalizarRespiro = setTimeout(function () {
       ui.finalizarRespiro = null;
-      ui.finalizarRespiroDeclarar = false;
       var v = ui.view;
       if (rouboPegueiPendente()) {
-        agendarRespiroFinalizacao(key, declarar);
+        agendarRespiroFinalizacao(key);
         return;
       }
       if (v && v.phase === 'playing' && v.currentId === v.youId &&
@@ -5155,29 +5275,25 @@
         iniciarFinalizacao(v);
         render();
       }
-    }, declarar ? RESPIRO_DECLARAR_MS : RESPIRO_FINALIZAR_MS);
+    }, RESPIRO_FINALIZAR_MS);
   }
-  /* v78: "toquei para decidir" — contagem cancelada por toque sem
-     desfazer e respiro correndo (30s decidindo STOP/ÚLTIMA CHANCE,
-     ou o respiro comum pós-efeito), com a mesma mão/mesa da
-     cancelada. Só nesse estado aparece o botão "Finalizar jogada",
-     junto aos de declarar: tocar nele passa a vez na hora, sem
-     esperar a contagem voltar. Fora dele, sem botão (v54). */
+  /* v78: respiro de decisão da contagem comum — só nesse estado (ou
+     esperando declarar, v82) aparece o botão "Finalizar jogada" */
   function decidindoFinalizar(view) {
     return !ui.finalizando && !!ui.finalizarRespiro &&
       !!ui.finalizarCancelado &&
       ui.finalizarCancelado === chaveFinalizacao(view);
   }
-  function iniciarFinalizacao(view) {
+  function iniciarFinalizacao(view, declararFinal) {
     pararFinalizacao();
+    pararEsperaDeclarar();
     var undo = view.canUndoDraw ? 'undoDraw'
       : view.canRedoKeep ? 'redoKeep' : null;
-    /* v52/v71/v74: com STOP/ÚLTIMA CHANCE disponíveis (7+), são 10
-       segundos com aviso; sem isso, os 3 segundos de sempre */
-    var declarar = podeDeclarar(view);
-    var duracao = declarar ? 10000 : 3000;
+    /* sempre a contagem padrão de 3s (v82): declararFinal marca só
+       a contagem final depois da espera de decisão dos 7+ */
+    var duracao = 3000;
     var f = { endsAt: Date.now() + duracao, duracao: duracao,
-      declarar: declarar, undo: undo,
+      declarar: !!declararFinal, undo: undo,
       key: chaveFinalizacao(view), timer: null, tick: null };
     ui.finalizando = f;
     f.tick = setInterval(function () {
@@ -5205,56 +5321,84 @@
     if (!f) return;
     pararFinalizacao();
     ui.suppressClickUntil = Date.now() + 500;
-    if (f.undo && !f.declarar) {
+    if (f.declarar) {
+      /* v82: tocou na contagem final dos 7+: volta à decisão e o
+         ciclo de espera recomeça inteiro, sem repetir o aviso */
+      var v = ui.view;
+      if (v && v.phase === 'playing' && v.currentId === v.youId &&
+          v.turnPhase === 'action' && !v.pendingEffect &&
+          podeDeclarar(v)) {
+        iniciarEsperaDeclarar(v);
+      }
+      render();
+    } else if (f.undo) {
       doAction({ type: f.undo });
     } else {
-      /* com 7+, o toque só cancela a contagem e volta para a escolha
-         (STOP/ÚLTIMA CHANCE ou dupla) — não desfaz a compra, senão
-         ele perderia justamente a opção de declarar. No respiro
-         aparece o botão "Finalizar jogada" (v78); sem tocar nele, o
-         respiro recomeça a contagem sozinho se ele não decidir
-         nada. */
       ui.finalizarCancelado = f.key;
-      agendarRespiroFinalizacao(f.key, f.declarar);
+      agendarRespiroFinalizacao(f.key);
       render();
     }
   }
   function atualizarFinalizacao(view, myTurn) {
     /* v69: com o aviso da carta adquirida na tela (ou na fila), a
-       contagem espera ele fechar para começar */
-    if (rouboPegueiPendente()) { pararFinalizacao(); return; }
+       contagem/espera só começa depois que ele fechar */
+    if (rouboPegueiPendente()) {
+      pararFinalizacao();
+      pararEsperaDeclarar();
+      return;
+    }
     var naAcao = myTurn && view.turnPhase === 'action' &&
       !view.pendingEffect;
-    if (!naAcao) pararFinalizacao();
-    /* começa sozinha sem escolha real; com 7+ também começa (10s com
-       aviso, mesmo se houver dupla). Dupla sem 7+ só segura a
-       contagem enquanto a faixa Usar/Agora não estiver na tela:
-       "Agora não" (sugestão dispensada) entra na contagem — sem
-       botão de finalizar fora do respiro (v54/v78), nada pode
-       segurar a vez sem saída. */
+    if (!naAcao) {
+      pararFinalizacao();
+      pararEsperaDeclarar();
+      esconderAvisoDeclarar();
+      return;
+    }
+    /* v82/item 90: ação executada durante a contagem (Usar/Baixar
+       dupla pelo botão) muda mão/mesa: a contagem velha morre aqui
+       e o fluxo reavalia do zero, como fora da contagem */
+    if (ui.finalizando &&
+        !mesmaChaveFinalizacao(ui.finalizando.key,
+          chaveFinalizacao(view))) {
+      pararFinalizacao();
+      ui.finalizarCancelado = null;
+    } else if (ui.finalizando) {
+      ui.finalizando.key = chaveFinalizacao(view);
+    }
+    if (podeDeclarar(view)) {
+      var chave = chaveFinalizacao(view);
+      /* contagem final de 3s já correndo para este estado: fica */
+      if (ui.finalizando && ui.finalizando.declarar &&
+          mesmaChaveFinalizacao(ui.finalizando.key, chave)) {
+        ui.finalizando.key = chave;
+        return;
+      }
+      /* ciclo de espera já correndo para este estado: fica
+         (reordenar a mão só atualiza a chave) */
+      if (ui.declararEspera &&
+          mesmaChaveFinalizacao(ui.declararEspera.key, chave)) {
+        ui.declararEspera.key = chave;
+        /* voltou de aba em segundo plano depois dos 2 minutos:
+           a contagem final começa agora */
+        if (Date.now() - ui.declararEspera.inicio >=
+            ESPERA_DECLARAR_TOTAL_MS) {
+          iniciarFinalizacao(view, true);
+        }
+        return;
+      }
+      /* estado novo podendo declarar: começa o ciclo (cancela uma
+         eventual contagem comum que estivesse correndo) */
+      iniciarEsperaDeclarar(view);
+      return;
+    }
+    /* sem 7+: fluxo comum de sempre */
+    pararEsperaDeclarar();
+    esconderAvisoDeclarar();
     var sugestaoVisivel = duoSuggestions(view).some(function (sg) {
       return !ui.duoDismissed[sg.key];
     });
-    /* v71: reordenar a mão decidindo declarar é tocar de novo — o
-       respiro de 30s continua (renovado), não volta a contagem só
-       porque a ordem das cartas mudou a chave */
-    if (naAcao && podeDeclarar(view) && ui.finalizarRespiro &&
-        ui.finalizarRespiroDeclarar && ui.finalizarCancelado) {
-      var chaveNova = chaveFinalizacao(view);
-      if (chaveNova !== ui.finalizarCancelado) {
-        var antes = ui.finalizarCancelado.split('|');
-        var depois = chaveNova.split('|');
-        var mesmaMao = antes[2].split(',').sort().join(',') ===
-          depois[2].split(',').sort().join(',');
-        if (antes[0] === depois[0] && antes[1] === depois[1] &&
-            mesmaMao && antes[3] === depois[3]) {
-          ui.finalizarCancelado = chaveNova;
-          agendarRespiroFinalizacao(chaveNova, true);
-        }
-      }
-    }
-    if (!ui.finalizando && naAcao &&
-        (podeDeclarar(view) || !sugestaoVisivel) &&
+    if (!ui.finalizando && !sugestaoVisivel &&
         ui.finalizarCancelado !== chaveFinalizacao(view)) {
       iniciarFinalizacao(view);
     }
@@ -5294,12 +5438,12 @@
     if (!ui.finalizando) return '';
     var f = ui.finalizando;
     var resta = Math.max(0, f.endsAt - Date.now());
+    /* v82: contagem final dos 7+ é a padrão (borda dourada); o
+       toque nela volta à decisão, não desfaz a compra */
     var texto = f.declarar
-      ? 'Você pode usar <strong>STOP</strong> ou ' +
-        '<strong>ÚLTIMA CHANCE</strong><br>toque para decidir'
+      ? 'Finalizando…<br>toque para decidir'
       : 'Finalizando…<br>toque para desfazer';
     return '<div class="finalizando' +
-      (f.declarar ? ' finalizando-declarar' : '') +
       '" id="finalizando" role="alert" aria-live="polite">' +
       '<span class="finalizando-numero" id="finalizando-numero">' +
       Math.ceil(resta / 1000) + '</span>' +
@@ -5408,7 +5552,7 @@
       ui.sharkAutoKey = null;
     }
 
-    var html = finalizandoHtml();
+    var html = finalizandoHtml() + declararAvisoHtml();
 
     /* ÚLTIMA CHANCE declarada: pop-up fixo na tela (não some ao rolar a
        página) só com "ÚLTIMA CHANCE (nome)", + borda em volta de toda a
@@ -5767,9 +5911,10 @@
       var kind = duoKindOf(ui.selected);
       /* durante a contagem, tocar em qualquer lugar desfaz/cancela:
          Devolver/Trocar somem (só botões utilizáveis). O botão
-         "Finalizar jogada" só aparece no respiro de decisão (v78),
-         junto aos de declarar; fora dele, a vez passa pela
-         contagem (v54). */
+         "Finalizar jogada" aparece esperando a decisão dos 7+
+         (v82, junto aos de declarar, piscando nos marcos) e no
+         respiro de decisão da contagem comum (v78); fora disso, a
+         vez passa pela contagem (v54). */
       html += '<div class="acoes mao-acoes">' +
         (!ui.finalizando && view.canUndoDraw
           ? '<button class="botao pequeno secundario" ' +
@@ -5784,9 +5929,10 @@
           ? '<button class="botao pequeno alerta" data-action="stop">STOP</button>' +
             '<button class="botao pequeno uc" data-action="ultima-chance">' +
             'ÚLTIMA CHANCE</button>' : '') +
-        (decidindoFinalizar(view)
-          ? '<button class="botao pequeno" ' +
-            'data-action="finalizar-jogada">Finalizar jogada</button>'
+        ((esperandoDeclarar(view) || decidindoFinalizar(view))
+          ? '<button class="botao pequeno' +
+            (Date.now() < ui.declararPiscandoAte ? ' piscando' : '') +
+            '" data-action="finalizar-jogada">Finalizar jogada</button>'
           : '') +
         '</div>';
     }
@@ -6314,23 +6460,19 @@
         'soltar — ou toque nela. Aí aparece, logo abaixo do bloco do ' +
         'baralho, uma <strong>contagem de 3 ' +
         'segundos</strong>: sem tocar em nada, a vez passa sozinha; ' +
-        'tocando em qualquer parte da tela, você desfaz e a carta ' +
-        'volta para a pilha. Também dá para arrastar a carta de volta ' +
+        'tocando fora de botões, você desfaz e a carta ' +
+        'volta para a pilha — tocar num botão (<strong>Usar</strong>/ ' +
+        '<strong>Agora não</strong>, por exemplo) executa aquele ' +
+        'botão na hora. Também dá para arrastar a carta de volta ' +
         'para a pilha, ou tocar em <strong>Devolver à pilha</strong>. ' +
         'Com dupla para baixar e sem 7+, aparece a faixa ' +
         '<strong>Usar</strong>/<strong>Agora não</strong>: “Agora ' +
-        'não” entra na contagem. Com <strong>7+ pontos</strong>, a ' +
-        'contagem vira <strong>10 segundos</strong> e o aviso diz que ' +
-        'você pode usar <strong>STOP</strong> ou <strong>ÚLTIMA ' +
-        'CHANCE</strong>: tocando na tela, a contagem cancela e você ' +
-        'decide — ela só volta depois de <strong>30 segundos</strong> ' +
-        '(tocar de novo renova esse tempo); se não declarar nem ' +
-        'baixar dupla, a vez passa. Nesse momento de decisão ' +
-        'aparece também o botão <strong>Finalizar jogada</strong>, ' +
-        'junto dos de declarar: mudou de ideia e não quer ' +
-        'declarar, toque nele e a vez passa na hora, sem esperar a ' +
-        'contagem voltar. Fora desse momento, não há botão de ' +
-        'finalizar: a vez passa pela contagem.') +
+        'não” entra na contagem. Com <strong>7+ pontos</strong>, ' +
+        'não há contagem: a vez espera você decidir entre ' +
+        '<strong>STOP</strong>, <strong>ÚLTIMA CHANCE</strong> e o ' +
+        'botão <strong>Finalizar jogada</strong>, junto dos de ' +
+        'declarar (veja “Encerrar a rodada”). Fora desse momento, ' +
+        'não há botão de finalizar: a vez passa pela contagem.') +
       telaPassoHtml(
         '<span class="tela-com-toque">' + versoCartaHtml('tela-verso') +
         telaToqueHtml() + '</span>' + telaSetaHtml() +
@@ -6352,20 +6494,15 @@
         'lugar vazio, ou — já descartada — toque na ' +
         'carta que ficou na mão ou no botão <strong>Trocar a ' +
         'escolha</strong>. <strong>Descartou, começa a contagem de 3 ' +
-        'segundos</strong> e a vez passa sozinha — tocar em qualquer ' +
-        'parte da tela desfaz e as duas cartas voltam para você ' +
+        'segundos</strong> e a vez passa sozinha — tocar fora de ' +
+        'botões desfaz e as duas cartas voltam para você ' +
         'escolher de novo. Com dupla para baixar e sem 7+, a faixa ' +
         '<strong>Usar</strong>/<strong>Agora não</strong> espera a ' +
         'sua escolha — “Agora não” entra na contagem. Com ' +
-        '<strong>7+ pontos</strong>, são <strong>10 segundos</strong> ' +
-        'com o aviso de que <strong>STOP</strong> e <strong>ÚLTIMA ' +
-        'CHANCE</strong> estão disponíveis para você: toque para ' +
-        'cancelar a contagem e decidir; ela só volta depois de ' +
-        '<strong>30 segundos</strong> (tocar de novo renova esse ' +
-        'tempo) e, se não decidir, a vez passa. Nesse momento de ' +
-        'decisão aparece o botão <strong>Finalizar jogada</strong> ' +
-        'junto dos de declarar: tocando nele, a vez passa na hora, ' +
-        'sem esperar a contagem voltar.') +
+        '<strong>7+ pontos</strong>, não há contagem: a vez espera ' +
+        'você decidir entre <strong>STOP</strong>, <strong>ÚLTIMA ' +
+        'CHANCE</strong> e <strong>Finalizar jogada</strong> (veja ' +
+        '“Encerrar a rodada”).') +
       telaPassoHtml(
         '<span class="tela-dupla">' + cardImg(3, 'tela-carta') +
         '<span class="tela-dupla-sobre">' + cardImg(4, 'tela-carta') +
@@ -6382,10 +6519,10 @@
         'não</strong> lado a lado: toque em Usar e o efeito acontece ' +
         'na hora (caranguejos abrem uma pilha, peixes compram 1, ' +
         'tubarão rouba, barcos já começam a outra vez). “Agora não” ' +
-        'dispensa o aviso e entra na contagem que passa a vez — ' +
-        'tocando na contagem para decidir, aparece o botão ' +
-        '<strong>Finalizar jogada</strong> para passar a vez na ' +
-        'hora. Na mão só aparecem botões que dá para usar naquele ' +
+        'dispensa o aviso e entra na contagem que passa a vez; com ' +
+        '<strong>7+ pontos</strong>, a vez espera a sua decisão, ' +
+        'com <strong>Finalizar jogada</strong> junto dos botões de ' +
+        'declarar. Na mão só aparecem botões que dá para usar naquele ' +
         'momento.') +
       telaPassoHtml(
         '<span class="tela-com-toque">' + cardImg(55, 'tela-carta') +
@@ -6409,14 +6546,10 @@
         '3 segundos</strong> — tocando fora, cancela e você escolhe ' +
         'outra ali mesmo; sem tocar, a carta vai para a sua mão sem ' +
         'ninguém ver qual foi e a vez passa. Se com ela você ficar ' +
-        'com <strong>7+ pontos</strong>, entra a contagem de ' +
-        '<strong>10 segundos</strong> avisando que <strong>STOP</strong> ' +
-        'e <strong>ÚLTIMA CHANCE</strong> estão disponíveis — toque ' +
-        'para cancelar e decidir; a contagem só volta depois de ' +
-        '<strong>30 segundos</strong> (tocar de novo renova esse ' +
-        'tempo) — e nesse momento de decisão aparece o botão ' +
-        '<strong>Finalizar jogada</strong> junto dos de declarar, ' +
-        'para passar a vez na hora se mudar de ideia. Com outra ' +
+        'com <strong>7+ pontos</strong>, não há contagem: a vez ' +
+        'espera você decidir entre <strong>STOP</strong>, ' +
+        '<strong>ÚLTIMA CHANCE</strong> e <strong>Finalizar ' +
+        'jogada</strong> (veja “Encerrar a rodada”). Com outra ' +
         'dupla para baixar e ' +
         'sem 7+, a faixa <strong>Usar</strong>/<strong>Agora ' +
         'não</strong> espera a sua decisão, e “Agora não” entra na ' +
@@ -6513,18 +6646,20 @@
         'Encerrar a rodada',
         'Os botões <strong>STOP</strong> e <strong>ÚLTIMA ' +
         'CHANCE</strong> só aparecem junto da sua mão quando você tem ' +
-        '7+ pontos. Ao terminar a jogada com 7+, a contagem é de ' +
-        '<strong>10 segundos</strong> (não 3) e o aviso lembra que você ' +
-        'pode usar <strong>STOP</strong> ou <strong>ÚLTIMA ' +
-        'CHANCE</strong>: toque na tela para cancelar a contagem e ' +
-        'decidir; ela só volta depois de <strong>30 segundos</strong> ' +
-        '(tocar de novo renova esse tempo) e, se não declarar nem ' +
-        'baixar dupla, a vez passa. Nesse momento de decisão ' +
-        'aparece também o botão <strong>Finalizar jogada</strong> ' +
-        'junto dos de declarar: se mudar de ideia e não quiser ' +
-        'declarar, toque nele e a vez passa na hora, sem esperar a ' +
-        'contagem voltar. Fora desse momento, não há botão de ' +
-        'finalizar: a vez passa pela contagem. Se ' +
+        '7+ pontos, junto do botão <strong>Finalizar jogada</strong>. ' +
+        'Terminando a jogada com 7+, <strong>não há contagem</strong>: ' +
+        'a vez espera a sua decisão. Na primeira vez da partida, um ' +
+        'aviso no topo lembra por <strong>10 segundos</strong> que dá ' +
+        'para usar STOP ou ÚLTIMA CHANCE — depois, nunca mais esse ' +
+        'aviso. O botão <strong>Finalizar jogada pisca duas ' +
+        'vezes</strong> depois de 10 segundos esperando, de novo ' +
+        'depois de mais 20 e de novo depois de mais 30; segue ' +
+        '<strong>1 minuto sem mostrar nada</strong> e só então vem a ' +
+        '<strong>contagem padrão de 3 segundos</strong>, que finaliza ' +
+        'por você e passa a vez. Tocar nesses 3 segundos volta à ' +
+        'decisão e recomeça essa espera inteira, sem repetir o aviso ' +
+        'do topo. Fora desse momento, não há botão de finalizar: a ' +
+        'vez passa pela contagem. Se ' +
         'alguém declarar ÚLTIMA ' +
         'CHANCE, o aviso fica ' +
         'fixo na tela com o nome de quem declarou, com uma borda em ' +
@@ -7470,27 +7605,38 @@
 
   /* ---------- eventos ---------- */
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) publishRoomCode(ui.relay);
+    if (document.hidden) return;
+    publishRoomCode(ui.relay);
+    /* v82: voltou para a aba depois dos 2 minutos esperando
+       decidir: a contagem final de 3s começa agora */
+    if (ui.view && ui.declararEspera) render();
   });
-  /* contagem de finalizar: toque em qualquer parte da tela desfaz, e
-     esse toque não executa outra coisa (captura, antes de tudo) */
+  /* contagem de finalizar: toque fora de botões desfaz/cancela, e
+     esse toque não executa outra coisa (captura, antes de tudo).
+     v82/item 90: toque num botão de verdade — Usar/Agora não da
+     sugestão de dupla, STOP/ÚLTIMA CHANCE, Baixar dupla, Sair,
+     cabeçalho, modal — executa aquele botão na hora, sem ser
+     consumido pelo cancelar (senão parecia que não apertou).
+     Cartas (mão, pilhas, baralho, compradas) continuam sendo
+     toque-na-tela: desfaz/cancela como sempre. */
   document.addEventListener('pointerdown', function (ev) {
-    if (!ui.finalizando) {
-      /* v71: decidindo STOP/ÚLTIMA CHANCE, tocar de novo renova os
-         30 segundos até a contagem voltar — sem impedir o toque de
-         fazer o que ele faria (declarar, baixar dupla etc.) */
-      if (ui.finalizarRespiro && ui.finalizarRespiroDeclarar &&
-          ui.finalizarCancelado) {
-        agendarRespiroFinalizacao(ui.finalizarCancelado, true);
-      }
-      return;
-    }
+    if (!ui.finalizando) return;
     /* arrastar a alça da mão (v55), tocar no título/pop-up do
        "Como jogar" (v56) e espiar os jogadores (v60) não cancelam
        a contagem */
     if (ev.target.closest &&
         ev.target.closest('.mao-alca, #titulo-botao, #titulo-popup, ' +
           '.jogadores-botao, .jogadores-popup, .roubo-aviso')) return;
+    var botaoReal = ev.target.closest
+      ? ev.target.closest('button, a, input, select, textarea, ' +
+          '[data-action]')
+      : null;
+    if (botaoReal && !botaoReal.disabled &&
+        !(botaoReal.classList &&
+          botaoReal.classList.contains('carta-botao')) &&
+        botaoReal.getAttribute('data-action') !== 'alternar-topo') {
+      return; // o clique do botão acontece normalmente, uma vez só
+    }
     /* v59: área livre do bloco da mão — toque simples continua
        cancelando a contagem, mas arrasto vertical sobe/desce o bloco
        sem cancelar, igual à alça; decide no movimento/soltar */
@@ -7928,13 +8074,16 @@
         (el.getAttribute('data-keys') || '').split(';').forEach(function (k) {
           if (k) ui.duoDismissed[k] = true;
         });
-        /* "Agora não" entra na contagem (v54): limpa um eventual
-           cancelamento/respiro para a contagem começar já no render,
-           sem esperar o respiro acabar */
-        ui.finalizarCancelado = null;
-        if (ui.finalizarRespiro) {
-          clearTimeout(ui.finalizarRespiro);
-          ui.finalizarRespiro = null;
+        /* "Agora não" entra na contagem comum (v54): limpa um
+           eventual cancelamento/respiro para ela começar já no
+           render. Com 7+, a espera de decisão (v82) continua como
+           está — dispensar a sugestão não reinicia o ciclo. */
+        if (!(ui.view && podeDeclarar(ui.view))) {
+          ui.finalizarCancelado = null;
+          if (ui.finalizarRespiro) {
+            clearTimeout(ui.finalizarRespiro);
+            ui.finalizarRespiro = null;
+          }
         }
         render();
         break;
@@ -7975,11 +8124,13 @@
         break;
       case 'devolver-pilha': doAction({ type: 'undoDraw' }); break;
       case 'finalizar-jogada':
-        /* v78: só no respiro de decisão — passa a vez na hora, sem
-           nova contagem (o toque já renovou o respiro no pointerdown
-           decidindo declarar; pararFinalizacao limpa ele) */
-        if (ui.view && decidindoFinalizar(ui.view)) {
+        /* v78/v82: esperando a decisão dos 7+ ou no respiro da
+           contagem comum — passa a vez na hora, sem contagem */
+        if (ui.view && (esperandoDeclarar(ui.view) ||
+            decidindoFinalizar(ui.view))) {
           pararFinalizacao();
+          pararEsperaDeclarar();
+          esconderAvisoDeclarar();
           ui.finalizarCancelado = null;
           doAction({ type: 'endTurn' });
         }

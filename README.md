@@ -49,7 +49,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **81**; quem estiver numa versão antiga
+   anterior. A versão atual é a **82**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -138,7 +138,9 @@ cifrado. Precisa de **internet nos dispositivos**.
   contagem de 3 segundos** logo abaixo do bloco da mesa (baralho e
   pilhas), centralizada, com número e barra decrescente — sem cobrir a
   mão, a faixa da dupla nem os botões de declarar: sem tocar em
-  nada, a vez passa sozinha; **tocar em qualquer parte da tela desfaz**
+  nada, a vez passa sozinha; **tocar fora de botões desfaz** (tocar num
+  botão — Usar/Agora não, STOP/ÚLTIMA CHANCE etc. — executa aquele
+  botão na hora)
   (a carta volta para onde estava e a vez continua sua, sem som/brilho
   de vez nova). A passagem só acontece ao zerar, então os outros nunca
   veem a vez passar e voltar. **Fora do momento de decisão não há
@@ -147,15 +149,17 @@ cifrado. Precisa de **internet nos dispositivos**.
   “Agora não” entra na contagem de 3 segundos; enquanto espera ainda dá
   para **trocar a escolha** tocando na carta comprada ou na que foi para
   a pilha (as duas voltam para a frente). Com **7+ pontos**
-  (STOP/ÚLTIMA CHANCE disponíveis, mesmo tendo dupla também), a contagem
-  de finalização é de **10 segundos** e o aviso diz que você pode usar
-  **STOP** ou **ÚLTIMA CHANCE**: tocar em qualquer parte da tela cancela
-  a contagem e volta para a escolha, sem desfazer a compra; ela só volta
-  depois de **30 segundos** (tocar de novo renova esse tempo) e, se você
-  não declarar nem baixar dupla, a vez passa. Nesse momento de decisão
-  aparece também o botão **“Finalizar jogada”**, junto dos de declarar:
-  mudou de ideia e não quer declarar, toque nele e a vez passa na hora,
-  sem esperar a contagem voltar. Vale ao descartar a
+  (STOP/ÚLTIMA CHANCE disponíveis, mesmo tendo dupla também), **não há
+  contagem**: a vez espera a sua decisão, com **STOP**, **ÚLTIMA
+  CHANCE** e o botão **“Finalizar jogada”** visíveis. Na primeira vez
+  da partida, um aviso no topo lembra por **10 segundos** que dá para
+  usar STOP ou ÚLTIMA CHANCE — depois, nunca mais esse aviso. O botão
+  **Finalizar jogada pisca duas vezes** depois de 10 segundos
+  esperando, de novo depois de mais 20 e de novo depois de mais 30;
+  segue **1 minuto de espera silenciosa** (total de uns 2 minutos) e
+  só então vem a **contagem padrão de 3 segundos**, que finaliza por
+  você e passa a vez. Tocar nesses 3 segundos volta à decisão e
+  recomeça a espera inteira, sem repetir o aviso do topo. Vale ao descartar a
   comprada, pegar do descarte e pegar a carta do caranguejo. Na última
   vez da ÚLTIMA CHANCE de outro jogador, onde declarar não é opção, nada
   muda. A última carta
@@ -165,22 +169,20 @@ cifrado. Precisa de **internet nos dispositivos**.
 - Para baixar uma dupla, **arraste uma carta sobre a outra** na mão (ou toque
   nas duas). Se você tiver uma dupla, uma faixa discreta acima da mão sugere
   usar o recurso — “Agora não” dispensa o aviso e entra na contagem que
-  passa a vez; tocando na contagem para decidir, aparece o botão
-  **“Finalizar jogada”** para passar a vez na hora.
-- Pegou do descarte sem querer? Toque em qualquer parte da tela durante a
+  passa a vez; com 7+, a vez espera a decisão, com **“Finalizar
+  jogada”** junto dos botões de declarar.
+- Pegou do descarte sem querer? Toque fora de botões durante a
   contagem de 3 segundos e a carta volta para a pilha. Com dupla para
-  baixar (sem 7+) ou depois de cancelar a contagem de 10 segundos dos 7+,
-  antes de baixar dupla ainda dá para **arrastar a carta de volta para a
+  baixar (sem 7+) ou esperando a decisão dos 7+, antes de baixar dupla
+  ainda dá para **arrastar a carta de volta para a
   pilha** (ou tocar em “Devolver à pilha”) e comprar de novo.
-- Depois de baixar dupla e não querer mais nada, a contagem finaliza
-  sozinha (3 segundos, ou 10 com STOP/ÚLTIMA CHANCE disponíveis);
-  tocar nela cancela a finalização automática e abre um respiro para
-  decidir — curto no caso comum, de 30 segundos decidindo declarar,
-  renovado ao tocar de novo. Nesse respiro aparece o botão
-  **“Finalizar jogada”** junto dos de declarar, para passar a vez na
-  hora sem esperar a contagem voltar. Se não declarar nem baixar outra
-  dupla, a contagem recomeça sozinha e a vez passa. Declarar STOP/ÚLTIMA CHANCE e
-  baixar dupla não têm contagem de desfazer.
+- Depois de baixar dupla e não querer mais nada: sem 7+, a contagem de
+  3 segundos finaliza sozinha (tocar nela cancela e abre um respiro
+  curto com o botão **“Finalizar jogada”**); com STOP/ÚLTIMA CHANCE
+  disponíveis, vale a espera de decisão descrita acima — baixar outra
+  dupla e continuar com 7+ recomeça essa espera, sem repetir o aviso
+  do topo. Declarar STOP/ÚLTIMA CHANCE e baixar dupla não têm contagem
+  de desfazer.
 - **Modo escuro:** botão no topo da tela; começa seguindo o sistema do
   dispositivo e a escolha fica guardada naquele aparelho.
 - **Segure numa carta da pilha ou da sua mão** (também vale nas compradas
@@ -194,8 +196,8 @@ cifrado. Precisa de **internet nos dispositivos**.
   fechada, só com o topo visível). Toque na carta que você quer: forma a **contagem de 3
   segundos** — tocando fora, cancela e dá para escolher outra ali mesmo;
   sem tocar, a carta vai para a sua mão sem mostrar aos outros, o resto
-  volta na mesma ordem e a vez passa (se ficar com 7+, entra a contagem
-  de 10 segundos avisando do STOP/ÚLTIMA CHANCE; com outra dupla para
+  volta na mesma ordem e a vez passa (se ficar com 7+, a vez espera a
+  decisão STOP/ÚLTIMA CHANCE/Finalizar; com outra dupla para
   baixar e sem 7+, a vez espera a sua decisão). Não há botão “Ver” debaixo
   das pilhas.
 - **Conexão:** só uma **bolinha** no canto superior esquerdo — verde
