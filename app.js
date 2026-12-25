@@ -1110,6 +1110,19 @@
     };
   }
 
+  /* v113/item 130: duplas já descidas de um jogador — a mesa (table)
+     guarda as cartas na ordem em que foram baixadas, duas a duas;
+     agrupar em pares para a janelinha Jogadores mostrar. Só cartas
+     públicas: nada da mão de ninguém entra aqui. */
+  function duplasDescidas(table) {
+    var pares = [];
+    var lista = Array.isArray(table) ? table : [];
+    for (var i = 0; i + 1 < lista.length; i += 2) {
+      pares.push([lista[i], lista[i + 1]]);
+    }
+    return pares;
+  }
+
   /* Visão de um jogador para a tela: só a própria mão aparece (o estado
      completo está no aparelho, mas a tela não mostra mãos alheias, exceto
      na revelação de fim de rodada/partida). presence: mapa id->bool local. */
@@ -1278,9 +1291,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=112 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=113 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=112#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=113#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1841,6 +1854,7 @@
     TARGETS: TARGETS, cardType: cardType, cardColor: cardColor, cardLabel: cardLabel,
     scoreCards: scoreCards, colorBonus: colorBonus,
     createGame: createGame, applyAction: applyAction, viewFor: viewFor,
+    duplasDescidas: duplasDescidas,
     markConnected: markConnected, allCardCount: allCardCount,
     playerPoints: playerPoints, sharkTargets: sharkTargets,
     stolenFromMe: stolenFromMe, stolenByMe: stolenByMe,
@@ -2054,6 +2068,14 @@
        reconectar, trocar cor) segura/reinicia a contagem. */
     jogadoresTimer: null,
     jogadoresSaindo: false,
+    /* v113/item 130: dentro da janelinha, tocar na quantidade de
+       cartas de um jogador abre o submenu com as duplas que ele já
+       desceu (jogadoresDuplasId); tocar numa dupla mostra as duas
+       um pouco maiores na frente (jogadoresDuplaAberta = índice do
+       par). Com submenu ou dupla abertos, a janelinha não some
+       sozinha por baixo deles. */
+    jogadoresDuplasId: null,
+    jogadoresDuplaAberta: null,
     /* mão expansível (v55, só interface, lembrado na sessão): arrastar
        a alça do bloco "Sua mão" para cima abre espaço e as cartas se
        realocam em fileiras; para baixo recolhe à fileira única.
@@ -2518,6 +2540,9 @@
   }
   function fecharJogadores(suave) {
     pararTimerJogadores();
+    /* v113: fechar a janelinha fecha junto submenu e dupla ampliada */
+    ui.jogadoresDuplasId = null;
+    ui.jogadoresDuplaAberta = null;
     if (!ui.jogadoresAberto) { ui.jogadoresSaindo = false; return; }
     if (!suave) {
       ui.jogadoresAberto = false;
@@ -2536,6 +2561,10 @@
   }
   function agendarFecharJogadores() {
     pararTimerJogadores();
+    /* v113/item 130: com o submenu das duplas descidas (ou uma dupla
+       ampliada) aberto, a janelinha não some sozinha por baixo dele;
+       ao fechar o submenu, a contagem recomeça normalmente */
+    if (ui.jogadoresDuplasId != null) return;
     ui.jogadoresSaindo = false;
     ui.jogadoresTimer = setTimeout(function () {
       ui.jogadoresTimer = null;
@@ -4016,7 +4045,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 112</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 113</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -4093,7 +4122,7 @@
         'data-action="entrar-sala">Entrar com link ou QR Code</button>' +
         '</div>') +
       '</div></section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 112</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 113</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5268,12 +5297,25 @@
             'data-id="' + p.id + '">Remover</button>';
         }
       }
+      /* v113/item 130: a quantidade de cartas é tocável — abre o
+         submenu com as duplas que esse jogador já desceu (só cartas
+         públicas; a mão continua secreta). A pílula com a setinha
+         mostra que toca, sem texto descritivo extra. */
+      var duplasAbertas = ui.jogadoresDuplasId === p.id;
       var cartas = opts.lobby ? ''
-        : '<span class="jogador-cartas" title="' + p.handCount +
+        : '<button class="jogador-cartas' +
+          (duplasAbertas ? ' aberta' : '') +
+          '" data-action="ver-duplas-jogador" data-id="' + p.id +
+          '" aria-haspopup="true" aria-expanded="' +
+          (duplasAbertas ? 'true' : 'false') + '" title="' + p.handCount +
           (p.handCount === 1 ? ' carta na mão' : ' cartas na mão') +
           '" aria-label="' + p.handCount +
-          (p.handCount === 1 ? ' carta na mão' : ' cartas na mão') + '">' +
-          cartasSimboloHtml() + '<strong>' + p.handCount + '</strong></span>';
+          (p.handCount === 1 ? ' carta na mão' : ' cartas na mão') +
+          ' de ' + esc(p.name) +
+          '. Toque para ver as duplas descidas">' +
+          cartasSimboloHtml() + '<strong>' + p.handCount + '</strong>' +
+          '<span class="jogador-cartas-seta" aria-hidden="true">▾</span>' +
+          '</button>';
       return '<li class="' + (view.currentId === p.id && view.phase === 'playing'
           ? 'atual' : '') + '" style="--cor-jogador:' +
         playerColorInfo(p.color).hex + '">' +
@@ -5281,6 +5323,66 @@
         '<strong>' + esc(p.name) + '</strong>' + badges + cartas + '</div>' +
         (actions ? '<div class="acoes">' + actions + '</div>' : '') + '</li>';
     }).join('') + '</ul>';
+  }
+
+  /* v113/item 130: submenu suspenso dentro da janelinha Jogadores
+     com as duplas já descidas do jogador tocado — pares lado a lado
+     em miniatura legível; tocar numa dupla mostra as duas um pouco
+     maiores na frente (não enormes), tocar nela/fora fecha e volta
+     ao submenu. Sem dupla descida, abre mostrando só isso, sucinto.
+     Só cartas da mesa (públicas): a mão de ninguém aparece. */
+  function jogadoresDuplasHtml(view) {
+    if (ui.jogadoresDuplasId == null) return '';
+    var p = view.players.filter(function (x) {
+      return x.id === ui.jogadoresDuplasId;
+    })[0];
+    if (!p) {
+      ui.jogadoresDuplasId = null;
+      ui.jogadoresDuplaAberta = null;
+      return '';
+    }
+    var pares = duplasDescidas(p.table);
+    if (ui.jogadoresDuplaAberta != null &&
+        !pares[ui.jogadoresDuplaAberta]) {
+      ui.jogadoresDuplaAberta = null;
+    }
+    var html = '<div class="jogadores-duplas" role="dialog" aria-label="Duplas descidas de ' +
+      esc(p.name) + '">' +
+      '<div class="jogadores-duplas-topo">' +
+      '<span class="cor-bolinha mini" style="background-color:' +
+      playerColorInfo(p.color).hex + '"></span>' +
+      '<strong>' + esc(p.name) + '</strong>' +
+      '<button class="jogadores-duplas-fechar" ' +
+      'data-action="fechar-duplas-jogador" aria-label="Fechar as duplas de ' +
+      esc(p.name) + '">×</button></div>';
+    if (!pares.length) {
+      html += '<p class="jogadores-duplas-vazia">Nenhuma dupla descida</p>';
+    } else {
+      html += '<div class="jogadores-duplas-lista">' + pares.map(
+        function (par, i) {
+          return '<button class="dupla-descida" ' +
+            'data-action="ver-dupla-descida" data-id="' + p.id +
+            '" data-dupla="' + i + '" aria-label="Dupla descida: ' +
+            esc(cardLabel(par[0])) + ' e ' + esc(cardLabel(par[1])) +
+            '. Toque para ver maior">' +
+            cardImg(par[0], 'dupla-descida-carta') +
+            cardImg(par[1], 'dupla-descida-carta') + '</button>';
+        }).join('') + '</div>';
+    }
+    html += '</div>';
+    if (ui.jogadoresDuplaAberta != null) {
+      var parAberto = pares[ui.jogadoresDuplaAberta];
+      html += '<div class="dupla-ampliada-fundo" ' +
+        'data-action="fechar-dupla-descida" role="dialog" ' +
+        'aria-label="Dupla descida de ' + esc(p.name) + ': ' +
+        esc(cardLabel(parAberto[0])) + ' e ' +
+        esc(cardLabel(parAberto[1])) + '. Toque para fechar">' +
+        '<div class="dupla-ampliada">' +
+        cardImg(parAberto[0], 'dupla-ampliada-carta') +
+        cardImg(parAberto[1], 'dupla-ampliada-carta') +
+        '</div></div>';
+    }
+    return html;
   }
 
   function renderLobby() {
@@ -5324,7 +5426,7 @@
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 112</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 113</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -6622,7 +6724,8 @@
         ? '<div class="jogadores-popup' +
           (ui.jogadoresSaindo ? ' saindo' : '') + '" role="dialog" ' +
           'aria-label="Jogadores">' +
-          playersListHtml(view, { compacto: true }) + '</div>'
+          playersListHtml(view, { compacto: true }) +
+          jogadoresDuplasHtml(view) + '</div>'
         : '') +
       '</section>';
 
@@ -7890,7 +7993,11 @@
         'palavra apagada <strong>Jogadores</strong> nesse bloco para ' +
         'abrir a janelinha resumida — cor, nome, quantas cartas cada ' +
         'um tem, de quem é a vez e quem está desconectado (com o ' +
-        'botão <strong>Reconectar</strong>). Ela <strong>some ' +
+        'botão <strong>Reconectar</strong>). Toque na ' +
+        '<strong>quantidade de cartas</strong> de um jogador para ' +
+        'ver as <strong>duplas que ele já desceu</strong>; toque ' +
+        'numa dupla para ver as duas um pouco maiores, e toque de ' +
+        'novo para voltar. Ela <strong>some ' +
         'sozinha depois de alguns segundos</strong> — toque fora ' +
         'para fechar antes, ou em <strong>Jogadores</strong> de ' +
         'novo para ver outra vez.') +
@@ -9731,6 +9838,40 @@
           ui.jogadoresAberto = true;
           agendarFecharJogadores();
         }
+        render();
+        break;
+      case 'ver-duplas-jogador':
+        /* v113/item 130: tocar na quantidade abre o submenu das
+           duplas descidas daquele jogador; tocar de novo fecha e a
+           janelinha volta a poder sumir sozinha */
+        if (ui.jogadoresDuplasId === id) {
+          ui.jogadoresDuplasId = null;
+          ui.jogadoresDuplaAberta = null;
+          agendarFecharJogadores();
+        } else {
+          ui.jogadoresDuplasId = id;
+          ui.jogadoresDuplaAberta = null;
+          pararTimerJogadores();
+          ui.jogadoresSaindo = false;
+        }
+        render();
+        break;
+      case 'fechar-duplas-jogador':
+        ui.jogadoresDuplasId = null;
+        ui.jogadoresDuplaAberta = null;
+        agendarFecharJogadores();
+        render();
+        break;
+      case 'ver-dupla-descida':
+        ui.jogadoresDuplasId = id;
+        ui.jogadoresDuplaAberta = Number(el.getAttribute('data-dupla'));
+        pararTimerJogadores();
+        render();
+        break;
+      case 'fechar-dupla-descida':
+        /* fecha só a dupla ampliada; volta ao submenu, que continua
+           segurando a janelinha aberta */
+        ui.jogadoresDuplaAberta = null;
         render();
         break;
       case 'alternar-mao': alternarMao(); break;

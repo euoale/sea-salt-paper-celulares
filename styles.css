@@ -1802,6 +1802,61 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 .jogadores-compacta .botao.pequeno {
   padding: 0.3rem 0.65rem; font-size: 0.85rem;
 }
+/* v113/item 130: quantidade tocável (pílula com setinha) abre o
+   submenu das duplas descidas; tocar numa dupla mostra as duas um
+   pouco maiores na frente, sem ser enormes */
+button.jogador-cartas {
+  background: var(--cartao); border: 1.5px solid var(--dourado);
+  border-radius: 999px; padding: 0.22rem 0.55rem; cursor: pointer;
+  font-family: inherit; -webkit-tap-highlight-color: transparent;
+}
+button.jogador-cartas:active { transform: scale(0.95); }
+button.jogador-cartas.aberta { background: var(--azul-claro); }
+button.jogador-cartas:focus-visible {
+  outline: 2px solid var(--azul); outline-offset: 2px;
+}
+.jogador-cartas-seta { font-size: 0.75em; color: var(--texto-suave); }
+.jogadores-duplas {
+  margin-top: 0.55rem; border: 1.5px solid var(--borda);
+  border-radius: 12px; padding: 0.5rem 0.6rem;
+  background: var(--superficie);
+}
+.jogadores-duplas-topo {
+  display: flex; align-items: center; gap: 0.4rem; font-size: 0.92rem;
+}
+.jogadores-duplas-fechar {
+  margin-left: auto; background: none; border: none; cursor: pointer;
+  font-family: inherit; font-size: 1.15rem; line-height: 1;
+  color: var(--texto-suave); padding: 0.2rem 0.45rem;
+  -webkit-tap-highlight-color: transparent;
+}
+.jogadores-duplas-vazia {
+  margin: 0.45rem 0 0.15rem; font-size: 0.88rem; color: var(--texto-suave);
+}
+.jogadores-duplas-lista {
+  display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: 0.5rem;
+}
+button.dupla-descida {
+  display: flex; gap: 0.25rem; background: none; border: none;
+  padding: 0.15rem; border-radius: 10px; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+button.dupla-descida:active { transform: scale(0.96); }
+button.dupla-descida:focus-visible {
+  outline: 2px solid var(--azul); outline-offset: 2px;
+}
+.dupla-descida-carta { width: 52px; display: block; box-shadow: var(--sombra); }
+.dupla-ampliada-fundo {
+  position: fixed; inset: 0; z-index: 26;
+  background: rgba(5, 20, 38, 0.72);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.dupla-ampliada { display: flex; gap: 0.65rem; }
+.dupla-ampliada-carta {
+  width: min(34vw, 118px); display: block;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
 /* v101/item 116: expandido ou recolhido, o bloco ocupa no fluxo
    sempre a altura da linha fininha — desdobrar não empurra a mesa
    para baixo nem recolher a traz de volta. O detalhe é overlay

@@ -146,6 +146,13 @@ cifrado. Precisa de **internet nos dispositivos**.
   de quem é a vez e quem está desconectado, com **Reconectar**);
   ela some sozinha depois de alguns segundos (~4, saída suave),
   toque fora fecha antes e tocar em **Jogadores** reabre. A mesa fica com o espaço que o bloco ocupava.
+  Tocar na **quantidade de cartas** de um jogador (versão 113) abre
+  um menu suspenso com as **duplas que ele já desceu** (pares lado a
+  lado em miniatura; sem dupla, "Nenhuma dupla descida"); tocar numa
+  dupla mostra as duas lado a lado na frente, um pouco maiores (não
+  enormes), e tocar de novo volta ao menu. Com o menu ou a dupla
+  abertos, a janelinha não some sozinha por baixo. Só cartas
+  descidas (públicas) — a mão de ninguém aparece.
   No saguão, a lista continua no bloco da sala (com **Remover** para
   quem está desconectado).
 - Quando a **borda da tela brilha duas vezes** (com som e vibração), é a
