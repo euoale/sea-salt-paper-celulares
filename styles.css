@@ -645,6 +645,11 @@ h1, h2 { color: var(--azul-escuro); }
 .botao.grande:active { filter: brightness(0.92); }
 .botao.secundario { border-color: var(--roxo); color: var(--roxo); }
 :root[data-tema="escuro"] .botao.secundario { color: #c4aef0; border-color: #8a6fd0; }
+/* v31: botão grande secundário ("Entrar com link ou QR Code") no mesmo
+   verde do "Criar sala" — antes o texto roxo sobre o fundo verde ficava
+   difícil de enxergar */
+.botao.grande.secundario { background: var(--verde); color: #fff; border: none; }
+.botao.grande.secundario:disabled { background: var(--desabilitado); color: #fff; }
 .codigo-sala-destaque {
   background: var(--dourado-fundo); border: 2px dashed var(--dourado);
   border-radius: 14px; padding: 0.6rem 0.8rem; margin-bottom: 0.6rem;
