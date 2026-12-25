@@ -469,10 +469,14 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   box-shadow: 0 8px 20px rgba(13, 42, 64, 0.4);
 }
 /* v87: clones da animação de comprar — saem de cima do baralho e vão
-   ao centro virando; por cima de tudo, sem capturar toque. v95: as
-   cartas de verdade só aparecem quando os clones pousam. */
+   ao centro virando; sem capturar toque. v95: as cartas de verdade
+   só aparecem quando os clones pousam. v121/item 139: z-index 12 —
+   o voo passa ACIMA da mão levantada (10), abaixo da contagem (16),
+   do cabeçalho (18) e dos modais (20); comprar com a mão puxada
+   para cima não esconde mais a animação. As compradas já pousadas
+   (z-index 9) continuam podendo ser cobertas pela mão. */
 .compra-clone {
-  position: fixed; z-index: 9; pointer-events: none;
+  position: fixed; z-index: 12; pointer-events: none;
   transform-style: preserve-3d; perspective: 700px;
 }
 .compra-clone-face {
@@ -1278,7 +1282,10 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
    botões sozinhos deixam claro que dá para encerrar. Fixa e
    centrada no espaço livre entre mesa e mão (posicionarDecisao
    no app.js); z-index 9 — a mão levantada (10), o cabeçalho
-   (18), a contagem (16) e os modais (20) ficam na frente. O
+   (18), a contagem (16) e os modais (20) ficam na frente.
+   v121/item 139: durante a apresentação (aguardando o quadro
+   pintado + cascata) z-index 12, acima da mão levantada,
+   para a cascata nunca ficar escondida atrás dela. O
    contêiner não captura toque (só as pílulas), para o toque
    na tela durante a contagem final continuar valendo. */
 .decisao-meio {
@@ -1324,6 +1331,14 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 /* cascata da apresentação: o atraso de cada pílula vem inline
    do app.js (negativo pelo já decorrido em redesenho no meio,
    para a animação continuar sem reiniciar nem quebrar) */
+.decisao-meio.apresentando { z-index: 12; }
+/* v121: aguardando o primeiro quadro pintado — pílulas no
+   estado inicial da cascata (ainda clicáveis); o relógio só
+   ancora quando o quadro é confirmado, então aparelho
+   ocupado não come a apresentação */
+.decisao-grupo.aguardando-quadro .decisao-pilula {
+  opacity: 0; transform: translateY(34px) scale(0.92);
+}
 .decisao-grupo.animando .decisao-pilula {
   animation: decisao-pilula-sobe 0.55s
     cubic-bezier(0.22, 1.4, 0.36, 1) backwards;
@@ -1342,6 +1357,9 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 }
 @media (prefers-reduced-motion: reduce) {
   .decisao-grupo.animando .decisao-pilula { animation: none; }
+  .decisao-grupo.aguardando-quadro .decisao-pilula {
+    opacity: 1; transform: none;
+  }
   .decisao-pilula { transition: none; }
   .decisao-pilula.piscando {
     animation: none;

@@ -70,7 +70,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **120**; quem estiver numa versão antiga
+   é a **121**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -144,7 +144,16 @@ cifrado. Precisa de **internet nos dispositivos**.
   aparecem mais já finalizadas sem movimento. As duas partem
   **separadas, uma de cada lado do baralho**, sem uma cobrir a
   outra no começo do voo (versão 111; antes nasciam sobrepostas e
-  só a da direita parecia fazer o efeito).
+  só a da direita parecia fazer o efeito). Na **versão 121** os
+  três caminhos restantes de o efeito não acontecer fecharam:
+  empate que reaplica a compra com **outras cartas** reanima com
+  as cartas novas (antes cancelava); o voo passa **acima da mão
+  levantada** (comprar com a mão puxada não esconde mais); e o
+  relógio do voo só ancora no **primeiro quadro realmente
+  pintado**, então aparelho ocupado (iPhone ou Android) não come
+  os primeiros quadros — voltar de segundo plano no meio
+  reapresenta o voo inteiro, e tocar numa carta durante o voo
+  escolhe aquela na hora.
   As duas cartas compradas **flutuam na frente das outras cartas,
   ligeiramente inclinadas** (-3°/+3°), **sem bloco, fundo, moldura
   nem título** (versão 88, como na prévia aprovada): ficam ali até
@@ -260,7 +269,13 @@ cifrado. Precisa de **internet nos dispositivos**.
   jogador, toast, tema, resize) não reinicia nem apaga a animação —
   ela continua do ponto em que estava; empate de ações que desfaz e
   reaplica a mesma decisão completa a apresentação sem repetir à
-  toa, e tocar numa pílula durante a animação executa na hora. A
+  toa, e tocar numa pílula durante a animação executa na hora.
+  Desde a **versão 121**, aparelho ocupado também não come a
+  cascata: o relógio da apresentação só ancora no primeiro
+  quadro realmente pintado (a cascata inteira é vista em
+  iPhone e Android), voltar de segundo plano no meio
+  reapresenta, e durante a apresentação as pílulas ficam
+  acima da mão levantada. A
   pílula **Continuar a rodada pisca duas vezes** depois de 10
   segundos esperando, de novo depois de mais 20 e de novo depois de
   mais 30; segue **1 minuto de espera silenciosa** (total de uns 2

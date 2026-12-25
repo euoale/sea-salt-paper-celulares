@@ -1432,9 +1432,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=120 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=121 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=120#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=121#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -4268,7 +4268,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 120</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 121</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -4355,7 +4355,7 @@
         '>Entrar com link ou QR Code</button>' +
         '</div>') +
       '</div></section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 120</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 121</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5659,7 +5659,7 @@
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 120</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 121</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -6254,10 +6254,77 @@
      - sair do estado (decidiu, desfez, rodada acabou) só
        marca a saída; nada fica animando fora da tela.
      Movimento reduzido: CSS desliga a animação e as pílulas
-     aparecem direto no lugar. */
+     aparecem direto no lugar.
+     v121/item 139 (mesma correção do voo da compra, pedido
+     dele): aparelho ocupado não pode comer a cascata. A
+     apresentação nasce "aguardando quadro" (inicio null,
+     pílulas no estado inicial, ainda clicáveis) e o relógio
+     só ancora no primeiro quadro realmente pintado
+     (requestAnimationFrame duplo, confirmado em
+     posicionarDecisao) — a cascata inteira é vista em
+     iPhone e Android, por mais ocupado que o aparelho
+     esteja no instante em que a decisão aparece. Teto
+     generoso revela mesmo se o quadro nunca confirmar, e
+     voltar de segundo plano no meio reapresenta (ver
+     aoOcultarAnimacoes/aoVoltarAnimacoes). Durante a
+     apresentação as pílulas ficam acima da mão levantada
+     (classe apresentando, z-index 12; depois, 9 como antes,
+     mão levantada cobre). */
   var DECISAO_CASCATA_ATRASOS_MS = [50, 200, 350];
   var DECISAO_CASCATA_TOTAL_MS = 350 + 550;
   var DECISAO_FLICKER_MS = 3000;
+  /* v121: teto aguardando o quadro pintado — passado isso sem
+     confirmação (aparelho travado), a cascata começa mesmo
+     assim para as pílulas não ficarem no estado inicial */
+  var DECISAO_QUADRO_TETO_MS = 4000;
+  function movimentoReduzido() {
+    return !!(window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+  /* v121: (re)começa a apresentação aguardando o quadro
+     pintado; a geração invalida confirmações/tetos antigos */
+  function reiniciarApresentacaoDecisao(ap) {
+    ap.inicio = movimentoReduzido()
+      ? Date.now() - DECISAO_CASCATA_TOTAL_MS : null;
+    ap.geracao = (ap.geracao || 0) + 1;
+    ap.quadroAgendado = false;
+    if (ap.tetoTimer) clearTimeout(ap.tetoTimer);
+    ap.tetoTimer = null;
+    if (ap.fimTimer) clearTimeout(ap.fimTimer);
+    ap.fimTimer = null;
+  }
+  /* v121: confirma o quadro pintado e ancora o relógio da
+     cascata nele; redesenha para a animação nascer nesse
+     quadro e agenda o redesenho do fim (sai o apresentando) */
+  function confirmarQuadroDecisao(ap, geracao) {
+    if (ui.decisaoApresentacao !== ap || ap.inicio != null ||
+        ap.geracao !== geracao) return;
+    if (document.hidden) return; /* voltar reapresenta */
+    ap.quadroAgendado = false;
+    if (ap.tetoTimer) clearTimeout(ap.tetoTimer);
+    ap.tetoTimer = null;
+    ap.inicio = Date.now();
+    render();
+    ap.fimTimer = setTimeout(function () {
+      ap.fimTimer = null;
+      if (ui.decisaoApresentacao === ap) render();
+    }, DECISAO_CASCATA_TOTAL_MS + 60);
+  }
+  function agendarQuadroDecisao(ap) {
+    if (!ap || ap.inicio != null || ap.quadroAgendado) return;
+    ap.quadroAgendado = true;
+    var geracao = ap.geracao;
+    if (window.requestAnimationFrame) {
+      window.requestAnimationFrame(function () {
+        window.requestAnimationFrame(function () {
+          confirmarQuadroDecisao(ap, geracao);
+        });
+      });
+    }
+    ap.tetoTimer = setTimeout(function () {
+      confirmarQuadroDecisao(ap, geracao);
+    }, DECISAO_QUADRO_TETO_MS);
+  }
   function decidindoDeclarar(view, myTurn) {
     return !!(myTurn && view.turnPhase === 'action' &&
       !view.pendingEffect && podeDeclarar(view));
@@ -6271,27 +6338,33 @@
     var chave = chaveFinalizacao(view);
     var agora = Date.now();
     if (!ap || !mesmaChaveFinalizacao(ap.key, chave)) {
-      ui.decisaoApresentacao = { key: chave, inicio: agora,
-        saiuEm: 0 };
+      ui.decisaoApresentacao = { key: chave, inicio: null,
+        saiuEm: 0, geracao: 0 };
+      reiniciarApresentacaoDecisao(ui.decisaoApresentacao);
       return;
     }
     ap.key = chave; /* reordenar a mão só atualiza a chave */
     if (ap.saiuEm) {
       var ausencia = agora - ap.saiuEm;
-      var completouAntes = ap.inicio + DECISAO_CASCATA_TOTAL_MS <=
-        ap.saiuEm;
+      /* v121: inicio null = cascata ainda nem foi vista */
+      var completouAntes = ap.inicio != null &&
+        ap.inicio + DECISAO_CASCATA_TOTAL_MS <= ap.saiuEm;
       ap.saiuEm = 0;
       if (ausencia >= DECISAO_FLICKER_MS || !completouAntes) {
-        ap.inicio = agora;
+        reiniciarApresentacaoDecisao(ap);
       }
     }
   }
   function decisaoMeioHtml(view, myTurn) {
     if (!decidindoDeclarar(view, myTurn)) return '';
     var ap = ui.decisaoApresentacao;
-    var decorrido = ap ? Date.now() - ap.inicio
-      : DECISAO_CASCATA_TOTAL_MS;
-    var animando = decorrido < DECISAO_CASCATA_TOTAL_MS;
+    /* v121: inicio null = aguardando o quadro pintado —
+       pílulas no estado inicial, cascata ainda não começou */
+    var aguardando = !!(ap && ap.inicio == null);
+    var decorrido = ap && ap.inicio != null
+      ? Date.now() - ap.inicio : DECISAO_CASCATA_TOTAL_MS;
+    var animando = !aguardando &&
+      decorrido < DECISAO_CASCATA_TOTAL_MS;
     var atraso = function (i) {
       if (!animando) return '';
       /* negativo pelo já decorrido: redesenho no meio da
@@ -6302,10 +6375,14 @@
     var continuar = esperandoDeclarar(view) ||
       decidindoFinalizar(view);
     var piscando = Date.now() < ui.declararPiscandoAte;
-    return '<div class="decisao-meio" role="group" ' +
+    return '<div class="decisao-meio' +
+      (aguardando || animando ? ' apresentando' : '') +
+      '" role="group" ' +
       'aria-label="Encerrar a rodada, pedir mais uma vez de ' +
       'cada ou continuar a rodada">' +
-      '<div class="decisao-grupo' + (animando ? ' animando' : '') +
+      '<div class="decisao-grupo' +
+      (aguardando ? ' aguardando-quadro' : '') +
+      (animando ? ' animando' : '') +
       '">' +
       '<button class="decisao-pilula parar" data-action="stop"' +
       atraso(0) + '>Encerrar a rodada</button>' +
@@ -6326,13 +6403,18 @@
   /* meio da tela de verdade: centrada no espaço livre entre a
      base do bloco da mesa e o topo do bloco da mão (fixa, como
      a pílula da contagem v75), sem passar por trás do
-     cabeçalho; a mão levantada (z-index 10) cobre as pílulas
-     (9), igual às compradas flutuantes. Recalculada a cada
-     desenho e ao girar/redimensionar — redesenho não mexe no
-     relógio da cascata, só na posição. */
+     cabeçalho; durante a apresentação as pílulas ficam acima
+     da mão levantada (apresentando, z-index 12 — v121), depois
+     a mão levantada (10) cobre as pílulas (9), igual às
+     compradas flutuantes. Recalculada a cada desenho e ao
+     girar/redimensionar — redesenho não mexe no relógio da
+     cascata, só na posição. É aqui, com as pílulas já no
+     desenho, que se agenda a confirmação do quadro pintado
+     (v121). */
   function posicionarDecisao() {
     var el = document.querySelector('.decisao-meio');
     if (!el) return;
+    agendarQuadroDecisao(ui.decisaoApresentacao);
     var cabecalho = document.querySelector('.cabecalho');
     var mesa = document.querySelector('.mesa-jogo-cartao');
     var mao = document.querySelector('.mao-fixa');
@@ -6577,9 +6659,35 @@
      reanimar. E o relógio do voo ancora na criação dos clones,
      não no toque: tela ocupada no instante da compra não come o
      fim do efeito nem pula a origem atrasada enquanto a mesma
-     escolha estiver intacta. */
+     escolha estiver intacta.
+     v121/item 139 (ele relatou: às vezes a animação ainda não
+     acontecia): três caminhos fechados.
+     1) Empate trocando as cartas: se o empate/snapshot
+        reaplicar a compra dele com OUTROS ids, o efeito não
+        cancela mais — reanima inteiro com as cartas novas
+        (continua sendo a escolha de compra dele na vez dele;
+        a view só traz pendingDraw para quem está na vez).
+        Só cancela se não for mais a escolha dele, decisão já
+        tomada ou outra fase.
+     2) Voo acima da mão: clones com z-index 12 (mão 10,
+        contagem 16, cabeçalho 18, modais 20) — comprar com a
+        mão levantada não esconde mais o voo; as compradas já
+        pousadas continuam podendo ser cobertas pela mão (v102).
+     3) Quadro pintado: os clones nascem parados no início do
+        voo e a animação só começa no primeiro quadro
+        realmente pintado (requestAnimationFrame duplo) — o
+        relógio ancora nesse quadro, então aparelho ocupado
+        (iPhone ou Android) não come os primeiros quadros nem
+        encurta o voo. Teto generoso encerra e revela se o
+        quadro nunca confirmar, para a decisão não ficar
+        presa; voltar de segundo plano no meio reapresenta o
+        voo inteiro. Tocar numa carta durante o voo decide na
+        hora (escolhe aquela), sem esperar pousar. */
   var COMPRA_EFEITO_PENDENTE_MS = 30000;
   var COMPRA_ANIMACAO_MS = 1250;
+  /* v121: teto aguardando o quadro pintado com os clones já
+     na tela — passado isso, revela para não prender a decisão */
+  var COMPRA_VOO_TETO_MS = 6000;
   function compraAnimando() {
     /* pendente (aguardando a mesma escolha voltar) também conta:
        efeito primeiro, nada se decide antes de ele acontecer */
@@ -6587,10 +6695,99 @@
       Date.now() < (ui.compraAnimandoAte || 0);
   }
   function pararAnimacaoCompra() {
+    /* v121: a geração invalida quadro/teto já agendados */
+    if (ui.compraEfeito) {
+      ui.compraEfeito.geracao = (ui.compraEfeito.geracao || 0) + 1;
+    }
     ui.compraAnimandoAte = 0;
     ui.compraEfeito = null;
     if (ui.compraAnimacaoTimer) clearTimeout(ui.compraAnimacaoTimer);
     ui.compraAnimacaoTimer = null;
+  }
+  /* v121: pouso do voo (ou teto): clones somem e as cartas de
+     verdade aparecem no mesmo lugar, já decidíveis */
+  function concluirVooCompra(efeito, geracao) {
+    if (ui.compraEfeito !== efeito || efeito.geracao !== geracao) {
+      return;
+    }
+    pararAnimacaoCompra();
+    limparClonesCompra();
+    if (ui.view) render();
+  }
+  /* v121: tocar numa carta durante o voo decide na hora —
+     escolhe aquela e encerra o efeito, sem esperar pousar.
+     Toque fora das cartas não decide (efeito primeiro, v95). */
+  function toqueDuranteVooCompra(x, y) {
+    var efeito = ui.compraEfeito;
+    if (!efeito || !compraAnimando() || !ui.compraClones ||
+        !ui.view || ui.view.turnPhase !== 'keep' ||
+        !ui.view.pendingDraw.length || ui.keepChoice != null) {
+      return false;
+    }
+    for (var i = 0; i < ui.compraClones.length; i++) {
+      var r = ui.compraClones[i].getBoundingClientRect();
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+        var id = efeito.ids && efeito.ids[i] != null
+          ? efeito.ids[i] : ui.view.pendingDraw[i];
+        if (id == null) return false;
+        pararAnimacaoCompra();
+        limparClonesCompra();
+        ui.keepChoice = id;
+        ui.keepChoicePos = null;
+        render();
+        return true;
+      }
+    }
+    return false;
+  }
+  /* v121: segundo plano no meio das apresentações (voo da
+     compra e cascata das pílulas): temporizadores pausam e,
+     sem isto, ao voltar já estaria tudo pousado/apresentado
+     sem ele ver. Ocultar congela os relógios; voltar
+     reapresenta inteiro o que ainda não foi visto. */
+  function aoOcultarAnimacoes() {
+    var efeito = ui.compraEfeito;
+    if (efeito) {
+      efeito.interrompido = true;
+      efeito.geracao = (efeito.geracao || 0) + 1;
+      if (ui.compraAnimacaoTimer) {
+        clearTimeout(ui.compraAnimacaoTimer);
+      }
+      ui.compraAnimacaoTimer = null;
+      /* nada se decide nem se revela em segundo plano */
+      ui.compraAnimandoAte = Date.now() + COMPRA_EFEITO_PENDENTE_MS;
+    }
+    var ap = ui.decisaoApresentacao;
+    if (ap) {
+      ap.ocultouEm = Date.now();
+      ap.completouAoOcultar = ap.inicio != null &&
+        ap.ocultouEm - ap.inicio >= DECISAO_CASCATA_TOTAL_MS;
+      if (!ap.completouAoOcultar) {
+        ap.geracao = (ap.geracao || 0) + 1;
+        ap.quadroAgendado = false;
+        if (ap.tetoTimer) clearTimeout(ap.tetoTimer);
+        ap.tetoTimer = null;
+        if (ap.fimTimer) clearTimeout(ap.fimTimer);
+        ap.fimTimer = null;
+      }
+    }
+  }
+  function aoVoltarAnimacoes() {
+    var efeito = ui.compraEfeito;
+    var ap = ui.decisaoApresentacao;
+    var reapresentarPilulas = !!(ap && ap.ocultouEm &&
+      !ap.completouAoOcultar);
+    if (ap) ap.ocultouEm = 0;
+    if (reapresentarPilulas) reiniciarApresentacaoDecisao(ap);
+    if (efeito && efeito.interrompido) {
+      efeito.interrompido = false;
+      efeito.voando = false;
+      limparClonesCompra();
+      /* o desenho recria o voo inteiro (animarCompraSeRecente) */
+      if (ui.view) render();
+      return;
+    }
+    if (reapresentarPilulas && ui.view) render();
   }
   function mesmosIdsCompra(a, b) {
     if (!a || !b || a.length !== b.length) return false;
@@ -6617,18 +6814,13 @@
       limparClonesCompra();
       return;
     }
+    /* v121: mesma escolha = a escolha de compra dele na vez
+       dele, mesmo se o empate trocou os ids — nesse caso o
+       voo recomeça inteiro com as cartas novas, em vez de
+       cancelar e as cartas aparecerem direto */
     var mesmaEscolha = view.turnPhase === 'keep' &&
-      view.pendingDraw.length > 0 &&
-      (!efeito.ids || mesmosIdsCompra(efeito.ids, view.pendingDraw));
+      view.pendingDraw.length > 0;
     if (!mesmaEscolha) {
-      if (efeito.ids && view.turnPhase === 'keep' &&
-          view.pendingDraw.length > 0) {
-        /* outra escolha no lugar (snapshot trocou as cartas): não
-           é a compra dele — cancela para nada ficar oculto */
-        pararAnimacaoCompra();
-        limparClonesCompra();
-        return;
-      }
       /* mudança transitória (empate desfazendo a compra, snapshot
          trocando a fase): clones caem, mas o efeito fica pendente
          e recomeça inteiro quando a mesma escolha voltar. O prazo
@@ -6643,8 +6835,11 @@
       }
       return;
     }
-    /* mesma escolha: redesenho comum no meio do voo não reinicia */
-    if (efeito.voando && ui.compraClones) return;
+    /* mesma escolha e mesmos ids: redesenho comum no meio do
+       voo não reinicia. Ids trocados pelo empate: cai para
+       recriar os clones e reanimar com as cartas novas. */
+    if (efeito.voando && ui.compraClones &&
+        mesmosIdsCompra(efeito.ids, view.pendingDraw)) return;
     if (window.matchMedia &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       /* sem efeito: as cartas aparecem direto, nada fica oculto */
@@ -6658,6 +6853,9 @@
     if (!botoes.length) return; // ainda sem desenho: fica pendente
     efeito.ids = view.pendingDraw.slice();
     efeito.voando = true;
+    efeito.at = Date.now();
+    efeito.geracao = (efeito.geracao || 0) + 1;
+    var geracaoVoo = efeito.geracao;
     limparClonesCompra();
     /* v111/item 127 (defeito que ele pegou: só a carta da direita
        fazia o efeito, a da esquerda aparecia direto): os clones
@@ -6741,33 +6939,60 @@
       clone.appendChild(verso);
       clone.appendChild(frente);
       document.body.appendChild(clone);
-      if (clone.animate) {
-        clone.animate([
-          { transform: transformInicial, opacity: 1 },
-          { transform: 'translate(' + (dx * 0.45) + 'px,' +
-              (dy * 0.45 - 14) + 'px) scale(' +
-              ((escala + 1) / 2) + ') rotateY(90deg) rotate(0deg)',
-            opacity: 1, offset: 0.55 },
-          { transform: 'translate(0,0) scale(1) rotateY(0deg) ' +
-              'rotate(' + (i === 0 ? -3 : 3) + 'deg)', opacity: 1 }
-        ], { duration: COMPRA_ANIMACAO_MS,
-             easing: 'cubic-bezier(.2,.9,.25,1.05)',
-             fill: 'forwards' });
-      }
+      /* v121: a animação NÃO começa na criação — os clones
+         nascem parados no início do voo e só voam no
+         primeiro quadro pintado (abaixo), para aparelho
+         ocupado não comer os primeiros quadros */
+      clone._quadrosVoo = [
+        { transform: transformInicial, opacity: 1 },
+        { transform: 'translate(' + (dx * 0.45) + 'px,' +
+            (dy * 0.45 - 14) + 'px) scale(' +
+            ((escala + 1) / 2) + ') rotateY(90deg) rotate(0deg)',
+          opacity: 1, offset: 0.55 },
+        { transform: 'translate(0,0) scale(1) rotateY(0deg) ' +
+            'rotate(' + (i === 0 ? -3 : 3) + 'deg)', opacity: 1 }
+      ];
       return clone;
     });
-    /* v108: o relógio ancora AQUI, na criação dos clones — tela
-       ocupada entre o toque e o voo não corta o efeito.
-       Pousou: clones somem e as cartas de verdade aparecem no
-       mesmo lugar, já decidíveis (redesenha sem a classe oculta) */
-    ui.compraAnimandoAte = Date.now() + COMPRA_ANIMACAO_MS;
+    /* v121: relógio ancorado no quadro pintado. Até lá, prazo
+       provisório é o teto generoso: se o quadro nunca
+       confirmar, o teto pousa e revela (decisão não fica
+       presa). Confirmado o quadro, o voo de 1,25s começa
+       inteiro e o pouso conta a partir dele. */
+    ui.compraAnimandoAte = Date.now() + COMPRA_VOO_TETO_MS;
     if (ui.compraAnimacaoTimer) clearTimeout(ui.compraAnimacaoTimer);
     ui.compraAnimacaoTimer = setTimeout(function () {
       ui.compraAnimacaoTimer = null;
-      pararAnimacaoCompra();
-      limparClonesCompra();
-      if (ui.view) render();
-    }, COMPRA_ANIMACAO_MS);
+      concluirVooCompra(efeito, geracaoVoo);
+    }, COMPRA_VOO_TETO_MS);
+    var comecarVoo = function () {
+      if (ui.compraEfeito !== efeito ||
+          efeito.geracao !== geracaoVoo || document.hidden) return;
+      (ui.compraClones || []).forEach(function (clone) {
+        if (clone.animate && clone._quadrosVoo) {
+          clone.animate(clone._quadrosVoo, {
+            duration: COMPRA_ANIMACAO_MS,
+            easing: 'cubic-bezier(.2,.9,.25,1.05)',
+            fill: 'forwards'
+          });
+        }
+      });
+      ui.compraAnimandoAte = Date.now() + COMPRA_ANIMACAO_MS;
+      if (ui.compraAnimacaoTimer) {
+        clearTimeout(ui.compraAnimacaoTimer);
+      }
+      ui.compraAnimacaoTimer = setTimeout(function () {
+        ui.compraAnimacaoTimer = null;
+        concluirVooCompra(efeito, geracaoVoo);
+      }, COMPRA_ANIMACAO_MS);
+    };
+    if (window.requestAnimationFrame) {
+      window.requestAnimationFrame(function () {
+        window.requestAnimationFrame(comecarVoo);
+      });
+    } else {
+      comecarVoo();
+    }
   }
 
   /* v89: ao descartar uma comprada direto (arrasto ou toque na
@@ -9978,12 +10203,29 @@
 
   /* ---------- eventos ---------- */
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) return;
+    if (document.hidden) {
+      /* v121: congela voo da compra e cascata das pílulas */
+      aoOcultarAnimacoes();
+      return;
+    }
     republicarCodigoComFrequencia(ui.relay, 30000);
+    /* v121: voltou no meio — reapresenta o que não foi visto */
+    aoVoltarAnimacoes();
     /* v82: voltou para a aba depois dos 2 minutos esperando
        decidir: a contagem final de 3s começa agora */
     if (ui.view && ui.declararEspera) render();
   });
+  /* v121: tocar numa carta durante o voo da compra escolhe
+     aquela na hora, sem esperar pousar (captura, antes do
+     clique; o clique seguinte é suprimido para não decidir
+     duas vezes) */
+  document.addEventListener('pointerdown', function (ev) {
+    if (toqueDuranteVooCompra(ev.clientX, ev.clientY)) {
+      ui.suppressClickUntil = Date.now() + 500;
+      ev.preventDefault();
+      ev.stopPropagation();
+    }
+  }, true);
   /* contagem de finalizar: toque fora de botões desfaz/cancela, e
      esse toque não executa outra coisa (captura, antes de tudo).
      v82/item 90: toque num botão de verdade — Usar/Agora não da
@@ -10439,7 +10681,7 @@
           ui.compraEfeito = {
             origem: { left: baralhoEl.left, top: baralhoEl.top,
               width: baralhoEl.width, height: baralhoEl.height },
-            ids: null, voando: false, at: Date.now()
+            ids: null, voando: false, at: Date.now(), geracao: 0
           };
           ui.compraAnimandoAte =
             Date.now() + COMPRA_EFEITO_PENDENTE_MS;
