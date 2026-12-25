@@ -1271,21 +1271,93 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   .ultima-chance-aviso, .borda-ultima-chance { animation: none; }
 }
 
-/* v82: aviso de poder declarar, uma vez por partida, fixo no topo
-   abaixo do cabeçalho por 10s; não captura toque nem cobre a mão */
-.declarar-aviso {
-  position: fixed; z-index: 15; pointer-events: none;
-  top: calc(3.55rem + env(safe-area-inset-top));
+/* v120/item 138: decisão com 7+ no MEIO da tela (prévia real
+   aprovada, opção 1) — pílulas finas (~39px), gradiente suave
+   na cor, sombra colorida difusa, brilho interno, subindo em
+   cascata uma na frente da outra. Sem aviso escrito: os
+   botões sozinhos deixam claro que dá para encerrar. Fixa e
+   centrada no espaço livre entre mesa e mão (posicionarDecisao
+   no app.js); z-index 9 — a mão levantada (10), o cabeçalho
+   (18), a contagem (16) e os modais (20) ficam na frente. O
+   contêiner não captura toque (só as pílulas), para o toque
+   na tela durante a contagem final continuar valendo. */
+.decisao-meio {
+  position: fixed; z-index: 9; pointer-events: none;
+  top: -999px; /* nasce fora; o desenho já posiciona */
   left: 50%; transform: translateX(-50%);
-  max-width: calc(100vw - 1.6rem); white-space: nowrap;
-  overflow: hidden; text-overflow: ellipsis;
-  background: var(--cartao); color: var(--texto);
-  border: 2px solid var(--dourado); font-size: 1rem;
-  line-height: 1.3; text-align: center; border-radius: 999px;
-  padding: 0.45rem 1.1rem; box-shadow: var(--sombra);
+  width: max-content; max-width: calc(100vw - 1.6rem);
 }
-/* v82: botão Finalizar jogada pisca duas vezes nos marcos da
-   espera de decisão (10s, +20s, +30s) */
+.decisao-grupo {
+  display: flex; flex-wrap: wrap; justify-content: center;
+  gap: 0.55rem 0.6rem; max-width: 22rem;
+}
+.decisao-pilula {
+  pointer-events: auto;
+  font: inherit; color: #fff; border: 0; cursor: pointer;
+  font-weight: 800; letter-spacing: 0.01em;
+  font-size: 1rem; line-height: 1.15;
+  padding: 0.62rem 1.2rem; border-radius: 999px;
+  background: linear-gradient(165deg, var(--claro),
+    var(--base) 55%, var(--escuro));
+  box-shadow: 0 10px 20px -8px var(--base),
+    0 3px 8px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.22);
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+.decisao-pilula:active {
+  transform: scale(0.97); filter: brightness(1.06);
+}
+.decisao-pilula:focus-visible {
+  outline: 2px solid var(--dourado); outline-offset: 2px;
+}
+.decisao-pilula.parar {
+  --claro: #f26a82; --base: #e04a63; --escuro: #c2334e;
+}
+.decisao-pilula.rodar {
+  --claro: #a55cc9; --base: #7a2ea0; --escuro: #5f1f82;
+}
+.decisao-pilula.continuar {
+  --claro: #2cab67; --base: #1c7a4d; --escuro: #125c39;
+}
+/* cascata da apresentação: o atraso de cada pílula vem inline
+   do app.js (negativo pelo já decorrido em redesenho no meio,
+   para a animação continuar sem reiniciar nem quebrar) */
+.decisao-grupo.animando .decisao-pilula {
+  animation: decisao-pilula-sobe 0.55s
+    cubic-bezier(0.22, 1.4, 0.36, 1) backwards;
+}
+@keyframes decisao-pilula-sobe {
+  0% { opacity: 0; transform: translateY(34px) scale(0.92); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+/* v82: a pílula Continuar pisca duas vezes nos marcos da
+   espera de decisão (10s, +20s, +30s) — depois da regra da
+   cascata, para o pisco valer mesmo se ela ainda estiver
+   apresentando */
+.decisao-pilula.piscando {
+  animation: finalizar-pisco 0.6s ease-in-out 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .decisao-grupo.animando .decisao-pilula { animation: none; }
+  .decisao-pilula { transition: none; }
+  .decisao-pilula.piscando {
+    animation: none;
+    box-shadow: 0 0 0 3px var(--dourado);
+    outline: 2px solid var(--dourado); outline-offset: 2px;
+  }
+}
+/* iPad: pílulas proporcionais à tela maior */
+@media (min-width: 700px) and (min-height: 600px) {
+  .decisao-grupo { max-width: 26rem; gap: 0.7rem 0.8rem; }
+  .decisao-pilula {
+    font-size: 1.08rem; padding: 0.72rem 1.4rem;
+  }
+}
+/* v82: botão Finalizar jogada (respiro sem 7+) pisca duas
+   vezes nos marcos da espera de decisão (10s, +20s, +30s) */
 .botao.piscando {
   animation: finalizar-pisco 0.6s ease-in-out 2;
 }
@@ -1720,12 +1792,21 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 }
 .tela-verso-tocado .tela-verso { outline: 3px solid var(--dourado); outline-offset: 1px; }
 .tela-encerrar { display: inline-flex; flex-direction: column; gap: 0.45rem; }
-.tela-botao-stop, .tela-botao-uc {
+.tela-botao-stop, .tela-botao-uc, .tela-botao-continuar {
   color: #fff; font-weight: 800; text-align: center;
-  border-radius: 10px; padding: 0.45rem 1rem; font-size: 0.9rem;
+  border-radius: 999px; padding: 0.4rem 1rem; font-size: 0.85rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.22);
 }
-.tela-botao-stop { background: var(--alerta); }
-.tela-botao-uc { background: var(--uc); }
+.tela-botao-stop {
+  background: linear-gradient(165deg, #f26a82, #e04a63 55%, #c2334e);
+}
+.tela-botao-uc {
+  background: linear-gradient(165deg, #a55cc9, #7a2ea0 55%, #5f1f82);
+}
+.tela-botao-continuar {
+  background: linear-gradient(165deg, #2cab67, #1c7a4d 55%, #125c39);
+}
 .tela-convite {
   display: inline-flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;
   justify-content: center;

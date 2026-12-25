@@ -67,9 +67,10 @@ cifrado. Precisa de **internet nos dispositivos**.
    partida”** (com 1 só jogador, ou alguém desconectado, o botão fica
    claramente desativado, cinza). Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, continua a ordem da mesa (versão 116): começa quem iria
-   jogar em seguida — no STOP, o jogador seguinte a quem declarou; na
-   ÚLTIMA CHANCE, quem pediu, porque depois que todos jogam a última
-   vez a vez voltaria para ele. A versão atual é a **117**; quem estiver numa versão antiga
+   jogar em seguida — encerrando na hora, o jogador seguinte a quem
+   encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
+   todos jogam a última vez a vez voltaria para ele. A versão atual
+   é a **120**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -236,7 +237,7 @@ cifrado. Precisa de **internet nos dispositivos**.
   pilhas), centralizada, com número e barra decrescente — sem cobrir a
   mão, a faixa da dupla nem os botões de declarar: sem tocar em
   nada, a vez passa sozinha; **tocar fora de botões desfaz** (tocar num
-  botão — Usar/Agora não, STOP/ÚLTIMA CHANCE etc. — executa aquele
+  botão — Usar/Agora não, as pílulas de decisão etc. — executa aquele
   botão na hora)
   (a carta volta para onde estava e a vez continua sua, sem som/brilho
   de vez nova). A passagem só acontece ao zerar, então os outros nunca
@@ -245,32 +246,38 @@ cifrado. Precisa de **internet nos dispositivos**.
   **Usar**/**Agora não** segura a contagem até você resolver a escolha —
   “Agora não” entra na contagem de 3 segundos; enquanto espera ainda dá
   para **trocar a escolha** tocando na carta comprada ou na que foi para
-  a pilha (as duas voltam para a frente). Com **7+ pontos**
-  (STOP/ÚLTIMA CHANCE disponíveis, mesmo tendo dupla também), **não há
-  contagem**: a vez espera a sua decisão, com **STOP**, **ÚLTIMA
-  CHANCE** e o botão **“Finalizar jogada”** visíveis. Um aviso no
-  topo lembra por **10 segundos** que dá para usar STOP ou ÚLTIMA
-  CHANCE, some, **30 segundos depois aparece de novo** por mais 10
-  segundos — aí não volta mais naquela vez (versão 110; numa vez
-  posterior com 7+ o ciclo recomeça). O botão
-  **Finalizar jogada pisca duas vezes** depois de 10 segundos
-  esperando, de novo depois de mais 20 e de novo depois de mais 30;
-  segue **1 minuto de espera silenciosa** (total de uns 2 minutos) e
-  só então vem a **contagem padrão de 3 segundos**, que finaliza por
-  você e passa a vez. Tocar nesses 3 segundos volta à decisão e
-  recomeça a espera inteira, sem repetir o aviso do topo naquela vez.
-  Vale ao descartar a
+  a pilha (as duas voltam para a frente). Com **7+ pontos** (mesmo
+  tendo dupla também), **não há contagem**: a vez espera a sua decisão
+  e três **pílulas finas sobem em cascata no meio da tela** (versão
+  120, prévia aprovada), entre a mesa e a mão — **“Encerrar a
+  rodada”** (rosa-coral, era STOP: termina na hora), **“Mais uma vez
+  de cada”** (roxo, era ÚLTIMA CHANCE: cada outro joga só mais uma
+  vez) e **“Continuar a rodada”** (verde: só passa a vez) — sem aviso
+  escrito, os botões sozinhos deixam claro que dá para encerrar (o
+  aviso do topo da versão 110 saiu). A cascata é **protegida como o
+  efeito de compra**: outra ação acontecendo ao mesmo tempo
+  (redesenho por presença, faixinha, cor/reordenação de outro
+  jogador, toast, tema, resize) não reinicia nem apaga a animação —
+  ela continua do ponto em que estava; empate de ações que desfaz e
+  reaplica a mesma decisão completa a apresentação sem repetir à
+  toa, e tocar numa pílula durante a animação executa na hora. A
+  pílula **Continuar a rodada pisca duas vezes** depois de 10
+  segundos esperando, de novo depois de mais 20 e de novo depois de
+  mais 30; segue **1 minuto de espera silenciosa** (total de uns 2
+  minutos) e só então vem a **contagem padrão de 3 segundos**, que
+  finaliza por você e passa a vez. Tocar nesses 3 segundos volta à
+  decisão e recomeça a espera inteira. Vale ao descartar a
   comprada, pegar do descarte e pegar a carta do caranguejo. Na última
-  vez da ÚLTIMA CHANCE de outro jogador, onde declarar não é opção, nada
-  muda. A última carta
+  vez do “mais uma vez de cada” de outro jogador, onde declarar não
+  é opção, nada muda. A última carta
   que você juntou à mão — comprada e mantida, pegada do descarte, roubada
   ou vinda do caranguejo/peixe — fica com um **anel dourado** em volta,
   só na sua tela; ao juntar outra, a marca passa para ela.
 - Para baixar uma dupla, **arraste uma carta sobre a outra** na mão (ou toque
   nas duas). Se você tiver uma dupla, uma faixa discreta acima da mão sugere
   usar o recurso — “Agora não” dispensa o aviso e entra na contagem que
-  passa a vez; com 7+, a vez espera a decisão, com **“Finalizar
-  jogada”** junto dos botões de declarar.
+  passa a vez; com 7+, aparecem as pílulas de decisão no meio da
+  tela.
 - Pegou do descarte sem querer? Toque fora de botões durante a
   contagem de 3 segundos e a carta volta para a pilha. Com dupla para
   baixar (sem 7+) ou esperando a decisão dos 7+, antes de baixar dupla
@@ -281,11 +288,11 @@ cifrado. Precisa de **internet nos dispositivos**.
   caranguejos e tubarão+nadador, feita a ação, não deixam botão
   “Finalizar jogada” esperando — entra direto o fluxo comum:
   contagem regressiva de 3 segundos (toque cancela/desfaz), ou a
-  espera de decisão com 7+ (STOP/ÚLTIMA CHANCE/Finalizar). Vale
-  para efeitos encadeados e na última vez da ÚLTIMA CHANCE;
+  espera de decisão com 7+ (pílulas no meio da tela). Vale
+  para efeitos encadeados e na última vez do “mais uma vez de cada”;
   “Agora não” também entra na contagem. Barcos começam vez nova.
-  Declarar STOP/ÚLTIMA CHANCE e baixar dupla não têm contagem de
-  desfazer.
+  Encerrar a rodada, pedir mais uma vez de cada e baixar dupla não
+  têm contagem de desfazer.
 - **Legenda do peixe** (versão 100): ao baixar a dupla de peixes e
   comprar 1 carta, uma **legenda momentânea** (“Uma carta foi
   comprada do baralho”) aparece rapidinho **acima da mão, só para
@@ -310,15 +317,16 @@ cifrado. Precisa de **internet nos dispositivos**.
   continua possível (toque na tela, botão “Trocar a escolha” ou
   toque na pilha onde ela vai cair) sem mostrar nada para ninguém;
   segurar a pilha amplia só o topo anterior. Ao finalizar
-  (contagem zera, “Finalizar jogada”, declarar STOP/ÚLTIMA CHANCE
-  ou vez nova dos barcos), a carta aparece na pilha para todos.
+  (contagem zera, “Continuar a rodada”, encerrar/pedir mais uma vez
+  de cada ou vez nova dos barcos), a carta aparece na pilha para
+  todos.
 - **Fim de rodada com som e borda piscando** (versão 97): quando a
-  rodada termina — STOP, ÚLTIMA CHANCE resolvida, 4 sereias ou
+  rodada termina — encerrada na hora, aposta resolvida, 4 sereias ou
   baralho acabado — toca um som próprio de fim de rodada (três
   notas de sino descendentes; se a partida também acabou, toca a
   fanfarra do pódio, versão 115) e a **borda da tela pisca três vezes**
-  (~2 segundos) na cor do desfecho: STOP rosa-coral, ÚLTIMA CHANCE
-  roxo, sereias/baralho dourado — para todos os jogadores, uma vez
+  (~2 segundos) na cor do desfecho: encerrada na hora rosa-coral,
+  aposta roxo, sereias/baralho dourado — para todos os jogadores, uma vez
   por rodada, com vibração curta onde o aparelho permite. Entrar
   ou reconectar numa rodada já encerrada não repete o efeito.
   Como os outros sons, o navegador só libera o áudio depois de um
@@ -392,8 +400,8 @@ cifrado. Precisa de **internet nos dispositivos**.
   trocar a escolha da compra, o descarte anterior sai da faixinha na
   hora e só o novo descarte aparece. Carta comprada e mantida, roubada
   ou pega com caranguejos nunca aparece.
-- **ÚLTIMA CHANCE declarada:** pop-up fixo na tela, sempre visível mesmo
-  rolando a página, só com “ÚLTIMA CHANCE (nome)”, e uma **borda em
+- **“Mais uma vez de cada” pedido:** pop-up fixo na tela, sempre visível mesmo
+  rolando a página, só com “MAIS UMA VEZ DE CADA (nome)”, e uma **borda em
   volta de toda a tela** enquanto durar as últimas vezes.
 - **Placar por rodada:** no topo fica escrita a **meta da partida**
   (“Meta: 35 pontos (3 jogadores)” — 40 com 2, 35 com 3, 30 com 4),

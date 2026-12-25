@@ -496,9 +496,9 @@
     });
     state.lastEnderId = bettor.id;
     log(state, exceeded
-      ? bettor.name + ' perdeu a ÚLTIMA CHANCE e ficou só com o bônus de cor (+' +
+      ? bettor.name + ' perdeu a aposta e ficou só com o bônus de cor (+' +
         bonusInfo.count + '); os outros pontuaram as cartas.'
-      : bettor.name + ' ganhou a ÚLTIMA CHANCE: somou as cartas e o bônus de cor (+' +
+      : bettor.name + ' ganhou a aposta: somou as cartas e o bônus de cor (+' +
         bonusInfo.count + '), e os outros ficaram só com o bônus de cor deles.');
     finishRound(state, 'ultima-chance', gained, extra);
   }
@@ -1043,7 +1043,8 @@
       case 'declareUltimaChance': {
         if (state.turnPhase !== 'action') return err('Compre uma carta antes de encerrar.');
         if (state.ultimaChance) {
-          return err('Na ÚLTIMA CHANCE ninguém mais pode encerrar a rodada.');
+          return err('Depois do “mais uma vez de cada” ninguém mais pode ' +
+            'encerrar a rodada.');
         }
         var pts = playerPoints(player);
         if (pts < 7) return err('Precisa de pelo menos 7 pontos (você tem ' + pts + ').');
@@ -1053,8 +1054,8 @@
           var gained = {};
           state.players.forEach(function (p) { gained[p.id] = playerPoints(p); });
           state.lastEnderId = player.id;
-          recent(state, player, 'declarou STOP com ' + pts + ' pontos!');
-          log(state, player.name + ' declarou STOP com ' + pts + ' pontos!');
+          recent(state, player, 'encerrou a rodada com ' + pts + ' pontos!');
+          log(state, player.name + ' encerrou a rodada com ' + pts + ' pontos!');
           finishRound(state, 'stop', gained, null);
         } else {
           var order = [];
@@ -1062,8 +1063,9 @@
             order.push(state.players[(state.current + i) % state.players.length].id);
           }
           state.ultimaChance = { bettorId: player.id, remaining: order };
-          recent(state, player, 'declarou ÚLTIMA CHANCE com ' + pts + ' pontos!');
-          log(state, player.name + ' declarou ÚLTIMA CHANCE com ' + pts +
+          recent(state, player, 'pediu mais uma vez de cada com ' + pts +
+            ' pontos!');
+          log(state, player.name + ' pediu mais uma vez de cada com ' + pts +
             ' pontos! Cada outro jogador tem uma última vez.');
           state.current = playerIndex(state, order[0]);
           startTurn(state);
@@ -1430,9 +1432,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=119 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=120 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=119#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=120#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2136,17 +2138,15 @@
        por toque sem desfazer */
     finalizando: null,
     finalizarCancelado: null,
-    /* v82: espera de decisão com 7+ (STOP/ÚLTIMA CHANCE/Finalizar
-       visíveis, sem contagem): { key, inicio, timers } ou null;
-       pisco do botão Finalizar. v110/item 126: aviso do topo por
-       ciclo de decisão (uma vez): aparece 10s, some, 30s depois
-       aparece de novo por 10s e não volta mais naquela vez */
+    /* v82: espera de decisão com 7+ (pílulas no meio da tela,
+       sem contagem): { key, inicio, timers } ou null; pisco da
+       pílula "Continuar a rodada". v120/item 138: apresentação
+       das pílulas em cascata, protegida como o efeito de compra
+       (v108): { key, inicio, saiuEm } — o relógio da cascata
+       mora aqui, não no desenho, então redesenho simultâneo não
+       reinicia nem apaga a animação (ver decisaoMeioHtml) */
     declararEspera: null,
-    declararAviso: false,
-    declararAvisoCiclo: null, /* {key, etapa, timer, hideTimer,
-      ativa, prazo, restante} — etapa 0 = repetição pendente,
-      1 = já repetiu; restante preserva o tempo ao pausar */
-    declararAvisoPrimeiroDesenho: true,
+    decisaoApresentacao: null,
     declararPiscandoAte: 0,
     declararPiscoTimer: null,
     /* v102/item 118: efeito de dupla feito (peixe, caranguejo ou
@@ -3038,12 +3038,12 @@
     } else if (cause.kind === 'snapshot' || cause.kind === 'genesis') {
       ui.jaAgiuNestaVez = false;
     }
-    /* v110/item 126: partida nova não herda o ciclo do aviso de
-       STOP/ÚLTIMA CHANCE da partida anterior */
+    /* v120/item 138: partida nova não herda a apresentação das
+       pílulas de decisão da partida anterior */
     if (cause.kind === 'action' && cause.action &&
         (cause.action.type === 'newMatch' ||
          cause.action.type === 'startMatch')) {
-      limparCicloAvisoDeclarar();
+      ui.decisaoApresentacao = null;
     }
     var roubo = stolenFromMe(ui.state, state, ui.myId, cause) ||
       stolenByMe(ui.state, state, ui.myId, cause);
@@ -4178,6 +4178,7 @@
   window.addEventListener('resize', function () {
     aplicarTema(temaAtual(), false);
     atualizarBotaoPlacar();
+    posicionarDecisao();
     if (document.querySelector('.roubo-tela-cheia')) {
       clearTimeout(rouboResizeTimer);
       rouboResizeTimer = setTimeout(render, 120);
@@ -4194,10 +4195,18 @@
     }
     if (!ui.role || !ui.view) {
       encerrarLegendaCaranguejo();
+      /* v120: fora da mesa a decisão saiu de tela — voltar a ela
+         depois é entrada nova e as pílulas se apresentam */
+      if (ui.decisaoApresentacao && !ui.decisaoApresentacao.saiuEm) {
+        ui.decisaoApresentacao.saiuEm = Date.now();
+      }
       return renderHome();
     }
     if (ui.view.phase === 'lobby') {
       encerrarLegendaCaranguejo();
+      if (ui.decisaoApresentacao && !ui.decisaoApresentacao.saiuEm) {
+        ui.decisaoApresentacao.saiuEm = Date.now();
+      }
       return renderLobby();
     }
     return renderGame();
@@ -4259,7 +4268,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 119</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 120</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -4346,7 +4355,7 @@
         '>Entrar com link ou QR Code</button>' +
         '</div>') +
       '</div></section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 119</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 120</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5650,7 +5659,7 @@
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 119</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 120</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -6094,31 +6103,25 @@
        sem toque a vez passa ao zerar, tocar desfaz/cancela (respiro
        curto + botão "Finalizar jogada" nesse momento, v54/v78).
        Dupla baixável sem 7+ segura na faixa Usar/Agora não.
-     - Com 7+ (STOP/ÚLTIMA CHANCE disponíveis, mesmo tendo dupla):
-       NÃO há contagem finalizando. A vez espera a decisão, com
-       STOP, ÚLTIMA CHANCE e "Finalizar jogada" visíveis. O aviso
-       "Você pode usar STOP ou ÚLTIMA CHANCE" aparece no topo da
-       tela por 10s, some, 30s depois aparece de novo por 10s e
-       aí não volta mais naquela vez (v110/item 126; numa vez
-       posterior com 7+ o ciclo recomeça). O botão Finalizar pisca
-       duas vezes aos 10s, depois de mais 20s e depois de mais 30s;
-       segue 1 minuto de espera silenciosa (total ≈ 2 minutos) e só
-       então vem a contagem padrão de 3s, que finaliza por ele.
-       Tocar nesses 3s volta à decisão e reinicia a espera inteira,
-       sem repetir o aviso do topo (o ciclo do aviso é da vez, não
-       da espera). Baixar dupla e continuar com 7+ também reinicia
-       a espera, sem reiniciar o ciclo do aviso; declarar,
-       finalizar, perder os 7+ ou a vez passar cancela a espera e
-       pausa o aviso (empate/snapshot que desfaz e reaplica a
-       mesma decisão retoma a repetição sem duplicar timer).
+     - Com 7+ (mesmo tendo dupla): NÃO há contagem finalizando.
+       A vez espera a decisão, com as três pílulas no MEIO da
+       tela (v120/item 138, prévia aprovada): "Encerrar a
+       rodada" (rosa-coral), "Mais uma vez de cada" (roxo) e
+       "Continuar a rodada" (verde) — sem aviso escrito, os
+       botões sozinhos já deixam claro que dá para encerrar. A
+       pílula Continuar pisca duas vezes aos 10s, depois de mais
+       20s e depois de mais 30s; segue 1 minuto de espera
+       silenciosa (total ≈ 2 minutos) e só então vem a contagem
+       padrão de 3s, que finaliza por ele. Tocar nesses 3s volta
+       à decisão e reinicia a espera inteira. Baixar dupla e
+       continuar com 7+ também reinicia a espera; declarar,
+       finalizar, perder os 7+ ou a vez passar cancela a espera.
        Reordenar a mão não reinicia nada.
-     - Na última vez da ÚLTIMA CHANCE de outro jogador declarar não
-       é opção: vale a regra comum.
+     - Na última vez do "mais uma vez de cada" de outro jogador
+       declarar não é opção: vale a regra comum.
      A passagem só se concretiza/replica ao zerar (endTurn só
      então). Fechar/sair no meio: nada é enviado, a vez fica
-     esperando; ao voltar, a espera recomeça do zero e o aviso do
-     topo não ressuscita na hora — só lembra uma vez, 30s depois,
-     se ele continuar parado na decisão. */
+     esperando; ao voltar, a espera recomeça do zero. */
   function podeDeclarar(view) {
     return !view.ultimaChance && view.yourPoints >= 7;
   }
@@ -6151,146 +6154,6 @@
     clearTimeout(ui.finalizando.timer);
     clearInterval(ui.finalizando.tick);
     ui.finalizando = null;
-  }
-  /* ---- v110/item 126: aviso do topo, ciclo por vez/decisão ----
-     Aparece 10s, some; 30s depois aparece de novo por 10s; aí não
-     volta mais naquela vez. A chave do ciclo é sala + jogador +
-     rodada + vez (turnSeq): baixar dupla/efeito dentro da mesma
-     vez reinicia a espera mas não o ciclo do aviso; vez posterior
-     com 7+ é ciclo novo. Redesenho não duplica timer; sair da
-     decisão pausa (empate/snapshot que desfaz e reaplica a mesma
-     decisão retoma a repetição pendente, sem reexibir na hora);
-     reconectar já decidindo não ressuscita o aviso na hora — só
-     lembra uma vez, 30s depois, se continuar parado. A pílula
-     fixa "ÚLTIMA CHANCE (nome)" é outro elemento e não muda. */
-  var AVISO_DECLARAR_DURACAO_MS = 10000;
-  var AVISO_DECLARAR_REPETICAO_MS = 30000;
-  function chaveAvisoDeclarar() {
-    var sala = (ui.relay && ui.relay.secret
-        ? bytesToB64url(ui.relay.secret)
-        : (ui.relay && ui.relay.topics && ui.relay.topics.room) ||
-          'sem-sala');
-    return 'ssp-aviso-declarar-' + sala + '-' + (ui.myId || '');
-  }
-  function chaveCicloAvisoDeclarar(view) {
-    return chaveAvisoDeclarar() + '|' + view.round + '|' +
-      ui.turnSeq;
-  }
-  function limparTimersCicloAvisoDeclarar(ciclo) {
-    if (!ciclo) return;
-    clearTimeout(ciclo.timer);
-    clearTimeout(ciclo.hideTimer);
-    ciclo.timer = null;
-    ciclo.hideTimer = null;
-  }
-  function esconderVisualAvisoDeclarar() {
-    ui.declararAviso = false;
-    var el = document.getElementById('declarar-aviso');
-    if (el && el.parentNode) el.parentNode.removeChild(el);
-  }
-  /* saiu da decisão (declarou, finalizou, perdeu os 7+, efeito
-     pendente, vez passou): esconde e pausa o ciclo, sem apagar a
-     etapa — se a mesma decisão voltar (empate/snapshot), a
-     repetição pendente retoma sem duplicar nem reexibir na hora */
-  function pausarAvisoDeclarar() {
-    var ciclo = ui.declararAvisoCiclo;
-    if (ciclo && ciclo.ativa) {
-      /* guarda quanto falta (da exibição ou da repetição) para
-         retomar do mesmo ponto, sem reiniciar os 30s */
-      ciclo.restante = Math.max(0, (ciclo.prazo || 0) - Date.now());
-      limparTimersCicloAvisoDeclarar(ciclo);
-      ciclo.ativa = false;
-    }
-    esconderVisualAvisoDeclarar();
-  }
-  /* partida nova: ciclo velho não atravessa */
-  function limparCicloAvisoDeclarar() {
-    limparTimersCicloAvisoDeclarar(ui.declararAvisoCiclo);
-    ui.declararAvisoCiclo = null;
-    esconderVisualAvisoDeclarar();
-    try { localStorage.removeItem(chaveAvisoDeclarar()); }
-    catch (e) { /* ok */ }
-  }
-  function mostrarAvisoDeclarar(ciclo, duracaoMs) {
-    ui.declararAviso = true;
-    ciclo.exibindo = true;
-    ciclo.restante = null;
-    var duracao = duracaoMs != null
-      ? duracaoMs : AVISO_DECLARAR_DURACAO_MS;
-    ciclo.prazo = Date.now() + duracao;
-    clearTimeout(ciclo.hideTimer);
-    ciclo.hideTimer = setTimeout(function () {
-      ciclo.hideTimer = null;
-      if (ui.declararAvisoCiclo !== ciclo || !ciclo.ativa) return;
-      ciclo.exibindo = false;
-      esconderVisualAvisoDeclarar();
-      agendarRepeticaoAvisoDeclarar(ciclo);
-    }, duracao);
-  }
-  function agendarRepeticaoAvisoDeclarar(ciclo) {
-    clearTimeout(ciclo.timer);
-    ciclo.timer = null;
-    if (!ciclo.ativa || ciclo.etapa >= 1) return;
-    var espera = ciclo.restante != null
-      ? ciclo.restante : AVISO_DECLARAR_REPETICAO_MS;
-    ciclo.restante = null;
-    ciclo.prazo = Date.now() + espera;
-    ciclo.timer = setTimeout(function () {
-      ciclo.timer = null;
-      if (ui.declararAvisoCiclo !== ciclo || !ciclo.ativa ||
-          ciclo.etapa >= 1) return;
-      var v = ui.view;
-      var aindaDecidindo = !!(v && v.phase === 'playing' &&
-        v.currentId === v.youId && v.turnPhase === 'action' &&
-        !v.pendingEffect && podeDeclarar(v) &&
-        chaveCicloAvisoDeclarar(v) === ciclo.key);
-      if (!aindaDecidindo) {
-        /* decidiu/finalizou/perdeu os 7+ nesse meio-tempo: a
-           repetição morre aqui, sem aparecer fora da decisão */
-        ciclo.etapa = 1;
-        ciclo.ativa = false;
-        esconderVisualAvisoDeclarar();
-        return;
-      }
-      ciclo.etapa = 1; /* esta é a última exibição do ciclo */
-      mostrarAvisoDeclarar(ciclo);
-      render();
-    }, espera);
-  }
-  /* chamado ao começar (ou recomeçar) a espera de decisão */
-  function iniciarCicloAvisoDeclarar(view) {
-    var key = chaveCicloAvisoDeclarar(view);
-    var ciclo = ui.declararAvisoCiclo;
-    if (ciclo && ciclo.key === key) {
-      if (ciclo.ativa) return; /* já correndo: não duplica/reinicia */
-      ciclo.ativa = true;
-      if (ciclo.exibindo) {
-        /* pausou no meio de uma exibição: continua dela pelo
-           tempo que faltava, sem ganhar exibição nova */
-        mostrarAvisoDeclarar(ciclo, ciclo.restante);
-      } else {
-        agendarRepeticaoAvisoDeclarar(ciclo);
-      }
-      return;
-    }
-    limparTimersCicloAvisoDeclarar(ciclo);
-    ciclo = { key: key, etapa: 0, timer: null, hideTimer: null,
-      ativa: true, exibindo: false, prazo: 0, restante: null };
-    ui.declararAvisoCiclo = ciclo;
-    if (ui.declararAvisoPrimeiroDesenho) {
-      /* entrou/reconectou já decidindo: não ressuscita na hora;
-         só lembra uma vez se ficar parado (a exibição agendada é
-         a última do ciclo) */
-      agendarRepeticaoAvisoDeclarar(ciclo);
-      return;
-    }
-    mostrarAvisoDeclarar(ciclo);
-  }
-  function declararAvisoHtml() {
-    if (!ui.declararAviso) return '';
-    return '<div class="declarar-aviso" id="declarar-aviso" ' +
-      'role="alert">Você pode usar <strong>STOP</strong> ou ' +
-      '<strong>ÚLTIMA CHANCE</strong></div>';
   }
   /* ---- v82: ciclo de espera decidindo declarar ---- */
   var ESPERA_DECLARAR_PISCOS_MS = [10000, 30000, 60000];
@@ -6332,7 +6195,6 @@
     var espera = { key: chaveFinalizacao(view), inicio: Date.now(),
       timers: [] };
     ui.declararEspera = espera;
-    iniciarCicloAvisoDeclarar(view);
     ESPERA_DECLARAR_PISCOS_MS.forEach(function (marco) {
       espera.timers.push(setTimeout(function () {
         if (ui.declararEspera !== espera) return;
@@ -6353,6 +6215,140 @@
         render();
       }
     }, ESPERA_DECLARAR_TOTAL_MS));
+  }
+  /* ---- v120/item 138: pílulas de decisão no meio da tela ----
+     Prévia aprovada por ele (opção 1): pílulas finas (~39px),
+     gradiente suave na cor, sombra colorida difusa, brilho
+     interno, apresentando-se em cascata — sobem de baixo com
+     fade, uma na frente da outra (atrasos 50/200/350ms, 0,55s
+     cada, easing com leve overshoot). Nomes associativos:
+     "Encerrar a rodada" (era STOP), "Mais uma vez de cada"
+     (era ÚLTIMA CHANCE) e "Continuar a rodada" (era Finalizar
+     jogada neste estado). Sem aviso escrito e sem descrição.
+     CUIDADO PEDIDO POR ELE: a animação não pode quebrar por
+     outra ação acontecendo ao mesmo tempo. Proteção no mesmo
+     espírito do efeito de compra (v108):
+     - o relógio da cascata mora em ui.decisaoApresentacao
+       (chave da decisão + instante em que a apresentação
+       começou), fora do desenho. Redesenho simultâneo —
+       faixinha, presença, cor/reordenação de outro jogador,
+       contagem, toast, tema, resize, mão subindo — redesenha
+       as pílulas com animation-delay NEGATIVO pelo tempo já
+       decorrido: a cascata continua do ponto em que estava,
+       sem reiniciar, sem apagar e sem pular para o fim.
+     - empate de sequência/snapshot que desfaz e reaplica a
+       mesma decisão: se a cascata ainda não tinha terminado
+       quando a decisão sumiu da tela, ela recomeça inteira ao
+       voltar (apresentação completa, como a compra v108); se
+       já tinha terminado e a ausência foi só o flicker do
+       empate (<3s), não repete à toa. Ausência longa (desfez
+       a compra e refez, voltou para a sala) é entrada nova:
+       apresenta de novo.
+     - uma vez por entrada no estado de decisão: a chave é a
+       mesma da espera (rodada+vez+mão+baixadas, reordenar não
+       conta como estado novo); baixar dupla e seguir com 7+ é
+       decisão nova e apresenta de novo, junto da espera nova.
+     - as pílulas são botões de verdade desde o primeiro
+       quadro: tocar durante a cascata executa na hora (e na
+       contagem final de 3s também, como sempre).
+     - sair do estado (decidiu, desfez, rodada acabou) só
+       marca a saída; nada fica animando fora da tela.
+     Movimento reduzido: CSS desliga a animação e as pílulas
+     aparecem direto no lugar. */
+  var DECISAO_CASCATA_ATRASOS_MS = [50, 200, 350];
+  var DECISAO_CASCATA_TOTAL_MS = 350 + 550;
+  var DECISAO_FLICKER_MS = 3000;
+  function decidindoDeclarar(view, myTurn) {
+    return !!(myTurn && view.turnPhase === 'action' &&
+      !view.pendingEffect && podeDeclarar(view));
+  }
+  function atualizarApresentacaoDecisao(view, myTurn) {
+    var ap = ui.decisaoApresentacao;
+    if (!decidindoDeclarar(view, myTurn)) {
+      if (ap && !ap.saiuEm) ap.saiuEm = Date.now();
+      return;
+    }
+    var chave = chaveFinalizacao(view);
+    var agora = Date.now();
+    if (!ap || !mesmaChaveFinalizacao(ap.key, chave)) {
+      ui.decisaoApresentacao = { key: chave, inicio: agora,
+        saiuEm: 0 };
+      return;
+    }
+    ap.key = chave; /* reordenar a mão só atualiza a chave */
+    if (ap.saiuEm) {
+      var ausencia = agora - ap.saiuEm;
+      var completouAntes = ap.inicio + DECISAO_CASCATA_TOTAL_MS <=
+        ap.saiuEm;
+      ap.saiuEm = 0;
+      if (ausencia >= DECISAO_FLICKER_MS || !completouAntes) {
+        ap.inicio = agora;
+      }
+    }
+  }
+  function decisaoMeioHtml(view, myTurn) {
+    if (!decidindoDeclarar(view, myTurn)) return '';
+    var ap = ui.decisaoApresentacao;
+    var decorrido = ap ? Date.now() - ap.inicio
+      : DECISAO_CASCATA_TOTAL_MS;
+    var animando = decorrido < DECISAO_CASCATA_TOTAL_MS;
+    var atraso = function (i) {
+      if (!animando) return '';
+      /* negativo pelo já decorrido: redesenho no meio da
+         cascata continua a animação, não recomeça */
+      return ' style="animation-delay:' +
+        (DECISAO_CASCATA_ATRASOS_MS[i] - decorrido) + 'ms"';
+    };
+    var continuar = esperandoDeclarar(view) ||
+      decidindoFinalizar(view);
+    var piscando = Date.now() < ui.declararPiscandoAte;
+    return '<div class="decisao-meio" role="group" ' +
+      'aria-label="Encerrar a rodada, pedir mais uma vez de ' +
+      'cada ou continuar a rodada">' +
+      '<div class="decisao-grupo' + (animando ? ' animando' : '') +
+      '">' +
+      '<button class="decisao-pilula parar" data-action="stop"' +
+      atraso(0) + '>Encerrar a rodada</button>' +
+      '<button class="decisao-pilula rodar" ' +
+      'data-action="ultima-chance"' + atraso(1) +
+      '>Mais uma vez de cada</button>' +
+      (continuar
+        ? '<button class="decisao-pilula continuar' +
+          (piscando ? ' piscando' : '') + '" ' +
+          'data-action="finalizar-jogada"' +
+          /* piscando: sem o atraso da cascata, senão o pisco
+             nasceria já passado */
+          (piscando ? ' style="animation-delay:0ms"' : atraso(2)) +
+          '>Continuar a rodada</button>'
+        : '') +
+      '</div></div>';
+  }
+  /* meio da tela de verdade: centrada no espaço livre entre a
+     base do bloco da mesa e o topo do bloco da mão (fixa, como
+     a pílula da contagem v75), sem passar por trás do
+     cabeçalho; a mão levantada (z-index 10) cobre as pílulas
+     (9), igual às compradas flutuantes. Recalculada a cada
+     desenho e ao girar/redimensionar — redesenho não mexe no
+     relógio da cascata, só na posição. */
+  function posicionarDecisao() {
+    var el = document.querySelector('.decisao-meio');
+    if (!el) return;
+    var cabecalho = document.querySelector('.cabecalho');
+    var mesa = document.querySelector('.mesa-jogo-cartao');
+    var mao = document.querySelector('.mao-fixa');
+    var topoMin = (cabecalho
+      ? cabecalho.getBoundingClientRect().bottom : 0) + 8;
+    var livreTopo = Math.max(topoMin, mesa
+      ? mesa.getBoundingClientRect().bottom + 10 : topoMin);
+    var livreBase = (mao
+      ? mao.getBoundingClientRect().top : window.innerHeight) - 10;
+    var altura = el.offsetHeight;
+    var topo = livreTopo +
+      Math.max(0, (livreBase - livreTopo - altura) / 2);
+    if (topo + altura > livreBase) {
+      topo = Math.max(topoMin, livreBase - altura);
+    }
+    el.style.top = Math.round(topo) + 'px';
   }
   /* respiro curto depois de cancelar a contagem comum por toque sem
      desfazer (pós-efeito, sem pegada para desfazer): nesse estado
@@ -6454,7 +6450,6 @@
     if (!naAcao) {
       pararFinalizacao();
       pararEsperaDeclarar();
-      pausarAvisoDeclarar();
       return;
     }
     /* v82/item 90: ação executada durante a contagem (Usar/Baixar
@@ -6496,7 +6491,6 @@
     }
     /* sem 7+: fluxo comum de sempre */
     pararEsperaDeclarar();
-    pausarAvisoDeclarar();
     var sugestaoVisivel = duoSuggestions(view).some(function (sg) {
       return !ui.duoDismissed[sg.key];
     });
@@ -6885,7 +6879,7 @@
        piscando para todos, uma vez por rodada */
     anunciarFimRodadaSeNovo(view);
     atualizarFinalizacao(view, myTurn);
-    ui.declararAvisoPrimeiroDesenho = false;
+    atualizarApresentacaoDecisao(view, myTurn);
     posicionarLegendaPeixe();
     atualizarLegendaCaranguejo(view, myTurn);
 
@@ -6944,17 +6938,18 @@
       ui.sharkAutoKey = null;
     }
 
-    var html = finalizandoHtml() + declararAvisoHtml();
+    var html = finalizandoHtml() + decisaoMeioHtml(view, myTurn);
 
-    /* ÚLTIMA CHANCE declarada: pop-up fixo na tela (não some ao rolar a
-       página) só com "ÚLTIMA CHANCE (nome)", + borda em volta de toda a
+    /* "Mais uma vez de cada" pedido: pop-up fixo na tela (não some ao
+       rolar a página) só com "MAIS UMA VEZ DE CADA (nome)", + borda em
+       volta de toda a
        tela enquanto durar (some ao fim da rodada, quando ultimaChance
        volta a ser null). Não bloqueia a última vez de ninguém: pop-up e
        borda são só desenho, sem capturar toque. */
     if (view.ultimaChance && view.phase === 'playing') {
       html += '<div class="borda-ultima-chance" aria-hidden="true"></div>' +
         '<div class="ultima-chance-aviso" role="alert">' +
-        '<strong>ÚLTIMA CHANCE (' +
+        '<strong>MAIS UMA VEZ DE CADA (' +
         esc(playerName(view, view.ultimaChance.bettorId)) +
         ')</strong></div>';
     }
@@ -7409,11 +7404,15 @@
     if (myTurn && view.turnPhase === 'action' && !view.pendingEffect) {
       var kind = duoKindOf(ui.selected);
       /* durante a contagem, tocar em qualquer lugar desfaz/cancela:
-         Devolver/Trocar somem (só botões utilizáveis). O botão
-         "Finalizar jogada" aparece esperando a decisão dos 7+
-         (v82, junto aos de declarar, piscando nos marcos) e no
+         Devolver/Trocar somem (só botões utilizáveis). Com 7+ as
+         decisões são as pílulas do meio da tela (v120/item 138);
+         o botão "Finalizar jogada" junto da mão só aparece no
          respiro de decisão da contagem comum (v78); fora disso, a
          vez passa pela contagem (v54). */
+      /* v120/item 138: com 7+ as decisões moram nas pílulas do
+         meio da tela (decisaoMeioHtml); junto da mão ficam só
+         Devolver/Trocar/Baixar dupla e, no respiro da contagem
+         comum sem 7+, o "Finalizar jogada" de sempre */
       html += '<div class="acoes mao-acoes">' +
         (!ui.finalizando && view.canUndoDraw
           ? '<button class="botao pequeno secundario" ' +
@@ -7424,14 +7423,9 @@
         (kind
           ? '<button class="botao pequeno" data-action="baixar-dupla">' +
             'Baixar ' + DUO_LABELS[kind] + '</button>' : '') +
-        (!view.ultimaChance && view.yourPoints >= 7
-          ? '<button class="botao pequeno alerta" data-action="stop">STOP</button>' +
-            '<button class="botao pequeno uc" data-action="ultima-chance">' +
-            'ÚLTIMA CHANCE</button>' : '') +
-        ((esperandoDeclarar(view) || decidindoFinalizar(view))
-          ? '<button class="botao pequeno' +
-            (Date.now() < ui.declararPiscandoAte ? ' piscando' : '') +
-            '" data-action="finalizar-jogada">Finalizar jogada</button>'
+        (decidindoFinalizar(view) && !podeDeclarar(view)
+          ? '<button class="botao pequeno" ' +
+            'data-action="finalizar-jogada">Finalizar jogada</button>'
           : '') +
         '</div>';
     }
@@ -7553,6 +7547,7 @@
       '<div class="mao-espaco" aria-hidden="true"></div>';
 
     $app.innerHTML = html;
+    posicionarDecisao();
 
     /* espaço para a mão fixa não cobrir o fim da página */
     atualizarAlcaMao();
@@ -7598,12 +7593,12 @@
             'rodadas encerradas.'
           : 'Vale o placar como está, sem outra rodada.')
       : reason === 'stop'
-      ? 'Encerrada com STOP: cada um pontuou as próprias cartas.'
+      ? 'Encerrada na hora: cada um pontuou as próprias cartas.'
       : reason === 'ultima-chance'
         ? (betWon
-          ? 'A ÚLTIMA CHANCE foi ganha: quem apostou somou as cartas e o ' +
+          ? 'A aposta foi ganha: quem apostou somou as cartas e o ' +
             'bônus de cor dele; os outros ficaram só com o bônus de cor deles.'
-          : 'A ÚLTIMA CHANCE foi perdida: quem apostou ficou só com o ' +
+          : 'A aposta foi perdida: quem apostou ficou só com o ' +
             'bônus de cor dele; os outros pontuaram as cartas.')
       : reason === 'sereias' ? 'As 4 sereias encerraram a partida na hora.'
       : 'O baralho acabou: ninguém pontuou nesta rodada.';
@@ -7828,7 +7823,7 @@
       (view.phase === 'playing'
         ? '<p class="pontos-balao-faltam">' + (faltam
             ? 'Faltam <strong>' + faltam + '</strong> para encerrar.'
-            : 'Já pode encerrar (STOP ou ÚLTIMA CHANCE).') + '</p>'
+            : 'Já pode encerrar a rodada.') + '</p>'
         : '') +
       '</div>';
   }
@@ -8072,9 +8067,11 @@
       'multiplicam; cada sereia vale 1 ponto por carta da sua cor mais ' +
       'numerosa (cor diferente para cada sereia; a sereia é branca ' +
       'e o branco conta como cor).</p>' +
-      '<p><strong>Encerrar:</strong> com 7+ pontos, declare ' +
-      '<strong>STOP</strong> (todos pontuam as próprias cartas) ou ' +
-      '<strong>ÚLTIMA CHANCE</strong> (cada outro joga uma última vez e ' +
+      '<p><strong>Encerrar:</strong> com 7+ pontos, toque em ' +
+      '<strong>Encerrar a rodada</strong> (o STOP do jogo físico: a ' +
+      'rodada termina na hora e todos pontuam as próprias cartas) ou ' +
+      'em <strong>Mais uma vez de cada</strong> (a ÚLTIMA CHANCE: ' +
+      'cada outro joga uma última vez e ' +
       'a sua mão fica protegida, ninguém rouba de você; ' +
       'se ninguém passar você — empate também ganha — você soma as ' +
       'cartas e o bônus de cor, 1 ponto por carta da sua cor mais ' +
@@ -8084,9 +8081,10 @@
       '<p>Se o baralho acabar no fim de uma vez sem ninguém encerrar, a ' +
       'rodada termina e ninguém pontua.</p>' +
       '<p><strong>Próxima rodada:</strong> continua a ordem da mesa — ' +
-      'começa quem iria jogar em seguida. No <strong>STOP</strong>, é o ' +
-      'jogador seguinte a quem declarou; na <strong>ÚLTIMA CHANCE</strong>, ' +
-      'é quem pediu, porque depois que todos jogam a última vez a vez ' +
+      'começa quem iria jogar em seguida. Encerrando na hora, é o ' +
+      'jogador seguinte a quem encerrou; no <strong>mais uma vez de ' +
+      'cada</strong>, é quem pediu, porque depois que todos jogam a ' +
+      'última vez a vez ' +
       'voltaria para ele.</p>';
   }
   function regrasTelaHtml() {
@@ -8108,10 +8106,10 @@
         'Com dupla para baixar e sem 7+, aparece a faixa ' +
         '<strong>Usar</strong>/<strong>Agora não</strong>: “Agora ' +
         'não” entra na contagem. Com <strong>7+ pontos</strong>, ' +
-        'não há contagem: a vez espera você decidir entre ' +
-        '<strong>STOP</strong>, <strong>ÚLTIMA CHANCE</strong> e o ' +
-        'botão <strong>Finalizar jogada</strong>, junto dos de ' +
-        'declarar (veja “Encerrar a rodada”). Fora desse momento, ' +
+        'não há contagem: aparecem no <strong>meio da tela</strong> ' +
+        'as pílulas <strong>Encerrar a rodada</strong>, <strong>Mais ' +
+        'uma vez de cada</strong> e <strong>Continuar a rodada</strong> ' +
+        '(veja “Encerrar a rodada”). Fora desse momento, ' +
         'não há botão de finalizar: a vez passa pela contagem.') +
       telaPassoHtml(
         '<span class="tela-compra-mesa">' +
@@ -8157,10 +8155,11 @@
         'escolher de novo. Com dupla para baixar e sem 7+, a faixa ' +
         '<strong>Usar</strong>/<strong>Agora não</strong> espera a ' +
         'sua escolha — “Agora não” entra na contagem. Com ' +
-        '<strong>7+ pontos</strong>, não há contagem: a vez espera ' +
-        'você decidir entre <strong>STOP</strong>, <strong>ÚLTIMA ' +
-        'CHANCE</strong> e <strong>Finalizar jogada</strong> (veja ' +
-        '“Encerrar a rodada”).') +
+        '<strong>7+ pontos</strong>, não há contagem: aparecem no ' +
+        '<strong>meio da tela</strong> as pílulas <strong>Encerrar a ' +
+        'rodada</strong>, <strong>Mais uma vez de cada</strong> e ' +
+        '<strong>Continuar a rodada</strong> (veja “Encerrar a ' +
+        'rodada”).') +
       telaPassoHtml(
         '<span class="tela-dupla">' + cardImg(3, 'tela-carta') +
         '<span class="tela-dupla-sobre">' + cardImg(4, 'tela-carta') +
@@ -8182,9 +8181,10 @@
         'mão confirma, só para você —, caranguejos pegam do ' +
         'descarte e tubarão rouba; feita a ação, não fica botão de ' +
         'finalizar esperando: entra a <strong>contagem que passa a ' +
-        'vez</strong> (com <strong>7+ pontos</strong>, a espera de ' +
-        'decisão entre <strong>STOP</strong>, <strong>ÚLTIMA ' +
-        'CHANCE</strong> e <strong>Finalizar jogada</strong>). ' +
+        'vez</strong> (com <strong>7+ pontos</strong>, aparecem no ' +
+        'meio da tela as pílulas <strong>Encerrar a rodada</strong>, ' +
+        '<strong>Mais uma vez de cada</strong> e <strong>Continuar a ' +
+        'rodada</strong>). ' +
         '“Agora não” dispensa o aviso e também entra na contagem. Na ' +
         'mão só aparecem botões que dá para usar naquele momento.') +
       telaPassoHtml(
@@ -8218,10 +8218,11 @@
         'para a sua mão sem ninguém ver qual foi. Feita a ação, ' +
         '<strong>entra a ' +
         'contagem que passa a vez</strong> — sem botão de finalizar ' +
-        'esperando; com <strong>7+ pontos</strong>, espera você ' +
-        'decidir entre <strong>STOP</strong>, <strong>ÚLTIMA ' +
-        'CHANCE</strong> e <strong>Finalizar jogada</strong> (veja ' +
-        '“Encerrar a rodada”). Com outra dupla para baixar, a faixa ' +
+        'esperando; com <strong>7+ pontos</strong>, aparecem no meio ' +
+        'da tela as pílulas <strong>Encerrar a rodada</strong>, ' +
+        '<strong>Mais uma vez de cada</strong> e <strong>Continuar a ' +
+        'rodada</strong> (veja “Encerrar a rodada”). Com outra dupla ' +
+        'para baixar, a faixa ' +
         '<strong>Usar</strong>/<strong>Agora não</strong> espera a ' +
         'sua decisão, e “Agora não” entra na contagem.') +
       telaPassoHtml(
@@ -8305,7 +8306,8 @@
         '<b>3</b></span></span></span>',
         'Roubar com tubarão + nadador',
         'Escolha o oponente vendo quantas cartas cada um tem (quem ' +
-        'declarou ÚLTIMA CHANCE está protegido e não entra na lista). ' +
+        'pediu mais uma vez de cada está protegido e não entra na ' +
+        'lista). ' +
         'Com <strong>um oponente só</strong> — partida de 2, ou os ' +
         'outros protegidos/sem cartas — não há escolha: vai ' +
         '<strong>direto para ele embaralhar</strong>. ' +
@@ -8327,25 +8329,25 @@
         'veem.') +
       telaPassoHtml(
         '<span class="tela-encerrar"><span class="tela-botao-stop">' +
-        'STOP</span><span class="tela-botao-uc">ÚLTIMA CHANCE</span>' +
-        '</span>',
+        'Encerrar a rodada</span><span class="tela-botao-uc">Mais uma ' +
+        'vez de cada</span><span class="tela-botao-continuar">' +
+        'Continuar a rodada</span></span>',
         'Encerrar a rodada',
-        'Os botões <strong>STOP</strong> e <strong>ÚLTIMA ' +
-        'CHANCE</strong> só aparecem junto da sua mão quando você tem ' +
-        '7+ pontos, junto do botão <strong>Finalizar jogada</strong>. ' +
-        'Terminando a jogada com 7+, <strong>não há contagem</strong>: ' +
-        'a vez espera a sua decisão. Um aviso no topo lembra por ' +
-        '<strong>10 segundos</strong> que dá para usar STOP ou ' +
-        'ÚLTIMA CHANCE, some, e <strong>30 segundos depois aparece ' +
-        'de novo</strong> por mais 10 segundos — aí não volta mais ' +
-        'naquela vez. O botão <strong>Finalizar jogada pisca duas ' +
-        'vezes</strong> depois de 10 segundos esperando, de novo ' +
-        'depois de mais 20 e de novo depois de mais 30; segue ' +
-        '<strong>1 minuto sem mostrar nada</strong> e só então vem a ' +
-        '<strong>contagem padrão de 3 segundos</strong>, que finaliza ' +
-        'por você e passa a vez. Tocar nesses 3 segundos volta à ' +
-        'decisão e recomeça essa espera inteira, sem repetir o aviso ' +
-        'do topo naquela vez. Isso vale também depois de usar o ' +
+        'Terminando a jogada com <strong>7+ pontos</strong>, ' +
+        '<strong>não há contagem</strong>: a vez espera a sua decisão ' +
+        'e três pílulas sobem no <strong>meio da tela</strong>, entre ' +
+        'a mesa e a sua mão — <strong>Encerrar a rodada</strong> ' +
+        '(rosa-coral: a rodada termina na hora), <strong>Mais uma ' +
+        'vez de cada</strong> (roxo: cada outro joga só mais uma vez ' +
+        'e a rodada para) e <strong>Continuar a rodada</strong> ' +
+        '(verde: só passa a vez, a rodada segue). A pílula ' +
+        '<strong>Continuar a rodada pisca duas vezes</strong> depois ' +
+        'de 10 segundos esperando, de novo depois de mais 20 e de ' +
+        'novo depois de mais 30; segue <strong>1 minuto sem mostrar ' +
+        'nada</strong> e só então vem a <strong>contagem padrão de 3 ' +
+        'segundos</strong>, que finaliza por você e passa a vez. ' +
+        'Tocar nesses 3 segundos volta à decisão e recomeça essa ' +
+        'espera inteira. Isso vale também depois de usar o ' +
         'efeito de uma ' +
         'dupla: feita a ação, não fica botão de finalizar ' +
         'esperando — a jogada segue esse caminho comum. ' +
@@ -8355,11 +8357,10 @@
         'quando os 3 segundos acabarem e a vez passar</strong> — ' +
         'nem você vê ela na pilha antes disso; desfazer ' +
         'nessa janela não mostra nada para ninguém. Se ' +
-        'alguém declarar ÚLTIMA ' +
-        'CHANCE, o aviso fica ' +
-        'fixo na tela com o nome de quem declarou, com uma borda em ' +
+        'alguém pedir <strong>mais uma vez de cada</strong>, o aviso ' +
+        'fica fixo na tela com o nome de quem pediu, com uma borda em ' +
         'volta da tela enquanto durar, e cada outro joga uma última ' +
-        'vez. Quando a rodada termina — STOP, ÚLTIMA CHANCE ' +
+        'vez. Quando a rodada termina — encerrada na hora, aposta ' +
         'resolvida, 4 sereias ou baralho acabado — <strong>toca um ' +
         'som de fim de rodada e a borda da tela pisca</strong> na ' +
         'cor do desfecho, para todo mundo perceber. Como pontua ' +
@@ -10675,7 +10676,6 @@
             decidindoFinalizar(ui.view))) {
           pararFinalizacao();
           pararEsperaDeclarar();
-          pausarAvisoDeclarar();
           ui.finalizarCancelado = null;
           doAction({ type: 'endTurn' });
         }
