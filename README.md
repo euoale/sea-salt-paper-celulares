@@ -47,7 +47,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **40**; quem estiver numa versão antiga
+   anterior. A versão atual é a **41**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -61,6 +61,13 @@ cifrado. Precisa de **internet nos dispositivos**.
   acima da barra da mão, com o resumo de **onde vêm os seus pontos**
   atuais, item a item; fecha tocando fora ou de novo nos pontos.
 - Quando a **borda da tela brilha duas vezes**, é a sua vez.
+- Em cima do baralho e de cada pilha fica só o **símbolo de três
+  cartinhas com a quantidade** ao lado, sem escrito nenhum; o bloco do
+  topo mostra só **rodada e vez de quem**, sem explicar os gestos. Como
+  mexer na tela está no **“Como jogar”**, na aba **“Como mexer na
+  tela”**, com desenhos de cada ação (arrastar, tocar, segurar, roubo
+  por posição, convite/código/QR e placar); a outra aba é **“Regras do
+  jogo”**.
 - **Arraste** a carta de cima de um descarte para a sua mão, ou **toque no
   baralho** para comprar 2: as duas cartas ficam em evidência na frente da
   mesa — toque na que fica com você e a outra fica esperando um pouco acima

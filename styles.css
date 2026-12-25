@@ -156,11 +156,19 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   display: flex; justify-content: space-between; gap: 0.5rem;
   font-weight: 600; color: var(--azul-escuro); flex-wrap: wrap;
 }
-.instrucao { margin: 0.5rem 0 0; line-height: 1.45; }
+/* v41: bloco do topo menor, só rodada + vez (e aviso curto de efeito) */
+.cartao.topo { padding: 0.55rem 0.9rem; }
+.instrucao { margin: 0.3rem 0 0; line-height: 1.35; font-size: 0.94rem; }
 
 .descartes { display: flex; gap: 1rem; }
 .pilha { flex: 1; text-align: center; }
-.pilha-nome { font-weight: 600; margin-bottom: 0.4rem; color: var(--texto-suave); }
+/* v41: em cima de cada pilha/monte, só o símbolo de três cartinhas
+   em leque + a quantidade ao lado, sem escrito nenhum */
+.pilha-quantidade {
+  display: flex; align-items: center; justify-content: center;
+  gap: 0.3rem; margin-bottom: 0.35rem;
+  color: var(--azul-escuro); font-size: 1rem; line-height: 1;
+}
 .carta { border-radius: 8px; display: block; }
 .pilha-carta { width: min(34vw, 140px); margin: 0 auto; box-shadow: var(--sombra); }
 .carta.vazia {
@@ -288,19 +296,16 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   display: flex; gap: 0.35rem; justify-content: center; margin-top: 0.45rem;
   min-height: 2.1rem; align-items: center; flex-wrap: wrap;
 }
-.pilha-dica { color: var(--texto-suave); font-size: 0.85rem; }
 .mesa-jogo .pilha-carta, .mesa-jogo .carta.vazia { width: min(25vw, 118px); }
-/* v38: verso com o barquinho de origami do logo e o nome do jogo sobre
-   azul-marinho profundo — contraste evidente com as frentes claras,
-   para não confundir verso com frente. */
+/* v41: verso é a imagem exata enviada pelo Alexandre, embutida como
+   data URL — exibida inteira, na proporção original 2:3, sem recorte
+   nem moldura por cima do desenho. */
 .carta-verso {
-  display: block; overflow: hidden;
-  width: min(25vw, 118px); aspect-ratio: 360 / 503; margin: 0 auto;
-  border-radius: 8px; border: 3px solid #fffdf6;
-  background: linear-gradient(180deg, #08263f 0%, #0d4a78 62%, #0f5e96 100%);
-  box-shadow: var(--sombra), inset 0 0 0 2px rgba(242,194,48,0.35);
+  display: block;
+  width: min(25vw, 118px); height: auto; margin: 0 auto;
+  border-radius: 8px;
+  box-shadow: var(--sombra);
 }
-.verso-svg { display: block; width: 100%; height: 100%; }
 .baralho-botao:disabled .carta-verso { filter: saturate(0.55) brightness(1.08); }
 /* compradas em evidência na frente da mesa (fundo escurecido atrás) */
 .compradas {
@@ -534,7 +539,7 @@ body.arrastando { overflow: hidden; }
   outline: 3px solid var(--azul); outline-offset: 1px;
 }
 .recentes {
-  margin: 0.45rem 0 0; font-size: 0.86rem; line-height: 1.35;
+  margin: 0.3rem 0 0; font-size: 0.86rem; line-height: 1.35;
   color: var(--texto-suave);
 }
 .recentes strong { color: var(--azul-escuro); }
@@ -568,8 +573,8 @@ body.arrastando { overflow: hidden; }
   .mesa-jogo { gap: 1.4rem; }
   .mesa-jogo .pilha-carta, .mesa-jogo .carta.vazia,
   .carta-verso { width: min(22vw, 176px); }
-  .pilha-nome { font-size: 1.05rem; }
-  .pilha-dica { font-size: 0.92rem; }
+  .pilha-quantidade { font-size: 1.1rem; }
+  .pilha-quantidade .cartas-simbolo { width: 1.8rem; height: 1.33rem; }
 
   /* compradas em evidência proporcionais à tela */
   .compradas { padding: 1rem 1rem 1.1rem; }
@@ -598,7 +603,7 @@ body.arrastando { overflow: hidden; }
   .placar { font-size: 1.05rem; }
   .placar th, .placar td { padding: 0.55rem 0.7rem; }
   .recentes { font-size: 0.95rem; }
-  .instrucao { font-size: 1.08rem; }
+  .instrucao { font-size: 1rem; }
   .linha-info { font-size: 1.05rem; }
 
   /* início/convite/sala: cartão centralizado com largura sensata,
@@ -1071,3 +1076,112 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
    "Mostrar QR Code" e "Link do convite" copia sem mostrar o endereço --- */
 .convite-acoes { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.7rem; }
 .convite-acoes .botao { width: auto; flex: 1 1 auto; margin-top: 0; }
+
+/* --- v41: Como jogar em abas, com desenhos dos gestos --- */
+.regras-abas {
+  display: flex; gap: 0.4rem; margin: 0 0 0.9rem;
+  background: var(--superficie); border: 1.5px solid var(--borda);
+  border-radius: 999px; padding: 0.25rem;
+}
+.regras-aba {
+  flex: 1; border: none; background: transparent; cursor: pointer;
+  color: var(--texto-suave); font-weight: 600; font-size: 0.98rem;
+  border-radius: 999px; padding: 0.55rem 0.4rem;
+}
+.regras-aba.ativa { background: var(--azul); color: #fff; }
+.tela-passo {
+  display: flex; gap: 0.9rem; align-items: center;
+  padding: 0.85rem 0; border-top: 1px solid var(--borda);
+}
+.tela-passo:first-child { border-top: none; padding-top: 0.1rem; }
+.tela-desenho {
+  flex: none; width: 168px; min-height: 92px;
+  display: flex; align-items: center; justify-content: center;
+  gap: 0.35rem; flex-wrap: wrap;
+  background: var(--superficie); border: 1.5px solid var(--borda);
+  border-radius: 14px; padding: 0.55rem 0.4rem;
+}
+.tela-texto { min-width: 0; }
+.tela-texto h3 { margin: 0 0 0.25rem; font-size: 1rem; color: var(--azul-escuro); }
+.tela-texto p { margin: 0; line-height: 1.45; }
+.tela-carta { width: 46px; border-radius: 5px; box-shadow: var(--sombra); }
+.tela-carta-grande { width: 62px; }
+.tela-verso.carta-verso { width: 46px; border-radius: 4px; }
+.tela-mao { display: inline-flex; gap: 0.25rem; }
+.tela-mao .tela-carta { width: 38px; }
+.tela-duas { display: inline-flex; gap: 0.3rem; }
+.tela-escolhida .tela-carta {
+  outline: 3px solid var(--dourado); outline-offset: 1px;
+  transform: translateY(-4px);
+}
+.tela-seta { color: var(--dourado); flex: none; display: inline-flex; }
+.tela-seta svg { width: 34px; height: 16px; display: block; }
+.tela-arrasto svg { width: 40px; height: 24px; }
+.tela-com-toque { position: relative; display: inline-flex; }
+.tela-toque {
+  position: absolute; right: -14px; bottom: -10px;
+  color: var(--alerta); display: inline-flex; pointer-events: none;
+}
+.tela-toque svg { width: 34px; height: 34px; display: block; }
+.tela-dupla { position: relative; display: inline-block; padding-right: 26px; }
+.tela-dupla-sobre { position: absolute; left: 26px; top: 8px; transform: rotate(7deg); }
+.tela-selo-botao {
+  background: var(--verde); color: #fff; font-weight: 700;
+  border-radius: 999px; padding: 0.3rem 0.85rem; font-size: 0.9rem;
+}
+.tela-pontos {
+  border: 1.5px dashed var(--azul); color: var(--azul-escuro);
+  border-radius: 999px; padding: 0.35rem 0.7rem; font-weight: 700;
+  font-size: 0.85rem; text-align: center;
+}
+.tela-balao {
+  background: var(--cartao); border: 1.5px solid var(--borda);
+  border-radius: 12px; padding: 0.45rem 0.7rem; font-size: 0.85rem;
+  line-height: 1.45; box-shadow: var(--sombra);
+}
+.tela-versos { display: inline-flex; gap: 0.45rem; }
+.tela-verso-num { position: relative; display: inline-flex; }
+.tela-verso-num b {
+  position: absolute; left: 50%; bottom: -0.55rem;
+  transform: translateX(-50%); color: var(--azul-escuro); font-size: 0.85rem;
+}
+.tela-verso-tocado .tela-verso { outline: 3px solid var(--dourado); outline-offset: 1px; }
+.tela-encerrar { display: inline-flex; flex-direction: column; gap: 0.45rem; }
+.tela-botao-stop, .tela-botao-uc {
+  color: #fff; font-weight: 800; text-align: center;
+  border-radius: 10px; padding: 0.45rem 1rem; font-size: 0.9rem;
+}
+.tela-botao-stop { background: var(--alerta); }
+.tela-botao-uc { background: #7a2ea0; }
+.tela-convite {
+  display: inline-flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;
+  justify-content: center;
+}
+.tela-codigo {
+  font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 800;
+  font-size: 1.35rem; letter-spacing: 0.14em; color: var(--azul-escuro);
+  border: 2px dashed var(--dourado); border-radius: 10px;
+  padding: 0.2rem 0.55rem 0.2rem 0.7rem;
+}
+.tela-codigo-seta { color: var(--dourado); margin-left: 0.35rem; }
+.tela-qr {
+  width: 52px; height: 52px; border-radius: 6px; flex: none;
+  border: 2px solid var(--texto);
+  background:
+    linear-gradient(90deg, var(--texto) 12px, transparent 12px) 0 0/26px 26px,
+    linear-gradient(var(--texto) 12px, transparent 12px) 0 0/26px 26px,
+    var(--cartao);
+}
+.tela-cores { display: inline-flex; align-items: center; gap: 0.45rem; }
+.tela-bolinha { width: 1.5rem; height: 1.5rem; }
+.tela-tela-brilho {
+  width: 40px; height: 64px; border-radius: 8px; flex: none;
+  border: 3px solid var(--dourado);
+  box-shadow: 0 0 12px var(--dourado), inset 0 0 8px rgba(242,194,48,0.5);
+  background: var(--superficie);
+}
+@media (max-width: 460px) {
+  .tela-passo { flex-direction: column; align-items: stretch; }
+  .tela-desenho { width: auto; }
+}
+:root[data-tema="escuro"] .tela-selo-botao { background: #1c7a4d; }
