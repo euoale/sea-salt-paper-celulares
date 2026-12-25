@@ -1054,7 +1054,7 @@ h1, h2 { color: var(--azul-escuro); }
 .botao.grande:active { filter: brightness(0.92); }
 .botao.secundario { border-color: var(--roxo); color: var(--roxo); }
 .botao.secundario { color: #c4aef0; border-color: #8a6fd0; }
-/* v39: "Entrar com link ou QR Code" e "Entrar pelo convite" usam a
+/* v39: "Ler QR Code" usam a
    mesma classe do "Criar sala" (botao grande), sem regra paralela. A
    regra da v31 (.botao.grande.secundario) perdia no tema escuro para
    .botao.secundario, de especificidade maior:
@@ -1062,7 +1062,7 @@ h1, h2 { color: var(--azul-escuro); }
    contraste de só 1,32:1 — por isso continuava difícil de ler. E como
    branco sobre o verde do tema escuro também é fraco (2,61:1), o fundo
    dos botões grandes no escuro é um verde mais fechado (5,33:1), igual
-   para "Criar sala" e "Entrar com link ou QR Code". No claro, branco
+   para "Criar sala" e "Ler QR Code". No claro, branco
    sobre #1e8a5a dá 4,34:1 nos dois. */
 .botao.grande { background: #1c7a4d; }
 /* v87: botão grande desativado tem cara de desativado — antes a regra
@@ -1440,7 +1440,7 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 .caminho .legenda { margin-bottom: 0.7rem; }
 .caminho .codigo-entrada { margin-bottom: 0.2rem; }
 .caminho .botao.grande { margin-top: auto; }
-/* v84: "Entrar com link ou QR Code" no mesmo roxo do topo do bloco
+/* v84: "Ler QR Code" no mesmo roxo do topo do bloco
    "Entrar numa sala" (var(--roxo)); no escuro esse roxo é claro,
    então o texto vai escuro para continuar legível */
 .caminho-entrar .botao.grande.roxo-entrar { background: var(--roxo); color: #fff; }
@@ -1666,7 +1666,7 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 }
 
 /* --- v39: convite começa pelo código; QR Code só ao tocar em
-   "Mostrar QR Code" e "Link do convite" copia sem mostrar o endereço --- */
+   "Mostrar QR Code" do convite --- */
 .convite-acoes { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.7rem; }
 .convite-acoes .botao { width: auto; flex: 1 1 auto; margin-top: 0; }
 

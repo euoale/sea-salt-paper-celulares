@@ -3,7 +3,7 @@
 Jogo de cartas **Sea Salt & Paper** para 2 a 4 pessoas, cada uma no seu dispositivo
 (celular Android ou iPhone, iPad etc.), sem instalar nada e sem servidor de partida.
 
-A página é entregue pelo **GitHub Pages** (link/QR Code abre em qualquer dispositivo,
+A página é entregue pelo **GitHub Pages** (abre em qualquer dispositivo,
 sem precisar de conta). A partida é **peer-to-peer**: **todos os dispositivos
 guardam o estado completo da partida** (baralho, mãos e placar) e aplicam as
 mesmas ações na mesma ordem, numeradas por sequência. Não há anfitrião:
@@ -27,17 +27,16 @@ cifrado. Precisa de **internet nos dispositivos**.
    rodada e pontos de cada um, “Continuar esta partida” e “Apagar”),
    **“Criar uma sala”** (verde; já cria e abre a sala) e **“Entrar
    numa sala”** (roxo; expande o campo do código de 3 letras e o
-   botão “Entrar com link ou QR Code”). **Um expande por vez** —
+   botão “Ler QR Code” — entrar é só pelo código ou pelo QR Code, versão 127). **Um expande por vez** —
    abrir um recolhe o outro, inclusive a fileira de cores — com
-   animação suave. Uma pessoa abre o link, escreve o nome e toca em
+   animação suave. Uma pessoa abre o jogo, escreve o nome e toca em
    **“Criar uma sala”**. Sem o nome preenchido (versão 117), os
-   botões **“Criar uma sala”**, **“Entrar”** (código) e **“Entrar com
-   link ou QR Code”** ficam desabilitados, cinza, com o aviso curto
+   botões **“Criar uma sala”**, **“Entrar”** (código) e **“Ler
+   QR Code”** ficam desabilitados, cinza, com o aviso curto
    **“Preencha seu nome para entrar”** embaixo do campo do nome;
    digitar o nome habilita na hora (sem perder o código digitado) e
    apagar desabilita de novo. Vale também na tela do convite
-   (só o nome; os nomes predefinidos continuam entrando direto) e
-   na janela de entrar com link/QR Code.
+   (só o nome; os nomes predefinidos continuam entrando direto).
 2. Na sala aparece primeiro o **código curto da sala** (3 letras, sempre
    só letras — nunca números nem caractere especial; ex.: `KXQ`), com quem
    já entrou logo abaixo. Ao lado do código há uma
@@ -46,19 +45,16 @@ cifrado. Precisa de **internet nos dispositivos**.
    continua jogando sem cair, o código antigo deixa de valer com aviso de
    que foi trocado, e é o novo que se manda para quem for entrar. Códigos
    antigos de 5 caracteres continuam entrando. O QR Code não aparece de
-   cara: só tocando em **“Mostrar QR Code”** (tocando de novo, esconde). O
-   endereço do link também não fica exposto: está escrito só **“Link do
-   convite”** e tocar nele já copia o link para a área de transferência,
-   para colar e enviar a alguém (o endereço só aparece se a cópia falhar).
-   É o mesmo convite para todos os jogadores (até 4 no total), e o código é
+   cara: só tocando em **“Mostrar QR Code”** (tocando de novo, esconde).
+   Convite é só código ou QR Code (versão 127) — sem copiar nem enviar
+   endereço. É o mesmo convite para todos os jogadores (até 4 no total), e o código é
    o mesmo ao retomar uma partida salva. Vale também no pop-up de convite
    da mesa.
-3. Cada jogador digita só o **código** na tela inicial do jogo, lê o QR Code
-   com a câmera do dispositivo **ou** recebe o link: o jogo abre direto na tela
-   do convite — é só tocar no nome (ou escrever e tocar em **“Entrar na
-   sala”**) e a pessoa já entra na sala esperando. Sem QR Code de resposta e
-   sem precisar da câmera dentro do jogo. Quem abriu o link puro pode colar
-   o convite em **“Entrar numa sala”**. Entrar pelo código, link ou QR Code
+3. Cada jogador digita só o **código** na tela inicial do jogo ou lê o
+   QR Code — com a câmera do dispositivo ou no botão **“Ler QR Code”**
+   dentro do jogo: cai direto na tela do convite — é só tocar no nome
+   (ou escrever e tocar em **“Entrar na sala”**) e a pessoa já entra na
+   sala esperando. Sem QR Code de resposta. Entrar pelo código ou QR Code
    sempre entra **naquela** sala, mesmo havendo uma partida salva de outra
    neste dispositivo — a salva só continua pelo botão **“Continuar partida
    salva”** (ou pelo código/convite dela mesma) e só é substituída depois
@@ -70,7 +66,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **126**; quem estiver numa versão antiga
+   é a **127**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -195,7 +191,7 @@ cifrado. Precisa de **internet nos dispositivos**.
   por posição, convite/código/QR e placar); a outra aba é **“Regras do
   jogo”**. Nas duas abas a rolagem é **só vertical** (versão 119): sem
   movimento lateral, e os desenhos cabem inteiros na largura do painel.
-  Durante o jogo não há link nem rodapé de versão na mesa: o **“Como
+  Durante o jogo não há atalho nem rodapé de versão na mesa: o **“Como
   jogar”** fica oculto no nome **Sea Salt & Paper** lá em cima —
   tocar nele abre um pop-upzinho com **“Como jogar”** e **“Ver o
   vídeo”** (fecha tocando fora). O vídeo animado de como jogar
@@ -386,6 +382,10 @@ cifrado. Precisa de **internet nos dispositivos**.
 - **Só modo escuro** (versão 126): o modo claro e o botão de tema
   foram excluídos — o jogo é sempre escuro, independente do sistema
   do dispositivo e de qualquer escolha antiga guardada.
+- **Só código ou QR Code** (versão 127): entrar é pelo código de
+  3 letras ou pelo botão **“Ler QR Code”**; saíram a opção de colar
+  convite e todas as referências de copiar/enviar endereço do convite
+  (sala, pop-up Convite e Como jogar).
 - **Segure numa carta da pilha ou da sua mão** (também vale nas compradas
   em evidência e nas duplas baixadas) para ver ela grande na frente da
   tela, com
@@ -465,7 +465,7 @@ cifrado. Precisa de **internet nos dispositivos**.
   convite retido do código.
 
 - **Tela maior (iPad e afins):** a página percebe sozinha o tamanho da
-  tela — sem selecionar aparelho e com o mesmo link. Em retrato, a mesa
+  tela — sem selecionar aparelho e no mesmo endereço. Em retrato, a mesa
   fica mais larga, com cartas maiores; em paisagem, a mesa usa a
   largura toda (o placar, quando aberto, fica numa coluna lateral) e
   a mão larga embaixo, com cartas menores, para jogar sem
@@ -548,7 +548,7 @@ cifrado. Precisa de **internet nos dispositivos**.
   conecta somente nesse servidor, com reconexão automática. Se esse
   servidor estiver inacessível para alguém, essa pessoa não entra —
   nesse caso, criar uma sala nova tentará outro servidor.
-- Quem tiver o link de convite pode tentar entrar na sala (até encher os 4
+- Quem tiver o código ou o QR Code do convite pode tentar entrar na sala (até encher os 4
   lugares ou a partida começar). Trate o convite como a chave da sala.
 - O **código curto** (3 letras; códigos antigos de 5 caracteres e os de 3
   com número, gerados até a versão 97, continuam aceitos na entrada) é
@@ -577,7 +577,7 @@ cifrado. Precisa de **internet nos dispositivos**.
   (a tela não mostra) — é um jogo entre conhecidos, sem essa preocupação.
   O último a sair limpa o convite retido do código.
 - A câmera (ler o QR Code do convite dentro do jogo) só funciona em endereço
-  seguro (HTTPS), como o do GitHub Pages. Sem câmera, cole o link do convite.
+  seguro (HTTPS), como o do GitHub Pages. Sem câmera, entre pelo código de 3 letras.
 
 ## Cores (versões 24 e 26) e cabeçalho (versão 25)
 
