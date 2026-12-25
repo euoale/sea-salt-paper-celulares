@@ -1237,9 +1237,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=86 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=87 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=86#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=87#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2707,6 +2707,7 @@
     clearInterval(ui.relay.checkTimer);
     clearInterval(ui.relay.joinTimer);
     clearInterval(ui.relay.codeTimer);
+    clearInterval(ui.relay.codeFastTimer);
     if (ui.relay.mqtt) ui.relay.mqtt.close();
     ui.relay = null;
     ui.relayStatus = null;
@@ -2721,6 +2722,7 @@
       peerId: null, roomCode: null, roomCodeTs: 0, codeTopic: null,
       codePronto: true, // false enquanto confere se o código está livre
       pingTimer: null, checkTimer: null, joinTimer: null, codeTimer: null,
+      codeFastTimer: null, codeFastUntil: 0,
       joining: null, presenceSig: '', incompatibleToastAt: 0,
       showInviteWhenConnected: false
     };
@@ -2775,6 +2777,27 @@
           relay.mqtt.publish(topic, payload, { qos: 1, retain: true });
         }
       }).catch(function () { /* daqui a um minuto republica */ });
+  }
+  /* v87: republicação frequente do código nos primeiros instantes.
+     Antes era só ao conectar e a cada 50s: se a primeira publicação
+     retained se perdia/atrasava no servidor público, o código só
+     "acordava" na republicação seguinte (~30s percebidos). Agora, ao
+     criar/entrar/reconectar/abrir o convite, republica a cada 4s por
+     1 minuto e depois volta ao ritmo calmo de 50s — sem spam depois. */
+  function republicarCodigoComFrequencia(relay, duracaoMs) {
+    if (!relay) return;
+    relay.codeFastUntil = Math.max(relay.codeFastUntil || 0,
+      Date.now() + (duracaoMs || 60000));
+    publishRoomCode(relay);
+    if (relay.codeFastTimer) return;
+    relay.codeFastTimer = setInterval(function () {
+      if (ui.relay !== relay || Date.now() > relay.codeFastUntil) {
+        clearInterval(relay.codeFastTimer);
+        relay.codeFastTimer = null;
+        return;
+      }
+      publishRoomCode(relay);
+    }, 4000);
   }
   /* Código antigo trocado pela setinha ↻: deixa aviso de revogado no
      retido dele, para quem digitar o antigo saber que foi trocado. */
@@ -2863,6 +2886,7 @@
         controller.client.subscribe(relay.topics.up, { qos: 1 });
         controller.client.subscribe(relay.topics.down, { qos: 1 });
         publishRoomCode(relay);
+        republicarCodigoComFrequencia(relay);
         if (ui.peer) {
           if (relay.joining) ui.peer.requestSync(true);
           else {
@@ -3057,7 +3081,7 @@
     ui.role = 'peer';
     ui.peer.joined = true;
     ui.peer.announcePresence();
-    publishRoomCode(relay);
+    republicarCodigoComFrequencia(relay);
     closeModal();
     requestWakeLock();
     toast('Você entrou na sala!');
@@ -3251,6 +3275,9 @@
       ui.linkManual = false;
     }
     ui.conviteAberto = true;
+    /* abrir o convite é o momento de compartilhar: código fresco e
+       republicação frequente por um instante (v87) */
+    if (!manter) republicarCodigoComFrequencia(ui.relay, 30000);
     openModal('<h2>Convite para a sala</h2>' +
       (ui.relayStatus === 'conectado' ? '' :
         '<p class="legenda">Conectando… quem digitar o código entra ' +
@@ -3367,12 +3394,12 @@
         return;
       }
       relay.codePronto = true;
-      publishRoomCode(relay);
+      republicarCodigoComFrequencia(relay);
       if (ui.view) render();
     }).catch(function () {
       if (ui.relay === relay) {
         relay.codePronto = true;
-        publishRoomCode(relay);
+        republicarCodigoComFrequencia(relay);
       }
     });
   }
@@ -3400,13 +3427,47 @@
       return;
     }
     saveName(); // guarda o nome digitado, se houver
-    openModal('<h2>Procurando a sala…</h2>' +
-      '<p class="legenda">Código <strong>' + esc(code) + '</strong>. ' +
-      'Um instante.</p>' +
-      '<button class="botao fantasma" data-action="cancelar-busca-codigo">' +
-      'Cancelar</button>');
-    findCodeCandidates(code).then(function (resultado) {
-      if (resultado === 'cancelado') return;
+    /* v87: se o código acabou de ser criado, a publicação dele pode
+       levar alguns segundos para aparecer no servidor — em vez de
+       dizer "não achei" de primeira, repete a busca automaticamente
+       por até ~18s, com espera clara e cancelável. Achou (uma sala,
+       colisão ou revogado), resolve na hora como antes. */
+    var busca = { cancelada: false };
+    ui.buscaCodigo = busca;
+    var limite = Date.now() + 18000;
+    var tentativa = 0;
+    function mostrarProcurando() {
+      openModal('<h2>Procurando a sala…</h2>' +
+        '<p class="legenda">Código <strong>' + esc(code) + '</strong>. ' +
+        (tentativa === 0
+          ? 'Um instante.'
+          : 'Ainda procurando — se o código acabou de ser criado, ' +
+            'ele pode levar alguns segundos para funcionar.') + '</p>' +
+        '<button class="botao fantasma" data-action="cancelar-busca-codigo">' +
+        'Cancelar</button>');
+    }
+    function tentar() {
+      if (busca.cancelada) return;
+      mostrarProcurando();
+      tentativa++;
+      findCodeCandidates(code, 6000).then(function (resultado) {
+        if (busca.cancelada || resultado === 'cancelado') return;
+        if (!resultado.revogado && !resultado.salas.length &&
+            Date.now() < limite) {
+          setTimeout(tentar, 800);
+          return;
+        }
+        resolverBuscaCodigo(code, resultado);
+      }).catch(function () {
+        if (busca.cancelada) return;
+        if (Date.now() < limite) { setTimeout(tentar, 800); return; }
+        toast('Não achei sala com esse código. Confira as letras e tente de novo.');
+        closeModal();
+      });
+    }
+    tentar();
+  }
+  function resolverBuscaCodigo(code, resultado) {
       if (resultado.revogado) {
         openModal('<h2>Esse código foi trocado</h2>' +
           '<p class="legenda">Quem está na sala gerou um código novo e ' +
@@ -3451,10 +3512,6 @@
         return;
       }
       acceptInvite(resultado.salas[0].invite, code);
-    }).catch(function () {
-      toast('Não achei sala com esse código. Confira as letras e tente de novo.');
-      closeModal();
-    });
   }
   function codeEntryHtml() {
     return '<div class="codigo-entrada">' +
@@ -3566,7 +3623,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 86</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 87</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3624,7 +3681,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 86</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 87</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4810,7 +4867,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 86</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 87</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5454,6 +5511,85 @@
       '%"></span></span></div>';
   }
 
+  /* v87: ao comprar 2, as cartas aparecem primeiro em cima do
+     baralho (viradas) e vão para o centro, uma ao lado da outra,
+     virando no caminho — rápido (~0,45s), como no vídeo. São clones
+     por cima (pointer-events: none): as cartas de verdade já estão
+     no lugar, tocáveis, então tocar rápido não trava nem atrasa a
+     escolha; escolher na hora remove os clones. Sem animação se a
+     pessoa prefere movimento reduzido. */
+  function limparClonesCompra() {
+    (ui.compraClones || []).forEach(function (c) {
+      if (c.parentNode) c.parentNode.removeChild(c);
+    });
+    ui.compraClones = null;
+    document.querySelectorAll('.compradas .carta-botao.animando-compra')
+      .forEach(function (el) { el.classList.remove('animando-compra'); });
+  }
+  function animarCompraSeRecente(view) {
+    var origem = ui.compraOrigem;
+    if (ui.compraClones &&
+        (ui.keepChoice != null || !view.pendingDraw.length ||
+         view.turnPhase !== 'keep')) {
+      limparClonesCompra();
+    }
+    if (!origem) return;
+    ui.compraOrigem = null;
+    if (Date.now() - origem.at > 2000) return;
+    if (view.turnPhase !== 'keep' || !view.pendingDraw.length) return;
+    if (window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var botoes = Array.prototype.slice.call(
+      document.querySelectorAll(
+        '.compradas .carta-botao[data-action="escolher-fica"]'));
+    if (!botoes.length) return;
+    limparClonesCompra();
+    ui.compraClones = botoes.map(function (botao, i) {
+      var destino = botao.getBoundingClientRect();
+      var img = botao.querySelector('img');
+      botao.classList.add('animando-compra');
+      var clone = document.createElement('div');
+      clone.className = 'compra-clone';
+      clone.style.left = destino.left + 'px';
+      clone.style.top = destino.top + 'px';
+      clone.style.width = destino.width + 'px';
+      clone.style.height = destino.height + 'px';
+      var verso = document.createElement('img');
+      verso.src = VERSO_CARTA_IMG;
+      verso.className = 'compra-clone-face compra-clone-verso';
+      verso.alt = '';
+      var frente = document.createElement('img');
+      frente.src = img ? img.src : '';
+      frente.className = 'compra-clone-face compra-clone-frente';
+      frente.alt = '';
+      clone.appendChild(verso);
+      clone.appendChild(frente);
+      document.body.appendChild(clone);
+      var dx = (origem.left + origem.width / 2) -
+        (destino.left + destino.width / 2) + (i === 0 ? -6 : 6);
+      var dy = (origem.top + origem.height / 2) -
+        (destino.top + destino.height / 2);
+      var escala = Math.max(0.5, Math.min(1,
+        origem.width / Math.max(1, destino.width)));
+      if (clone.animate) {
+        clone.animate([
+          { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' +
+              escala + ') rotateY(180deg) rotate(' +
+              (i === 0 ? -3 : 3) + 'deg)', opacity: 1 },
+          { transform: 'translate(' + (dx * 0.45) + 'px,' +
+              (dy * 0.45 - 14) + 'px) scale(' +
+              ((escala + 1) / 2) + ') rotateY(90deg) rotate(0deg)',
+            opacity: 1, offset: 0.55 },
+          { transform: 'translate(0,0) scale(1) rotateY(0deg) ' +
+              'rotate(0deg)', opacity: 1 }
+        ], { duration: 450, easing: 'cubic-bezier(.2,.9,.25,1.05)',
+             fill: 'forwards' });
+      }
+      return clone;
+    });
+    setTimeout(limparClonesCompra, 520);
+  }
+
   function renderGame() {
     /* v63: a mesa NÃO muda de tamanho com a mão aberta — as cartas e
        o bloco da mesa ficam sempre do mesmo tamanho e o bloco da mão
@@ -5782,17 +5918,7 @@
           'cima ou toque') + '">' +
       '<span class="mao-alca-pilula" aria-hidden="true"></span></button>' +
       duoSuggestionHtml(view, myTurn) +
-      '<div class="mao-topo"><strong>Sua mão</strong>' +
-      /* v36: os pontos são tocáveis — abrem o resumo de onde eles vêm
-         (o bloco expansível que ficava na mesa saiu, liberando espaço) */
-      '<button class="mao-pontos" data-action="ver-pontos" ' +
-      'title="Toque para ver de onde vêm seus pontos" ' +
-      'aria-expanded="' + (ui.pontosAberto ? 'true' : 'false') + '" ' +
-      'aria-label="Seus pontos: toque para ver de onde vêm">' +
-      /* v76: só a pontuação fora — o "faltam X / já pode encerrar"
-         fica só dentro do balão de pontos */
-      view.yourPoints + ' pts' +
-      ' <span aria-hidden="true">ⓘ</span></button></div>';
+      '<div class="mao-topo"><strong>Sua mão</strong></div>';
     /* v35: baixadas e mão numa fileira só, alinhadas pela base, sem
        rótulo "Baixadas:" — as baixadas menores já se distinguem. A
        fileira rola na horizontal quando há muitas cartas.
@@ -5903,6 +6029,19 @@
         '</div>';
     } else {
       html += '<p class="legenda mao-vazia">Nenhuma carta na mão.</p>';
+    }
+    /* v87: pontos embaixo das cartas da mão, como no vídeo — pílula
+       dourada bem pequena, centralizada, só quando há ponto: com
+       zero, nada aparece e nenhum espaço é ocupado. Tocar abre o
+       balão de explicação logo acima (pontosBalaoHtml). O respiro
+       para a barra de endereço do Safari fica no padding inferior
+       do bloco, com env(safe-area-inset-bottom). */
+    if (view.yourPoints > 0) {
+      html += '<button class="mao-pontos" data-action="ver-pontos" ' +
+        'title="Toque para ver de onde vêm seus pontos" ' +
+        'aria-expanded="' + (ui.pontosAberto ? 'true' : 'false') + '" ' +
+        'aria-label="Seus pontos: toque para ver de onde vêm">' +
+        view.yourPoints + ' pts <span aria-hidden="true">ⓘ</span></button>';
     }
     if (embaralhandoNaMao) {
       html += '<div class="acoes mao-acoes">' +
@@ -6050,6 +6189,8 @@
        guardada era de outra orientação: volta para as linhas que
        têm carta, sem passar do cabeçalho e sem linha vazia. A
        descida após 8s (v60) continua valendo para o resto. */
+    /* v87: animação da compra (só a própria, recém-comprada) */
+    animarCompraSeRecente(view);
     if (ui.maoExpandida) ajustarMaoAoTeto();
     /* v60: mão expandida sem espera correndo (ex.: voltou à mesa com
        ela aberta) ganha a espera de 8s; redesenho com espera já
@@ -6192,7 +6333,7 @@
      acompanha os pontos se eles mudarem com ele aberto (o renderGame
      redesenha o balão junto). Na vez dele ou fora dela. */
   function pontosBalaoHtml(view) {
-    if (!ui.pontosAberto) return '';
+    if (!ui.pontosAberto || view.yourPoints <= 0) return '';
     var faltam = Math.max(0, 7 - view.yourPoints);
     var corpo = view.yourBreakdown.length
       ? '<ul class="pontos-balao-itens">' + view.yourBreakdown.map(
@@ -6476,8 +6617,10 @@
         '<span class="tela-vazia"></span>' +
         cardImg(41, 'tela-carta') + '</span>',
         'Comprar do monte',
-        'Toque no baralho (o barquinho): as 2 cartas aparecem no meio ' +
-        'da tela, com as pilhas e a sua mão ainda visíveis. Toque na ' +
+        'Toque no baralho (o barquinho) — ele afunda de leve ao ' +
+        'tocar, igual a qualquer carta: as 2 cartas saem de cima do ' +
+        'baralho e vão para o meio da tela, uma ao lado da outra, ' +
+        'com as pilhas e a sua mão ainda visíveis. Toque na ' +
         'que fica com você (ou arraste ela para a mão): ela já aparece ' +
         'na sua mão de forma <strong>tracejada</strong> — colocada ali, ' +
         'mas ainda não decidida de vez — e o lugar dela nas compradas ' +
@@ -6556,8 +6699,11 @@
         '<span class="tela-balao">Dupla +1<br>Pinguins +3<br>' +
         'Sereia +3</span>',
         'Ver de onde vêm seus pontos',
-        'Toque nos seus pontos, ali na barra da sua mão: abre um ' +
-        'balãozinho com o resumo item a item dos seus pontos atuais. A ' +
+        'Seus pontos aparecem numa <strong>pílula dourada ' +
+        'pequenininha embaixo das cartas da sua mão</strong> — só ' +
+        'quando você já tem ponto; com zero, não aparece nada. Toque ' +
+        'nela: abre um balãozinho logo acima, com o resumo item a ' +
+        'item dos seus pontos atuais. A ' +
         'última carta que você juntou à mão fica com um <strong>anel ' +
         'dourado</strong> em volta.') +
       telaPassoHtml(
@@ -7564,6 +7710,40 @@
   }
   document.addEventListener('pointerup', fimArrasto);
   document.addEventListener('pointercancel', fimArrasto);
+
+  /* v87: efeito de toque nas cartas e no baralho — a carta afunda de
+     leve (escala/sombra/contorno dourado, classe .tocada) e o aparelho
+     vibra rapidinho onde dá (Android; no iPhone a página não vibra).
+     Só visual: não dispara ação, não cancela contagem (quem cancela
+     continua sendo o toque na tela) e some ao arrastar ou soltar. */
+  var toqueCarta = null;
+  document.addEventListener('pointerdown', function (ev) {
+    if (!ev.target.closest) return;
+    var el = ev.target.closest('.carta-botao');
+    if (!el || el.disabled) return;
+    el.classList.add('tocada');
+    toqueCarta = { el: el, pointerId: ev.pointerId,
+      startX: ev.clientX, startY: ev.clientY };
+    if (navigator.vibrate) {
+      try { navigator.vibrate(12); } catch (e) { /* ok */ }
+    }
+  }, true);
+  document.addEventListener('pointermove', function (ev) {
+    if (!toqueCarta || ev.pointerId !== toqueCarta.pointerId) return;
+    var dx = ev.clientX - toqueCarta.startX;
+    var dy = ev.clientY - toqueCarta.startY;
+    if (dx * dx + dy * dy > 100) { // virou arrasto: efeito sai
+      toqueCarta.el.classList.remove('tocada');
+      toqueCarta = null;
+    }
+  }, true);
+  function fimToqueCarta(ev) {
+    if (!toqueCarta || ev.pointerId !== toqueCarta.pointerId) return;
+    toqueCarta.el.classList.remove('tocada');
+    toqueCarta = null;
+  }
+  document.addEventListener('pointerup', fimToqueCarta, true);
+  document.addEventListener('pointercancel', fimToqueCarta, true);
   document.addEventListener('contextmenu', function (ev) {
     if (ev.target.closest &&
         ev.target.closest('[data-longpress-pile], [data-longpress-card]')) {
@@ -7635,7 +7815,7 @@
   /* ---------- eventos ---------- */
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) return;
-    publishRoomCode(ui.relay);
+    republicarCodigoComFrequencia(ui.relay, 30000);
     /* v82: voltou para a aba depois dos 2 minutos esperando
        decidir: a contagem final de 3s começa agora */
     if (ui.view && ui.declararEspera) render();
@@ -7898,6 +8078,7 @@
         break;
       }
       case 'cancelar-busca-codigo':
+        if (ui.buscaCodigo) ui.buscaCodigo.cancelada = true;
         cancelCodeLookup();
         closeModal();
         break;
@@ -7999,7 +8180,19 @@
           doAction({ type: 'takeDiscard', pile: Number(pile) });
         }
         break;
-      case 'comprar-duas': doAction({ type: 'drawTwo' }); break;
+      case 'comprar-duas': {
+        /* v87: guarda onde o baralho está para as 2 cartas saírem de
+           cima dele e irem ao centro (animação no renderGame) */
+        var baralhoEl = el.getBoundingClientRect
+          ? el.getBoundingClientRect() : null;
+        ui.compraOrigem = baralhoEl
+          ? { left: baralhoEl.left, top: baralhoEl.top,
+              width: baralhoEl.width, height: baralhoEl.height,
+              at: Date.now() }
+          : null;
+        doAction({ type: 'drawTwo' });
+        break;
+      }
       case 'ampliar-recente': {
         /* miniatura da faixinha: carta grande + o que aconteceu */
         var cartaRecente = Number(id);

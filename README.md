@@ -47,9 +47,10 @@ cifrado. Precisa de **internet nos dispositivos**.
    partida salva, o bloco dela é o **primeiro da tela inicial**, no topo,
    antes de “Criar uma sala” / “Entrar numa sala”.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
-   partida”**. Na primeira rodada quem começa é quem criou a sala; nas
+   partida”** (com 1 só jogador, ou alguém desconectado, o botão fica
+   claramente desativado, cinza). Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **86**; quem estiver numa versão antiga
+   anterior. A versão atual é a **87**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -91,10 +92,19 @@ cifrado. Precisa de **internet nos dispositivos**.
   pilhas, e arrastar para baixo volta a eles. Com o dedo encostado na tela, mesmo parado, ele não
   abaixa: os 8 segundos contam a partir de soltar o dedo, e tocar
   durante a descida interrompe. Girar/redimensionar a tela recomeça
-  a espera (se passar a sobrepor, vale a mesma regra a partir daí). Tocando nos **pontos** da barra da mão
-  ("2 pts ⓘ") abre um balãozinho compacto logo
-  acima da barra da mão, com o resumo de **onde vêm os seus pontos**
-  atuais, item a item; fecha tocando fora ou de novo nos pontos.
+  a espera (se passar a sobrepor, vale a mesma regra a partir daí). Os **pontos** aparecem numa **pílula dourada bem pequena embaixo
+  das cartas da mão** (versão 87), só quando há ponto — com zero,
+  nada aparece; o respiro inferior usa a área segura do aparelho
+  para a barra de endereço do Safari do iPhone não escondê-la.
+  Tocando nela abre um balãozinho compacto logo acima, com o resumo
+  de **onde vêm os seus pontos** atuais, item a item; fecha tocando
+  fora ou de novo nos pontos.
+- **Tocar numa carta ou no baralho** faz ela afundar de leve
+  (escala/sombra/contorno dourado) com leve vibração onde o aparelho
+  permite (Android; a página no iPhone não vibra) — some ao arrastar
+  ou soltar. **Comprar 2** mostra as cartas saindo de cima do
+  baralho e indo ao centro, uma ao lado da outra, virando no
+  caminho, rápido (~0,45s) e sem travar a escolha (versão 87).
 - Os **jogadores ficam escondidos** durante a partida: a palavra
   apagada **Jogadores** no bloco da rodada abre uma **janelinha
   resumida** (cor, nome, lequezinho com a quantidade de cartas, selo
@@ -328,7 +338,13 @@ cifrado. Precisa de **internet nos dispositivos**.
   servidor público cifrado com chave derivada do próprio código
   (PBKDF2 + AES-GCM), num tópico derivado do hash do código — o código e
   o segredo não aparecem em claro. Quem está na sala **republica o
-  convite retido a cada minuto** (antes era só na conexão, e o código
+  convite retido a cada 50 segundos** — e, nos primeiros instantes
+  (criar/entrar/reconectar/abrir o convite), **a cada 4 segundos por
+  1 minuto**, para o código funcionar quase na hora (versão 87;
+  antes, se a primeira publicação se perdia no servidor, o código
+  levava ~30s). Quem entra pelo código e não acha de primeira tem a
+  busca repetida automaticamente por até ~18 segundos. Antes era só
+  na conexão, e o código
   podia morrer com a sala viva se o servidor derrubasse o retido, outra
   sala com o mesmo código sobrescrevesse ou alguém apagasse achando que
   era o último). Como 3 caracteres podem colidir entre duas salas, quem

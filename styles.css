@@ -211,6 +211,25 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 .carta-botao {
   background: none; border: none; padding: 0; cursor: pointer;
   border-radius: 10px; text-align: center;
+  -webkit-tap-highlight-color: transparent;
+}
+.carta-botao .carta { transition: transform 0.12s ease, box-shadow 0.12s ease; }
+/* v87: efeito de toque — a carta afunda de leve ao encostar o dedo
+   (escala, sombra menor, contorno dourado breve), como na prévia;
+   some ao arrastar ou soltar (classe .tocada no app.js) */
+.carta-botao.tocada .carta {
+  transform: scale(0.93) translateY(2px);
+  box-shadow: 0 1px 3px rgba(13, 42, 64, 0.4),
+    0 0 0 3px var(--dourado);
+}
+.carta-botao.selecionada.tocada .carta {
+  transform: translateY(-4px) scale(0.95);
+}
+.compradas .carta-botao.esperando.tocada {
+  transform: translateY(-10px) scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  .carta-botao .carta { transition: none; }
 }
 .carta-botao:disabled { cursor: default; opacity: 0.92; }
 .mao-carta { width: min(21vw, 92px); box-shadow: var(--sombra); }
@@ -383,6 +402,21 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 .compradas .grande-carta { width: min(34vw, 148px); }
 .compradas-dica { margin: 0.6rem 0 0.1rem; }
 .compradas .acoes { justify-content: center; }
+/* v87: clones da animação de comprar — saem de cima do baralho e vão
+   ao centro virando; por cima de tudo, sem capturar toque (as cartas
+   de verdade já estão no lugar e tocáveis) */
+.compra-clone {
+  position: fixed; z-index: 45; pointer-events: none;
+  transform-style: preserve-3d; perspective: 700px;
+}
+.compra-clone-face {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: contain; border-radius: 8px;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  box-shadow: 0 14px 30px rgba(13, 42, 64, 0.45);
+}
+.compra-clone-verso { transform: rotateY(180deg); background: #062640; }
+.compradas .carta-botao.animando-compra { opacity: 0; }
 /* v46: lugar vazio da carta escolhida — espaço reservado, sem carta,
    só o contorno tracejado, para ficar claro que falta dar destino à
    outra; tocar nele desfaz a escolha */
@@ -445,7 +479,10 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   background: var(--mao-fundo); border-top: 2px solid var(--borda);
   border-radius: 16px 16px 0 0;
   box-shadow: var(--mao-sombra);
-  padding: 0.55rem 0.8rem calc(0.6rem + env(safe-area-inset-bottom));
+  /* v87: respiro inferior com a área segura do aparelho — a barra de
+     endereço do Safari do iPhone (embaixo) nunca esconde a pílula de
+     pontos, que agora mora embaixo das cartas */
+  padding: 0.55rem 0.8rem calc(0.75rem + env(safe-area-inset-bottom));
 }
 .mao-topo {
   display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem;
@@ -453,22 +490,28 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
      vertical é do bloco, não da rolagem da página */
   touch-action: none;
 }
-/* v36: pontos da barra da mão tocáveis (abrem o resumo de onde vêm);
-   indicação discreta — sublinhado pontilhado e ⓘ — sem virar botão
-   chamativo; alvo de toque confortável pelo padding */
+/* v87: pontos embaixo das cartas da mão, como no vídeo — pílula
+   dourada bem pequena (ele pediu menor duas vezes na prévia),
+   centralizada, só aparece com ponto > 0. Toque abre o balão de
+   explicação logo acima. Alvo de toque um pouco maior que o desenho
+   pelo respiro invisível em volta, sem ocupar espaço no layout. */
 .mao-pontos {
-  color: var(--azul-escuro); font-weight: 600; font-size: 0.92rem;
-  background: none; border: none; font-family: inherit; cursor: pointer;
-  padding: 0.45rem 0.3rem; margin: -0.45rem -0.3rem;
-  text-decoration: underline dotted; text-underline-offset: 3px;
+  display: block; width: max-content; margin: 0.3rem auto 0.1rem;
+  background: #f2c14e; color: #3a2a00; border: none; border-radius: 999px;
+  font-family: inherit; font-weight: 800; font-size: 11.5px;
+  line-height: 1.5; padding: 1px 9px; cursor: pointer;
+  box-shadow: 0 1px 4px rgba(13, 42, 64, 0.35);
   -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s ease;
 }
-.mao-pontos:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; border-radius: 6px; }
+.mao-pontos:active { transform: scale(0.92); }
+.mao-pontos:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; }
 /* v37: resumo dos pontos em balãozinho compacto ancorado logo acima da
    barra da mão, perto dos pontos tocados (canto direito) — sem cobrir as
    cartas nem os botões da mão, nos dois temas e tamanhos de tela. */
 .pontos-balao {
-  position: absolute; right: 0.8rem; bottom: calc(100% + 10px); z-index: 30;
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: calc(100% + 10px); z-index: 30;
   width: max-content; max-width: min(320px, calc(100vw - 1.6rem));
   max-height: min(42vh, 340px); overflow-y: auto;
   background: var(--cartao); color: var(--texto);
@@ -478,7 +521,7 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   text-align: left;
 }
 .pontos-balao::after {
-  content: ''; position: absolute; right: 1.6rem; bottom: -7px;
+  content: ''; position: absolute; left: 50%; margin-left: -6px; bottom: -7px;
   width: 12px; height: 12px; background: var(--cartao);
   border-right: 1.5px solid var(--dourado);
   border-bottom: 1.5px solid var(--dourado);
@@ -778,7 +821,7 @@ body.arrastando { overflow: hidden; }
   }
   .mao-rolavel { gap: 0.7rem; justify-content: safe center; }
   .mao-rolavel .mao-carta { width: min(13vw, 108px); }
-  .mao-pontos { font-size: 1rem; }
+  .mao-pontos { font-size: 12.5px; }
   .mini { width: 52px; }
   .mao-acoes .botao.pequeno { padding: 0.65rem 1.1rem; font-size: 1.02rem; }
   .sugestao-dupla { font-size: 1.02rem; padding: 0.6rem 0.8rem; }
@@ -918,6 +961,16 @@ h1, h2 { color: var(--azul-escuro); }
    para "Criar sala" e "Entrar com link ou QR Code". No claro, branco
    sobre #1e8a5a dá 4,34:1 nos dois. */
 :root[data-tema="escuro"] .botao.grande { background: #1c7a4d; }
+/* v87: botão grande desativado tem cara de desativado — antes a regra
+   do verde (mesma especificidade, mais abaixo) pintava por cima do
+   cinza de :disabled e "Começar partida" parecia ativado com 1 só
+   jogador na sala. Vale nos dois temas, sem destaque nenhum. */
+.botao.grande:disabled,
+:root[data-tema="escuro"] .botao.grande:disabled {
+  background: var(--desabilitado); color: rgba(255, 255, 255, 0.75);
+  cursor: default; box-shadow: none; filter: saturate(0.4);
+}
+.botao.grande:disabled:active { filter: saturate(0.4); }
 .codigo-sala-destaque {
   background: var(--dourado-fundo); border: 2px dashed var(--dourado);
   border-radius: 14px; padding: 0.6rem 0.8rem; margin-bottom: 0.6rem;
@@ -1412,9 +1465,10 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   border-radius: 999px; padding: 0.3rem 0.85rem; font-size: 0.9rem;
 }
 .tela-pontos {
-  border: 1.5px dashed var(--azul); color: var(--azul-escuro);
-  border-radius: 999px; padding: 0.35rem 0.7rem; font-weight: 700;
-  font-size: 0.85rem; text-align: center;
+  background: #f2c14e; color: #3a2a00;
+  border-radius: 999px; padding: 1px 9px; font-weight: 800;
+  font-size: 11.5px; line-height: 1.5; text-align: center;
+  box-shadow: 0 1px 4px rgba(13, 42, 64, 0.35);
 }
 .tela-balao {
   background: var(--cartao); border: 1.5px solid var(--borda);
