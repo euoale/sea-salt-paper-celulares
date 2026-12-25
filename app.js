@@ -240,8 +240,9 @@
      o próximo joga e troca quando ele faz a primeira ação.
      Linha curta e pública: nunca revela carta comprada/roubada.
      cards[0] guarda o(s) id(s) da carta pública dessa ação (descarte
-     visível, carta pega da pilha, dupla baixada) para a miniatura na
-     faixinha; carta escondida (comprada e mantida, roubada) nunca entra. */
+     visível, topo pego da pilha, dupla baixada) para a miniatura na
+     faixinha; carta escondida (comprada e mantida, roubada, pega com
+     caranguejos) nunca entra. */
   function recent(state, player, line, cardId) {
     state.recentActions = {
       playerId: player.id,
@@ -729,7 +730,9 @@
         player.hand.push(cardId);
         state.pendingEffect = null;
         state.lastDraw = null;
-        recent(state, player, 'pegou uma carta do descarte ' + (pile + 1), cardId);
+        /* carta pega com caranguejos é escondida: a faixinha não mostra
+           miniatura dela para ninguém (regra: pegar sem mostrar) */
+        recent(state, player, 'pegou uma carta do descarte ' + (pile + 1));
         log(state, player.name + ' pegou uma carta do descarte ' + (pile + 1) + '.');
         checkMermaids(state, player);
         return OK;
@@ -816,6 +819,9 @@
     if (!ra || !Array.isArray(ra.lines) || !ra.lines.length) return null;
     var i = ra.lines.length - 1;
     var card = Array.isArray(ra.cards) ? ra.cards[i] : null;
+    /* salva antiga guardava a carta pega com caranguejos na faixinha;
+       ela é escondida e não aparece para ninguém */
+    if (/^pegou uma carta do descarte/.test(ra.lines[i])) card = null;
     return {
       playerId: ra.playerId,
       name: (findPlayer(state, ra.playerId) || {}).name || '?',
@@ -970,9 +976,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=27 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=28 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=27#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=28#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1163,6 +1169,8 @@
       var ultima = copy.recentActions.lines.length - 1;
       var cartaUltima = Array.isArray(copy.recentActions.cards)
         ? copy.recentActions.cards[ultima] : null;
+      if (/^pegou uma carta do descarte/.test(
+          copy.recentActions.lines[ultima])) cartaUltima = null;
       copy.recentActions.lines = [copy.recentActions.lines[ultima]];
       copy.recentActions.cards = [cartaUltima == null ? null : cartaUltima];
     }
@@ -1484,7 +1492,11 @@
     corInicialManual: false,
     /* placar por rodada escondido por padrão; botão "Placar" mostra/esconde
        (só interface, não replicado nem guardado) */
-    placarAberto: false
+    placarAberto: false,
+    /* pilha escolhida para consultar no efeito caranguejo (só interface,
+       não replicado): só ela abre inteira; a outra continua só com o
+       topo visível, como manda a regra */
+    crabPile: null
   };
   try {
     var corGuardada = localStorage.getItem('ssp-cor');
@@ -2001,14 +2013,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 27.');
+            'recarregar a página — todos precisam estar na versão 28.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 27).' }).then(function (t) {
+                'entrar na sala (versão 28).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2249,7 +2261,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 27 — versões antigas não entram na mesma partida.</p>' +
+              'versão 28 — versões antigas não entram na mesma partida.</p>' +
               '<button class="botao" data-action="voltar-inicio">Voltar ao início</button>');
             void joining;
           }
@@ -2631,7 +2643,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 27</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 28</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -2681,7 +2693,7 @@
       '<button class="botao grande secundario" data-action="entrar-sala">Entrar numa sala</button>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
       '</section>' + continueHtml +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 27</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 28</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -2753,7 +2765,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 27</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 28</p>';
     showQr(inviteLink());
   }
 
@@ -2772,7 +2784,8 @@
     if (!myTurn) return '';
     if (view.pendingEffect) {
       return view.pendingEffect.kind === 'crab'
-        ? 'Dupla de caranguejos: segure numa pilha e escolha a carta que quer pegar.'
+        ? 'Dupla de caranguejos: segure numa pilha e toque em “Consultar ' +
+          'esta pilha” — só ela abre para você escolher a carta, sem mostrar.'
         : 'Tubarão + nadador: escolha de quem roubar uma carta.';
     }
     if (view.turnPhase === 'draw') {
@@ -2884,8 +2897,8 @@
 
   /* Borda da tela brilha duas vezes quando a vez chega ao jogador. */
   /* Faixinha da última ação: uma única entrada, referente só à ação mais
-     recente. Quando a carta dela foi pública (descarte visível, pega da
-     pilha, dupla baixada), a miniatura bem pequena aparece ao lado — tocar
+     recente. Quando a carta dela foi pública (descarte visível, topo pego
+     da pilha, dupla baixada), a miniatura bem pequena aparece ao lado — tocar
      amplia e mostra o que aconteceu. Carta escondida nunca aparece aqui,
      e ação anterior não fica como resíduo. */
   function recentesHtml(view) {
@@ -2940,6 +2953,10 @@
     ui.wasMyTurn = myTurn;
     ui.wasTurnPhase = view.turnPhase;
     ui.wasRound = view.round;
+
+    /* fora do meu efeito caranguejo, nenhuma pilha fica "consultável" */
+    if (!(myTurn && view.pendingEffect &&
+        view.pendingEffect.kind === 'crab')) ui.crabPile = null;
 
     var html = '';
 
@@ -3168,7 +3185,7 @@
     }
 
     html += '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 27</p>' +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 28</p>' +
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
          vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';
@@ -3258,7 +3275,8 @@
   function cardActionText(id) {
     switch (cardType(id)) {
       case 'caranguejo':
-        return 'Caranguejo — dupla: pegue qualquer carta de um descarte.';
+        return 'Caranguejo — dupla: escolha um descarte, consulte só ele ' +
+          'e pegue qualquer carta, sem mostrar aos outros.';
       case 'barco':
         return 'Barco — dupla: jogue outra vez.';
       case 'peixe':
@@ -3300,38 +3318,55 @@
       '</div>');
   }
 
-  /* Segurar numa pilha: carta ampliada na frente da tela, com nome e ação;
-     as demais cartas da pilha ficam em fileira tocável para ampliar cada
-     uma. No efeito caranguejo, "Pegar esta carta" escolhe a ampliada. */
+  /* Segurar numa pilha: só a carta do topo ampliada, com nome e ação —
+     não é permitido olhar as pilhas de descarte. Exceção, a dupla de
+     caranguejos: o jogador escolhe UMA pilha ("Consultar esta pilha") e
+     só então vê as cartas dela, em fileira tocável, para pegar uma sem
+     mostrar; a outra pilha continua só com o topo visível. Fechar sem
+     pegar e segurar de novo reabre a mesma pilha escolhida. */
   function openPileZoom(pile, cardId) {
     var view = ui.view;
     if (!view) return;
     var cards = view.discards[pile];
     if (!cards.length) return;
-    var shown = cards.indexOf(cardId) !== -1 ? cardId : cards[cards.length - 1];
-    var crabPicking = view.currentId === view.youId && view.pendingEffect &&
+    var top = cards[cards.length - 1];
+    var crabMine = view.currentId === view.youId && view.pendingEffect &&
       view.pendingEffect.kind === 'crab' && view.phase === 'playing';
-    var fileira = cards.slice().reverse().map(function (id, idx) {
+    var consultando = crabMine && ui.crabPile === pile;
+    var shown = consultando && cards.indexOf(cardId) !== -1 ? cardId : top;
+    var fileira = consultando ? cards.slice().reverse().map(function (id, idx) {
       return '<button class="carta-botao pilha-fileira-carta' +
         (id === shown ? ' selecionada' : '') +
         '" data-action="ampliar-carta-pilha" data-pile="' + pile +
         '" data-id="' + id + '" aria-label="' + esc(cardLabel(id)) +
         (idx === 0 ? ' (topo)' : '') + '">' +
         cardImg(id, 'mini-carta') + '</button>';
-    }).join('');
+    }).join('') : '';
+    var acao = '';
+    if (consultando) {
+      acao = '<button class="botao grande" data-action="pegar-crab" data-pile="' +
+        pile + '" data-id="' + shown + '">Pegar esta carta</button>' +
+        (cards.length > 1
+          ? '<p class="legenda pilha-fileira-titulo">Pilha ' + (pile + 1) +
+            ' · ' + cards.length + ' cartas — toque numa carta para ampliar. ' +
+            'O resto volta na mesma ordem e ninguém vê qual você pegou:</p>' +
+            '<div class="pilha-fileira">' + fileira + '</div>'
+          : '');
+    } else if (crabMine && ui.crabPile == null) {
+      acao = '<p class="legenda">Dupla de caranguejos: você pode consultar ' +
+        'uma pilha só, sem embaralhar, e pegar uma carta sem mostrar. ' +
+        'Escolhida a pilha, a outra continua fechada.</p>' +
+        '<button class="botao grande" data-action="consultar-pilha" ' +
+        'data-pile="' + pile + '">Consultar esta pilha</button>';
+    } else if (crabMine) {
+      acao = '<p class="legenda">Você já escolheu consultar a pilha ' +
+        (ui.crabPile + 1) + '; esta continua só com o topo visível.</p>';
+    }
     openModal('<div class="carta-ampliada" data-action="fechar-modal">' +
       cardImg(shown, 'ampliada-carta') +
       '<p class="carta-ampliada-nome">' + esc(cardLabel(shown)) + '</p>' +
       '<p class="carta-ampliada-acao">' + esc(cardActionText(shown)) + '</p>' +
-      (crabPicking
-        ? '<button class="botao grande" data-action="pegar-crab" data-pile="' +
-          pile + '" data-id="' + shown + '">Pegar esta carta</button>'
-        : '') +
-      (cards.length > 1
-        ? '<p class="legenda pilha-fileira-titulo">Pilha ' + (pile + 1) + ' · ' +
-          cards.length + ' cartas — toque numa carta para ampliar:</p>' +
-          '<div class="pilha-fileira">' + fileira + '</div>'
-        : '') +
+      acao +
       '</div>');
   }
 
@@ -3347,7 +3382,8 @@
       'pessoa, vocês trocam.</p>' +
       '<p><strong>Na mesa:</strong> sua mão fica sempre visível embaixo. Quando a ' +
       'borda da tela brilhar duas vezes, é a sua vez. Segure numa carta da ' +
-      'pilha ou da sua mão para ver ela grande e o que a dupla dela faz.</p>' +
+      'pilha ou da sua mão para ver ela grande e o que a dupla dela faz. ' +
+      'Não pode olhar as pilhas de descarte: só a carta do topo é visível.</p>' +
       '<p><strong>Na sua vez:</strong> arraste a carta de cima de um dos dois descartes ' +
       'para sua mão, ou toque no baralho para comprar 2: as duas cartas ficam em ' +
       'evidência na frente da mesa, toque na que fica com você e coloque a outra ' +
@@ -3363,8 +3399,9 @@
       'carta sobre a outra na sua mão — ou toque em duas — para baixar e usar o efeito. ' +
       'Se você tiver uma dupla, o jogo sugere usar o recurso numa faixa discreta acima ' +
       'da mão; “Agora não” dispensa o aviso nesta vez. ' +
-      'Caranguejos pegam qualquer carta de ' +
-      'um descarte; barcos dão outra vez na hora, sem apertar Finalizar ' +
+      'Caranguejos escolhem um descarte, consultam só ele sem embaralhar ' +
+      'e pegam qualquer carta, sem mostrar aos outros (o resto volta na ' +
+      'mesma ordem); barcos dão outra vez na hora, sem apertar Finalizar ' +
       'jogada; peixes compram 1 carta; tubarão + nadador ' +
       'rouba uma carta da mão de outro jogador.</p>' +
       '<p><strong>Pontos:</strong> coleções de conchas, polvos, pinguins e marinheiros; ' +
@@ -3875,6 +3912,11 @@
           if (k) ui.duoDismissed[k] = true;
         });
         render();
+        break;
+      case 'consultar-pilha':
+        /* escolhe a única pilha que o caranguejo pode consultar */
+        ui.crabPile = Number(pile);
+        openPileZoom(ui.crabPile);
         break;
       case 'pegar-crab':
         closeModal();

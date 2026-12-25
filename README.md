@@ -33,7 +33,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **27**; quem estiver numa versão antiga
+   anterior. A versão atual é a **28**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -60,10 +60,13 @@ cifrado. Precisa de **internet nos dispositivos**.
 - **Segure numa carta da pilha ou da sua mão** (também vale nas compradas
   em evidência e nas duplas baixadas) para ver ela grande na frente da
   tela, com
-  o nome (tipo e cor) e o que a dupla dela faz; as demais cartas da pilha
-  ficam em fileira tocável para ampliar cada uma. É assim também que, com a
-  dupla de caranguejos, se escolhe qual carta pegar do descarte
-  (“Pegar esta carta”). Não há mais botão “Ver” debaixo das pilhas.
+  o nome (tipo e cor) e o que a dupla dela faz. **Não pode olhar as
+  pilhas de descarte: só a carta do topo é visível.** A exceção é a dupla
+  de caranguejos: segure numa pilha e toque em “Consultar esta pilha” —
+  só aquela pilha abre inteira, em fileira tocável, para pegar uma carta
+  (“Pegar esta carta”) sem mostrar aos outros; a outra pilha continua só
+  com o topo visível e o resto volta na mesma ordem. Não há botão “Ver”
+  debaixo das pilhas.
 - **Conexão:** só uma **bolinha** no canto superior esquerdo — verde
   conectado, amarela pulsando reconectando, vermelha sem conexão. Tocando
   nela, o estado aparece rapidinho e some; sem texto permanente ocupando a
@@ -71,12 +74,12 @@ cifrado. Precisa de **internet nos dispositivos**.
 - **Última ação:** sem o “Registro” grande — uma faixinha perto do topo
   mostra uma única entrada, referente só à ação mais recente do último
   jogador (ex.: “Luciane: descartou na pilha 2”), até a próxima ação
-  substituí-la. Quando a carta dessa ação foi pública (descartada, pega
-  da pilha, dupla baixada), a **miniatura** dela aparece na faixinha;
+  substituí-la. Quando a carta dessa ação foi pública (descartada, topo
+  pego da pilha, dupla baixada), a **miniatura** dela aparece na faixinha;
   tocando, ela amplia mostrando qual carta foi e o que aconteceu. Ao
   trocar a escolha da compra, o descarte anterior sai da faixinha na
-  hora e só o novo descarte aparece. Carta comprada e mantida ou roubada
-  nunca aparece.
+  hora e só o novo descarte aparece. Carta comprada e mantida, roubada
+  ou pega com caranguejos nunca aparece.
 - **ÚLTIMA CHANCE declarada:** aviso bem visível no topo da mesa e uma
   **borda em volta de toda a tela** enquanto durar as últimas vezes.
 - **Placar por rodada:** tocar numa rodada abre de novo o **resumo de
@@ -108,7 +111,9 @@ cifrado. Precisa de **internet nos dispositivos**.
   para ela).
 - Depois, baixe quantas **duplas** quiser tocando em duas cartas da mão
   (cada dupla vale 1 ponto, baixada ou não):
-  - **Caranguejos:** pegue qualquer carta de um dos descartes.
+  - **Caranguejos:** escolha um descarte, consulte só ele sem embaralhar
+    e pegue qualquer carta, sem mostrar aos outros (o resto volta na
+    mesma ordem). Fora isso, não pode olhar as pilhas: só o topo é visível.
   - **Barcos:** jogue outra vez em seguida — a nova vez começa na hora
     de baixar a dupla, sem apertar “Finalizar jogada”.
   - **Peixes:** compre 1 carta do baralho.
