@@ -1437,7 +1437,8 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 }
 @media (max-width: 560px) {
   /* título + Convite + Placar: subtítulo sai, botões e título
-     encolhem e os textos ficam curtos (no app.js) para caber sem apertar */
+     encolhem para caber sem apertar; com o placar aberto o botão
+     diz "Esconder placar" (v137/item 155) e o título encolhe mais */
   .cabecalho { gap: 0.4rem; padding-left: 0.8rem; padding-right: 0.8rem; }
   .cabecalho:has(#convite-botao:not(.oculta)) .cabecalho-sub,
   .cabecalho:has(#placar-botao:not(.oculta)) .cabecalho-sub { display: none; }
@@ -1448,6 +1449,22 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   .cabecalho:has(#convite-botao:not(.oculta)) .cabecalho-botao,
   .cabecalho:has(#placar-botao:not(.oculta)) .cabecalho-botao {
     padding: 0.3rem 0.55rem; font-size: 0.8rem;
+  }
+  .cabecalho-botao { white-space: nowrap; }
+  .cabecalho:has(#placar-botao.ativo) .cabecalho-titulo {
+    font-size: 0.92rem; min-width: 0;
+  }
+  .cabecalho:has(#placar-botao.ativo) .cabecalho-botao {
+    padding: 0.3rem 0.45rem; font-size: 0.76rem;
+  }
+}
+@media (max-width: 360px) {
+  /* celular bem estreito com o placar aberto: encolhe mais um pouco
+     para "Esconder placar" caber numa linha só */
+  .cabecalho:has(#placar-botao.ativo) { gap: 0.3rem; }
+  .cabecalho:has(#placar-botao.ativo) .cabecalho-titulo { font-size: 0.84rem; }
+  .cabecalho:has(#placar-botao.ativo) .cabecalho-botao {
+    padding: 0.28rem 0.38rem; font-size: 0.72rem;
   }
 }
 .placar tr.rodada-clicavel { cursor: pointer; }

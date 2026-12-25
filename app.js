@@ -1745,7 +1745,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 136;
+  var VERSAO_ATUAL = 137;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -2084,13 +2084,6 @@
      foram excluídos; preferência clara guardada de versões antigas
      (ssp-tema) é ignorada e limpa. */
   try { localStorage.removeItem('ssp-tema'); } catch (e) { /* ok */ }
-  /* tela estreita: cabeçalho com Convite + Placar só cabe com
-     textos curtos nos botões */
-  function telaEstreita() {
-    return !!(window.matchMedia &&
-      window.matchMedia('(max-width: 560px)').matches);
-  }
-
   var $app = document.getElementById('app');
   var $modal = document.getElementById('modal');
   var $toast = document.getElementById('toast');
@@ -4426,10 +4419,11 @@
     var mostrar = !!(ui.view && ui.view.phase !== 'lobby');
     btn.classList.toggle('oculta', !mostrar);
     btn.classList.toggle('ativo', !!ui.placarAberto);
-    /* em tela estreita o texto fica curto ("Placar" + destaque) para o
-       cabeçalho caber com o Convite */
-    btn.textContent = ui.placarAberto && !telaEstreita()
-      ? 'Esconder placar' : 'Placar';
+    /* v137/item 155: aberto, o botão vira "Esconder placar" em
+       qualquer tela (celular e iPad) — antes, em tela estreita o
+       texto ficava curto e a pessoa não sabia como voltar; o
+       cabeçalho encolhe título/botões no CSS para caber */
+    btn.textContent = ui.placarAberto ? 'Esconder placar' : 'Placar';
     btn.setAttribute('aria-expanded', ui.placarAberto ? 'true' : 'false');
   }
   /* girar/redimensionar muda os textos curtos do cabeçalho; na tela
@@ -9286,7 +9280,9 @@
         'mesma sala, sem derrubar ninguém. Qualquer um na sala pode ' +
         'convidar e começar a partida (com 2 ou mais). O botão ' +
         '<strong>Placar</strong> mostra os pontos por rodada e a ' +
-        '<strong>meta</strong> da partida (quantos pontos tem que ' +
+        'meta; com ele aberto, o botão vira <strong>Esconder ' +
+        'placar</strong> para voltar. A <strong>meta</strong> é ' +
+        'quantos pontos tem que ' +
         'atingir, conforme a quantidade de jogadores) — toque ' +
         'numa rodada para rever o resumo dela; número circulado com ' +
         'tracejado dourado é rodada com bônus de cor. ' +

@@ -656,8 +656,9 @@ marca vez e destaque, verde o conectado, rosa-coral o alerta/STOP.
 No cabeçalho
 ficam também os botões **Convite** (na sala e na mesa; abre QR Code,
 código e quem já entrou) e **Placar** (mostra/esconde o placar por
-rodada, escondido por padrão); em tela estreita os textos deles ficam
-curtos para caber junto do título. A faixa embaixo
+rodada, escondido por padrão; com o placar aberto o botão vira
+**Esconder placar** em qualquer tela — celular e iPad —, versão 137).
+Em tela estreita título e botões encolhem para caber. A faixa embaixo
 do cabeçalho é um degradê suave dessas cores, deslizando devagar.
 
 Cada jogador tem a **própria cor**, escolhida **antes de entrar**: na
