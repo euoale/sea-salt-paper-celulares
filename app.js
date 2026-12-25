@@ -1078,9 +1078,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=31 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=32 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=31#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=32#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1319,6 +1319,29 @@
     }
     return { kind: 'add', playerId: myId };
   }
+  /* Entrada explícita (código, link ou QR Code) manda no destino: mesmo
+     havendo partida salva de outra sala, entra na sala do convite. A
+     salva só é retomada pelo botão "Continuar partida salva" — ou pelo
+     próprio código/convite dela, que é a mesma sala. */
+  function entryDestination(saved, invite) {
+    if (!saved || !saved.secret || !invite || !invite.secret) {
+      return 'sem-salva';
+    }
+    return saved.secret === bytesToB64url(invite.secret)
+      ? 'mesma-sala' : 'outra-sala';
+  }
+  /* O convite encontrado pelo código tem que ser mesmo daquela sala:
+     o código derivado do segredo do convite é o código digitado. */
+  function inviteMatchesCode(code, inviteText) {
+    var normalized = normalizeRoomCode(code);
+    if (!normalized) return Promise.resolve(false);
+    var invite;
+    try { invite = decodeInvite(inviteText); }
+    catch (e) { return Promise.resolve(false); }
+    return deriveRoomCode(invite.secret).then(function (derived) {
+      return derived === normalized;
+    }).catch(function () { return false; });
+  }
 
   function makePeer(opts) {
     var peer = {
@@ -1519,6 +1542,7 @@
     encryptEnvelope: encryptEnvelope, decryptEnvelope: decryptEnvelope,
     makeDeduper: makeDeduper, makeSeqGuard: makeSeqGuard,
     PROTO: PROTO, makePeer: makePeer, planJoin: planJoin,
+    entryDestination: entryDestination, inviteMatchesCode: inviteMatchesCode,
     PLAYER_COLORS: PLAYER_COLORS, DEFAULT_PLAYER_COLORS: DEFAULT_PLAYER_COLORS,
     playerColorInfo: playerColorInfo, pickPlayerColor: pickPlayerColor,
     assignedPlayerColors: assignedPlayerColors,
@@ -2130,14 +2154,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 31.');
+            'recarregar a página — todos precisam estar na versão 32.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 31).' }).then(function (t) {
+                'entrar na sala (versão 32).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2290,6 +2314,9 @@
   function criarSala() {
     var name = saveName();
     if (!name) { toast('Escreva seu nome primeiro.'); return; }
+    /* destino explícito novo: convite/hash de outra sala não ressuscita */
+    ui.pendingInvite = null;
+    limparHashConvite();
     var secret = randomBytes(16);
     startRelay(secret, 0, false, name).then(function (relay) {
       if (ui.relay !== relay) return;
@@ -2306,6 +2333,9 @@
     }).catch(function () { setRelayStatus('falhou'); });
   }
   function continuarSalva() {
+    /* retomar a salva é explícito: hash de convite antigo não manda */
+    ui.pendingInvite = null;
+    limparHashConvite();
     var saved = savedGameV18();
     var legacy = saved ? null : savedLegacyGame();
     if (!saved && !legacy) { toast('Nenhuma partida salva.'); return; }
@@ -2353,11 +2383,20 @@
         bytesToB64url(ui.relay.secret) === bytesToB64url(invite.secret)) return;
     var name = saveName();
     if (!name) { toast('Escreva seu nome primeiro.'); return; }
+    /* entrada explícita manda: mesmo com partida salva de outra sala,
+       entra nesta; a salva só é substituída depois de entrar de fato
+       (concluirEntrada grava), nunca antes nem se a entrada falhar.
+       Limpar pendingInvite/hash impede o convite antigo da sala salva
+       de ressuscitar num recarregar e jogar de volta para ela. */
+    ui.pendingInvite = null;
+    limparHashConvite();
+    var destino = entryDestination(savedGameV18(), invite);
     startRelay(invite.secret, invite.brokerIndex, true, name)
       .then(function (relay) {
         if (ui.relay !== relay) return;
         relay.joining = { name: name, color: corParaEntrar(),
-          since: Date.now(), probing: false };
+          since: Date.now(), probing: false, destino: destino,
+          inviteText: encodeInvite(invite.secret, invite.brokerIndex) };
         openModal('<h2>Entrando na sala…</h2>' +
           '<p class="legenda">Pedindo a partida a quem já está na sala. ' +
           'Mantenha esta página aberta.</p>' +
@@ -2378,7 +2417,10 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 31 — versões antigas não entram na mesma partida.</p>' +
+              'versão 32 — versões antigas não entram na mesma partida.' +
+              (savedGameV18() || savedLegacyGame()
+                ? ' Sua partida salva continua guardada neste dispositivo.'
+                : '') + '</p>' +
               '<button class="botao" data-action="voltar-inicio">Voltar ao início</button>');
             void joining;
           }
@@ -2390,6 +2432,9 @@
       });
   }
   function concluirEntrada() {
+    /* entrou de fato: só agora a nova sala vira a partida salva */
+    ui.pendingInvite = null;
+    limparHashConvite();
     var relay = ui.relay;
     if (relay) {
       relay.joining = null;
@@ -2430,6 +2475,14 @@
       return;
     }
     var joining = relay.joining;
+    /* a sala da entrada é a do convite/código digitado, nunca a salva */
+    if (joining.inviteText &&
+        bytesToB64url(decodeInvite(joining.inviteText).secret) !==
+          bytesToB64url(relay.secret)) {
+      falharEntrada('Esse convite não é da sala que você pediu. ' +
+        'Confira o código e tente de novo.');
+      return;
+    }
     var plan = planJoin(ui.peer.state, relay.peerId, joining.name);
     if (plan.kind === 'error') { falharEntrada(plan.message); return; }
     if (plan.kind === 'resume') {
@@ -2460,7 +2513,6 @@
     /* jogador novo na sala */
     ui.myId = relay.peerId;
     ui.peer.myId = relay.peerId;
-    ui.peer.joined = true;
     var result = ui.peer.doAction({ type: 'addPlayer',
       player: { id: relay.peerId, name: joining.name,
         color: joining.color || null } });
@@ -2562,6 +2614,9 @@
     var invite;
     try { invite = decodeInvite(text); }
     catch (e) { toast(e.message); return; }
+    /* este convite é o destino explícito: nenhum convite/hash antigo
+       (ex.: o da partida salva) pode ficar pendente por cima dele */
+    limparHashConvite();
     if (!saveName()) {
       /* sem nome ainda: cai na tela do nome, já com o convite guardado */
       ui.pendingInvite = encodeInvite(invite.secret, invite.brokerIndex);
@@ -2569,6 +2624,7 @@
       renderInviteLanding();
       return;
     }
+    ui.pendingInvite = null;
     entrarNaSala(invite);
   }
 
@@ -2619,7 +2675,12 @@
             var text = payload.toString();
             if (!text) return; // retido limpo (sala encerrada)
             decryptInviteWithCode(code, text).then(function (inviteText) {
-              if (inviteText) finish(inviteText);
+              if (!inviteText) return;
+              /* confere código x convite antes de entrar: convite de
+                 outra sala (ex.: a partida salva) nunca é aceito aqui */
+              inviteMatchesCode(code, inviteText).then(function (ok) {
+                if (ok) finish(inviteText);
+              });
             });
           });
           client.on('error', function () { /* outro servidor pode responder */ });
@@ -2645,7 +2706,10 @@
       if (!inviteText) {
         openModal('<h2>Não achei a sala</h2>' +
           '<p class="legenda">Não achei sala com esse código. Confira as ' +
-          'letras e tente de novo.</p>' +
+          'letras e tente de novo.' +
+          (savedGameV18() || savedLegacyGame()
+            ? ' Sua partida salva continua guardada neste dispositivo.'
+            : '') + '</p>' +
           '<button class="botao" data-action="entrar-sala">Tentar de novo</button>' +
           '<button class="botao fantasma" data-action="cancelar-entrada">' +
           'Cancelar</button>');
@@ -2768,7 +2832,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 31</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 32</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -2829,16 +2893,32 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + continueHtml + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 31</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 32</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
 
+  /* Símbolo de cartas na mão: três cartinhas juntinhas em leque, SVG
+     embutido (sem imagem externa), na cor do texto dos dois temas. */
+  function cartasSimboloHtml() {
+    return '<svg class="cartas-simbolo" viewBox="0 0 38 28" ' +
+      'aria-hidden="true" focusable="false">' +
+      '<g fill="var(--cartao)" stroke="currentColor" stroke-width="1.8">' +
+      '<rect x="4" y="5" width="13" height="19" rx="2.5" ' +
+      'transform="rotate(-14 10 24)"></rect>' +
+      '<rect x="21" y="5" width="13" height="19" rx="2.5" ' +
+      'transform="rotate(14 28 24)"></rect>' +
+      '<rect x="12.5" y="3" width="13" height="19" rx="2.5"></rect></g>' +
+      '<circle cx="19" cy="12" r="2.2" fill="currentColor"></circle></svg>';
+  }
+  /* Bloco de jogadores enxuto: só nome (com a bolinha da cor), de quem
+     é a vez e quantas cartas tem na mão (símbolo + quantidade). Pontos
+     não aparecem aqui — os dele ficam na mão embaixo e o placar atrás
+     do botão Placar. Desconectado continua, porque é essencial. */
   function playersListHtml(view, opts) {
     opts = opts || {};
     return '<ul class="jogadores">' + view.players.map(function (p) {
       var badges = '';
-      if (p.id === view.youId) badges += ' <span class="selo voce">você</span>';
       if (!p.connected) badges += ' <span class="selo alerta">desconectado</span>';
       if (view.currentId === p.id && view.phase === 'playing') {
         badges += ' <span class="selo vez">vez</span>';
@@ -2852,21 +2932,18 @@
             'data-id="' + p.id + '">Remover</button>';
         }
       }
-      var table = p.table.length
-        ? '<div class="mesa">' + p.table.map(function (id) {
-            return cardImg(id, 'mini');
-          }).join('') + '</div>'
-        : '';
+      var cartas = opts.lobby ? ''
+        : '<span class="jogador-cartas" title="' + p.handCount +
+          (p.handCount === 1 ? ' carta na mão' : ' cartas na mão') +
+          '" aria-label="' + p.handCount +
+          (p.handCount === 1 ? ' carta na mão' : ' cartas na mão') + '">' +
+          cartasSimboloHtml() + '<strong>' + p.handCount + '</strong></span>';
       return '<li class="' + (view.currentId === p.id && view.phase === 'playing'
           ? 'atual' : '') + '" style="--cor-jogador:' +
         playerColorInfo(p.color).hex + '">' +
         '<div class="jogador-topo">' + colorDotHtml(p, view) +
-        '<strong>' + esc(p.name) + '</strong>' + badges +
-        '<span class="pontos">' + p.total + ' pts</span></div>' +
-        '<div class="jogador-info">' + p.handCount +
-        (p.handCount === 1 ? ' carta na mão' : ' cartas na mão') +
-        (p.extraTurns ? ' · joga de novo ×' + p.extraTurns : '') + '</div>' +
-        table + (actions ? '<div class="acoes">' + actions + '</div>' : '') + '</li>';
+        '<strong>' + esc(p.name) + '</strong>' + badges + cartas + '</div>' +
+        (actions ? '<div class="acoes">' + actions + '</div>' : '') + '</li>';
     }).join('') + '</ul>';
   }
 
@@ -2901,7 +2978,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 31</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 32</p>';
     showQr(inviteLink());
   }
 
@@ -3505,7 +3582,7 @@
     }
 
     html += regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 31</p>' +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 32</p>' +
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
          vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';

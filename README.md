@@ -29,11 +29,15 @@ cifrado. Precisa de **internet nos dispositivos**.
    do convite — é só tocar no nome (ou escrever e tocar em **“Entrar na
    sala”**) e a pessoa já entra na sala esperando. Sem QR Code de resposta e
    sem precisar da câmera dentro do jogo. Quem abriu o link puro pode colar
-   o convite em **“Entrar numa sala”**.
+   o convite em **“Entrar numa sala”**. Entrar pelo código, link ou QR Code
+   sempre entra **naquela** sala, mesmo havendo uma partida salva de outra
+   neste dispositivo — a salva só continua pelo botão **“Continuar partida
+   salva”** (ou pelo código/convite dela mesma) e só é substituída depois
+   de entrar de fato na nova; código errado não apaga a salva.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **31**; quem estiver numa versão antiga
+   anterior. A versão atual é a **32**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 

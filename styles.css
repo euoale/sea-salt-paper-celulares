@@ -190,8 +190,12 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 }
 .jogadores li.atual { border-color: var(--dourado); background: var(--azul-claro); }
 .jogador-topo { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
-.jogador-topo .pontos { margin-left: auto; font-weight: 700; color: var(--azul-escuro); }
-.jogador-info { color: var(--texto-suave); font-size: 0.92rem; margin-top: 0.15rem; }
+/* cartas na mão: símbolo de três cartinhas em leque + quantidade */
+.jogador-cartas {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 0.3rem;
+  color: var(--azul-escuro); font-size: 1rem; line-height: 1;
+}
+.cartas-simbolo { width: 1.55rem; height: 1.15rem; flex: none; display: block; }
 .selo {
   font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
   background: var(--azul-claro); color: var(--azul-escuro);
