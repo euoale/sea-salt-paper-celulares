@@ -1235,9 +1235,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=71 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=72 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=71#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=72#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -3516,7 +3516,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 71</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 72</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3582,7 +3582,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 71</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 72</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4768,7 +4768,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 71</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 72</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -6210,7 +6210,8 @@
         cardImg(7, 'tela-carta') + telaArrastoHtml() + mao,
         'Pegar do descarte',
         'Arraste a carta de cima de uma pilha para a sua mão, embaixo — ' +
-        'ou toque nela. Aí aparece uma <strong>contagem de 3 ' +
+        'basta <strong>parte dela</strong> entrar na área da mão e ' +
+        'soltar — ou toque nela. Aí aparece uma <strong>contagem de 3 ' +
         'segundos</strong>: sem tocar em nada, a vez passa sozinha; ' +
         'tocando em qualquer parte da tela, você desfaz e a carta ' +
         'volta para a pilha. Também dá para arrastar a carta de volta ' +
@@ -6921,6 +6922,34 @@
     return el && el.closest ? el.closest('[data-drop]') : null;
   }
 
+  /* v72: arrastar a carta do topo da pilha para a mão vale assim que
+     QUALQUER parte da carta arrastada começa a ocupar a área do
+     bloco da mão — não importa quanto. Antes a soltura só olhava o
+     ponto do dedo (elementFromPoint): com a carta já sobre a mão,
+     mas o dedo ainda acima dela, soltar não pegava. Agora vale a
+     intersecção do retângulo da carta (o fantasma, centrado no dedo)
+     com o bloco da mão; o destaque acende nesse mesmo momento. */
+  function retanguloArrasto(drag, x, y) {
+    if (drag.ghost) return drag.ghost.getBoundingClientRect();
+    var r = drag.origem ? drag.origem.getBoundingClientRect() : null;
+    var w = r && r.width ? r.width : 92;
+    var h = r && r.height ? r.height : w * 1.4;
+    return { left: x - w / 2, right: x + w / 2,
+      top: y - h / 2, bottom: y + h / 2 };
+  }
+  function alvoArrasto(drag, x, y) {
+    if (drag.kind === 'descarte') {
+      var mao = document.querySelector('[data-drop="mao"]');
+      if (mao && dropValido(drag, mao)) {
+        var c = retanguloArrasto(drag, x, y);
+        var m = mao.getBoundingClientRect();
+        if (c.left < m.right && c.right > m.left &&
+            c.top < m.bottom && c.bottom > m.top) return mao;
+      }
+    }
+    return alvoSobDedo(x, y);
+  }
+
   /* v59: reordenar a mão arrastando a carta. Regra do conflito com
      baixar dupla: soltar no CENTRO da carta do par baixa a dupla,
      como hoje; soltar nas bordas, nos vãos entre cartas ou nas
@@ -7207,7 +7236,7 @@
       dragState.ghost.style.left = ev.clientX + 'px';
       dragState.ghost.style.top = ev.clientY + 'px';
     }
-    var alvo = alvoSobDedo(ev.clientX, ev.clientY);
+    var alvo = alvoArrasto(dragState, ev.clientX, ev.clientY);
     document.querySelectorAll('.alvo-hover').forEach(function (el) {
       if (el !== alvo) el.classList.remove('alvo-hover');
     });
@@ -7238,7 +7267,8 @@
     var drag = dragState;
     if (drag.ativo) {
       ui.suppressClickUntil = Date.now() + 400;
-      var alvo = ev.type === 'pointerup' ? alvoSobDedo(ev.clientX, ev.clientY) : null;
+      var alvo = ev.type === 'pointerup'
+        ? alvoArrasto(drag, ev.clientX, ev.clientY) : null;
       encerrarArrasto();
       if (ev.type === 'pointerup') {
         soltarCarta(drag, alvo, ev.clientX, ev.clientY);
