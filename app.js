@@ -1237,9 +1237,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=91 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=92 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=91#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=92#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -3592,10 +3592,17 @@
       ? 'Esconder placar' : 'Placar';
     btn.setAttribute('aria-expanded', ui.placarAberto ? 'true' : 'false');
   }
-  /* girar/redimensionar muda os textos curtos do cabeçalho */
+  /* girar/redimensionar muda os textos curtos do cabeçalho; na tela
+     cheia de escolher a posição do roubo (v92), redesenha para as
+     cartas recalcularem o maior tamanho na nova orientação */
+  var rouboResizeTimer = null;
   window.addEventListener('resize', function () {
     aplicarTema(temaAtual(), false);
     atualizarBotaoPlacar();
+    if (document.querySelector('.roubo-tela-cheia')) {
+      clearTimeout(rouboResizeTimer);
+      rouboResizeTimer = setTimeout(render, 120);
+    }
   });
 
   function render() {
@@ -3641,7 +3648,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 91</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 92</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3699,7 +3706,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 91</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 92</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -4807,6 +4814,33 @@
       + 'NY0to4ZX2r0scaGozOfuj110TuJLngToxh1+MGx/21IX3ni44ZYxbxnbzQRlVgSrLQZgXayKufdj4vONSkyfKY/UDqFlRMMDcR2m'
       + '2NSewPHamZIlfYtkFGUuIayJkbCCY5WMnzB1WgaA1AFxWQZqcZogT5xJc8a6AhkiCfs84mUvbGVLrn4hVAVo7IZnglfyKj2oKGvX'
       + 'o8Gyv8CW4I3T14CxdR3kBVMwFfESDe2oPmjTaAIUBHUBpQHhAMWtnOsDf9ug6NOG4sDX8BeYDmAA';
+  /* v92: grade da escolha da posição do roubo em tela cheia — o
+     maior tamanho de carta que cabe na tela inteira sem rolar,
+     testando todas as quantidades de colunas (largura E altura
+     mandam; empate fica com a grade com menos lugares vazios).
+     Desconta título, respiros laterais e área segura aproximada. */
+  function rouboTelaCheiaLayout(quantidade, larguraTela, alturaTela) {
+    var n = Math.max(1, quantidade | 0);
+    var gap = larguraTela >= 700 ? 16 : 10;
+    var disponivelL = Math.max(120, larguraTela - 28);
+    var disponivelA = Math.max(160, alturaTela - 104);
+    var melhor = null;
+    for (var colunas = 1; colunas <= n; colunas++) {
+      var fileiras = Math.ceil(n / colunas);
+      var largura = Math.min(
+        (disponivelL - gap * (colunas - 1)) / colunas,
+        ((disponivelA - gap * (fileiras - 1)) / fileiras) * (360 / 503));
+      var vazios = colunas * fileiras - n;
+      if (!melhor || largura > melhor.larguraBruta + 2 ||
+          (largura >= melhor.larguraBruta - 2 && vazios < melhor.vazios)) {
+        melhor = { colunas: colunas, fileiras: fileiras,
+          larguraBruta: largura, vazios: vazios, gap: gap };
+      }
+    }
+    melhor.larguraCarta = Math.floor(melhor.larguraBruta);
+    melhor.alturaCarta = Math.floor(melhor.larguraCarta * 503 / 360);
+    return melhor;
+  }
   function versoCartaHtml(extraClass) {
     return '<img draggable="false" class="carta-verso' +
       (extraClass ? ' ' + extraClass : '') + '" src="' + VERSO_CARTA_IMG +
@@ -4885,7 +4919,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 91</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 92</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -6002,18 +6036,35 @@
         html += '<section class="cartao destaque tubarao-cartao">' +
           '<h2>Aguardando ' + nomeAlvo + ' embaralhar.</h2></section>';
       } else if (pe.phase === 'pick' && view.youId === pe.playerId) {
+        /* v92 (pedido dele): as cartas do oponente ocupam a tela
+           toda — nesse momento mesa/baralho/mão não importam; o que
+           importa é enxergar plenamente as posições para escolher.
+           Overlay fixo sobre tudo (abaixo só dos modais), cartas o
+           maior possível sem rolar, número grande em cada uma. */
+        var layoutRoubo = rouboTelaCheiaLayout(pe.targetHandCount,
+          window.innerWidth || 390, window.innerHeight || 844);
+        var fonteNumero = Math.max(20, Math.min(54,
+          Math.round(layoutRoubo.larguraCarta * 0.18)));
         var versos = '';
         for (var vi = 0; vi < pe.targetHandCount; vi++) {
-          versos += '<button class="carta-botao verso-botao" ' +
+          versos += '<button class="carta-botao verso-botao ' +
+            'roubo-posicao-botao" style="width:' +
+            layoutRoubo.larguraCarta + 'px" ' +
             'data-action="roubar-posicao" data-index="' + vi +
             '" aria-label="Pegar a carta da posição ' + (vi + 1) + '">' +
-            versoCartaHtml('verso-pequeno') +
-            '<span class="posicao-rotulo">' + (vi + 1) +
+            versoCartaHtml('verso-tela-cheia') +
+            '<span class="posicao-rotulo roubo-posicao-numero" ' +
+            'style="font-size:' + fonteNumero + 'px">' + (vi + 1) +
             'ª</span></button>';
         }
-        html += '<section class="cartao destaque tubarao-cartao">' +
-          '<h2>Pegue uma carta de ' + nomeAlvo + '</h2>' +
-          '<div class="versos-mao">' + versos + '</div></section>';
+        html += '<section class="roubo-tela-cheia" role="dialog" ' +
+          'aria-label="Cartas de ' + nomeAlvo + '">' +
+          '<h2 class="roubo-tela-titulo">Cartas de ' + nomeAlvo +
+          '</h2>' +
+          '<div class="roubo-tela-grade" style="' +
+          'grid-template-columns:repeat(' + layoutRoubo.colunas +
+          ',' + layoutRoubo.larguraCarta + 'px);gap:' +
+          layoutRoubo.gap + 'px">' + versos + '</div></section>';
       }
     }
 
@@ -6896,14 +6947,14 @@
         'segundos contam a partir de soltar o dedo. Tocar durante a ' +
         'descida interrompe.') +
       telaPassoHtml(
-        '<span class="tela-versos">' +
+        '<span class="tela-roubo-tela"><span class="tela-versos">' +
         '<span class="tela-verso-num">' + versoCartaHtml('tela-verso') +
         '<b>1</b></span>' +
         '<span class="tela-verso-num tela-verso-tocado">' +
         versoCartaHtml('tela-verso') + '<b>2</b>' + telaToqueHtml() +
         '</span>' +
         '<span class="tela-verso-num">' + versoCartaHtml('tela-verso') +
-        '<b>3</b></span></span>',
+        '<b>3</b></span></span></span>',
         'Roubar com tubarão + nadador',
         'Escolha o oponente vendo quantas cartas cada um tem (quem ' +
         'declarou ÚLTIMA CHANCE está protegido e não entra na lista). ' +
@@ -6915,8 +6966,10 @@
         'separada: arrastando as cartas de posição, tocando em duas ' +
         'cartas para trocar ou no botão <strong>🔀 Embaralhar</strong> ' +
         'no bloco da mão dele — e confirma em ' +
-        '“Pronto, pode pegar”. Aí as cartas dele aparecem viradas, nas ' +
-        'posições exatas que ele deixou: toque numa posição e você ' +
+        '“Pronto, pode pegar”. Aí as cartas dele aparecem viradas ' +
+        '<strong>ocupando a tela toda</strong>, bem grandes e ' +
+        'numeradas, nas posições exatas que ele deixou — a mesa some ' +
+        'nesse momento, é só escolher: toque numa posição e você ' +
         'pega aquela carta de verdade. Escolhido o oponente, não dá ' +
         'para cancelar o roubo. Ao pegar, um aviso só seu mostra ' +
         'qual carta você adquiriu (some sozinho em alguns segundos ' +

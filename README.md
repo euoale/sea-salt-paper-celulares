@@ -315,8 +315,10 @@ cifrado. Precisa de **internet nos dispositivos**.
     com o número da posição e os botões — e confirma em “Pronto, pode
     pegar”; aí as cartas dele
     aparecem viradas para
-    você, nas **posições exatas** que ele deixou, e você toca numa
-    posição para pegar aquela carta de verdade. Ao pegar, você recebe
+    você **ocupando a tela toda** (versão 92: mesa/baralho/mão somem
+    nesse momento), o maior possível sem rolar e com o número grande
+    em cada uma, nas **posições exatas** que ele deixou, e você toca
+    numa posição para pegar aquela carta de verdade. Ao pegar, você recebe
     um pop-up só na sua tela mostrando qual carta adquiriu (some
     sozinho em alguns segundos ou tocando nele; a contagem de
     finalizar espera ele fechar). Quem teve a carta roubada recebe um
