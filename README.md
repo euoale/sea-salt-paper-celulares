@@ -266,6 +266,15 @@ cifrado. Precisa de **internet nos dispositivos**.
   comprada do baralho”) aparece rapidinho **acima da mão, só para
   quem usou** (os outros não veem), sem bloquear toques, e some
   sozinha em ~1,6s; usar peixes de novo reexibe.
+- **Legenda do caranguejo** (versão 109): ao baixar a dupla de
+  caranguejos, uma **legenda momentânea** logo abaixo do cabeçalho
+  (“Segure uma pilha para olhar as cartas e escolher uma”) aparece
+  **só para quem está com a ação**, sem bloquear toques, e some em
+  ~3s. Se ele não fizer nenhuma ação, ela **reaparece após 30s,
+  depois +1min, depois +2min — e para** (não fica constante).
+  Abrir/fechar o painel ou cancelar uma seleção conta como ação e
+  reinicia a espera (no painel, o texto vira “Toque numa carta da
+  pilha para pegar”); escolher a carta encerra os lembretes.
 - **O descarte só aparece para os outros quando a jogada termina**
   (versão 96): enquanto a contagem de 3 segundos corre, a espera dos
   7+, a pilha na tela dos

@@ -331,6 +331,31 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   .legenda-peixe { transition: none; transform: translateX(-50%); }
 }
 
+/* v109/item 125: legenda momentânea do caranguejo, só para quem
+   está com a ação pendente — mesmo visual da do peixe, fixa logo
+   abaixo do cabeçalho (acima do painel da pilha, sem cobrir as
+   cartas dele), sem bloquear toque; aparece e some sozinha */
+.legenda-caranguejo {
+  position: fixed; left: 50%; z-index: 25;
+  top: calc(3.8rem + env(safe-area-inset-top));
+  transform: translateX(-50%) translateY(-6px);
+  background: var(--toast-fundo); color: var(--toast-texto);
+  padding: 0.45rem 0.9rem; border-radius: 999px;
+  max-width: calc(100vw - 2rem); text-align: center;
+  font-size: 0.9rem; font-weight: 700; width: max-content;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.legenda-caranguejo.abaixo-ultima-chance {
+  top: calc(6.5rem + env(safe-area-inset-top));
+}
+.legenda-caranguejo.show {
+  opacity: 1; transform: translateX(-50%) translateY(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .legenda-caranguejo { transition: none; transform: translateX(-50%); }
+}
+
 /* --- status da conexão: só a bolinha, no cabeçalho --- */
 .status-bolinha {
   position: relative; flex: none; align-self: center;

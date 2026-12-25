@@ -1278,9 +1278,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=108 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=109 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=108#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=109#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2147,6 +2147,145 @@
     legendaPeixeTimer = setTimeout(function () {
       el.classList.remove('show');
     }, 1600);
+  }
+  /* v109/item 125: legenda momentânea do caranguejo, só para quem
+     está com a ação pendente. Aparece ao entrar na ação e some em
+     ~3s; sem ação dele, reaparece após 30s, depois +1min, depois
+     +2min — e para (não fica constante na tela). Abrir/fechar o
+     painel ou cancelar uma seleção conta como ação e reinicia a
+     espera (com o texto da etapa atual); escolher a carta ou
+     resolver a ação encerra os lembretes. Fica fixa logo abaixo do
+     cabeçalho (acima do painel, sem cobrir as cartas dele nem
+     bloquear toque), no mesmo visual da legenda do peixe. */
+  var LEGENDA_CARANGUEJO_INTERVALOS = [30000, 60000, 120000];
+  var LEGENDA_CARANGUEJO_DURACAO = 3000;
+  var legendaCaranguejo = null; /* {key, etapa, timer, hideTimer,
+    ativa, encerrada} — etapa é o próximo intervalo a usar */
+  var legendaCaranguejoPrimeiroDesenho = true;
+  function textoLegendaCaranguejo() {
+    return ui.crabPile == null
+      ? 'Segure uma pilha para olhar as cartas e escolher uma'
+      : 'Toque numa carta da pilha para pegar';
+  }
+  function esconderLegendaCaranguejo() {
+    var el = document.getElementById('legenda-caranguejo');
+    if (el) el.classList.remove('show');
+  }
+  function limparTimersLegendaCaranguejo() {
+    if (!legendaCaranguejo) return;
+    clearTimeout(legendaCaranguejo.timer);
+    clearTimeout(legendaCaranguejo.hideTimer);
+    legendaCaranguejo.timer = null;
+    legendaCaranguejo.hideTimer = null;
+  }
+  function agendarLegendaCaranguejo() {
+    var st = legendaCaranguejo;
+    if (!st || !st.ativa || st.encerrada) return;
+    clearTimeout(st.timer);
+    st.timer = null;
+    if (st.etapa >= LEGENDA_CARANGUEJO_INTERVALOS.length) return;
+    var espera = LEGENDA_CARANGUEJO_INTERVALOS[st.etapa];
+    st.timer = setTimeout(function () {
+      if (legendaCaranguejo !== st || !st.ativa || st.encerrada) return;
+      st.etapa++;
+      mostrarLegendaCaranguejo();
+      agendarLegendaCaranguejo();
+    }, espera);
+  }
+  function mostrarLegendaCaranguejo() {
+    var el = document.getElementById('legenda-caranguejo');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'legenda-caranguejo';
+      el.className = 'legenda-caranguejo';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      document.body.appendChild(el);
+    }
+    el.textContent = textoLegendaCaranguejo();
+    /* com ÚLTIMA CHANCE na tela, desce para não cobrir a pílula dela */
+    el.classList.toggle('abaixo-ultima-chance',
+      !!(ui.view && ui.view.ultimaChance &&
+         ui.view.phase === 'playing'));
+    el.classList.remove('show');
+    void el.offsetWidth; // reinicia o fade a cada exibição
+    el.classList.add('show');
+    if (legendaCaranguejo) {
+      clearTimeout(legendaCaranguejo.hideTimer);
+      legendaCaranguejo.hideTimer = setTimeout(
+        esconderLegendaCaranguejo, LEGENDA_CARANGUEJO_DURACAO);
+    }
+  }
+  /* ação dele dentro do caranguejo (abrir/fechar painel, cancelar
+     seleção): esconde a legenda e reinicia a espera do começo */
+  function acaoLegendaCaranguejo() {
+    var st = legendaCaranguejo;
+    if (!st || !st.ativa || st.encerrada) return;
+    esconderLegendaCaranguejo();
+    st.etapa = 0;
+    agendarLegendaCaranguejo();
+  }
+  /* escolher a carta / resolver / sair: encerra de vez para esta
+     ação (a chave fica guardada para a mesma ação não ressuscitar
+     num redesenho, snapshot ou reconexão) */
+  function encerrarLegendaCaranguejo() {
+    if (!legendaCaranguejo) return;
+    limparTimersLegendaCaranguejo();
+    legendaCaranguejo.ativa = false;
+    legendaCaranguejo.encerrada = true;
+    esconderLegendaCaranguejo();
+  }
+  function chaveLegendaCaranguejo(view) {
+    var eu = null;
+    view.players.forEach(function (pl) {
+      if (pl.id === view.youId) eu = pl;
+    });
+    var caranguejosNaMesa = eu ? eu.table.filter(function (id) {
+      return cardType(id) === 'caranguejo';
+    }).length : 0;
+    return view.round + '|' + view.youId + '|' + caranguejosNaMesa;
+  }
+  /* chamado a cada desenho da mesa: entra na ação → mostra e
+     agenda; redesenho da mesma ação → nada (sem duplicar timer);
+     saiu da ação → esconde e pausa (empate/snapshot que desfaz e
+     reaplica a mesma ação retoma a espera sem reexibir na hora);
+     outra ação de caranguejo (nova dupla) → chave nova, mostra. */
+  function atualizarLegendaCaranguejo(view, myTurn) {
+    var primeiroDesenho = legendaCaranguejoPrimeiroDesenho;
+    legendaCaranguejoPrimeiroDesenho = false;
+    var minhaAcao = !!(myTurn && view.phase === 'playing' &&
+      view.pendingEffect && view.pendingEffect.kind === 'crab' &&
+      view.pendingEffect.playerId === view.youId);
+    if (!minhaAcao) {
+      if (legendaCaranguejo && legendaCaranguejo.ativa) {
+        limparTimersLegendaCaranguejo();
+        legendaCaranguejo.ativa = false;
+        esconderLegendaCaranguejo();
+      }
+      return;
+    }
+    var key = chaveLegendaCaranguejo(view);
+    if (legendaCaranguejo && legendaCaranguejo.key === key) {
+      if (legendaCaranguejo.encerrada) return;
+      if (!legendaCaranguejo.ativa) {
+        /* mesma ação voltou (empate/snapshot/reconexão na mesma
+           sessão): retoma a espera sem reexibir nem duplicar */
+        legendaCaranguejo.ativa = true;
+        agendarLegendaCaranguejo();
+      }
+      return;
+    }
+    limparTimersLegendaCaranguejo();
+    legendaCaranguejo = { key: key, etapa: 0, timer: null,
+      hideTimer: null, ativa: true, encerrada: false };
+    if (primeiroDesenho) {
+      /* entrou/reconectou já com a ação pendente: não ressuscita a
+         legenda velha na hora; só lembra se ficar parado */
+      agendarLegendaCaranguejo();
+      return;
+    }
+    mostrarLegendaCaranguejo();
+    agendarLegendaCaranguejo();
   }
   var toastTimer = null;
   function toast(msg, ms) {
@@ -3808,8 +3947,14 @@
     if (ui.conviteAberto && $modal.classList.contains('aberto')) {
       openInviteModal(true);
     }
-    if (!ui.role || !ui.view) return renderHome();
-    if (ui.view.phase === 'lobby') return renderLobby();
+    if (!ui.role || !ui.view) {
+      encerrarLegendaCaranguejo();
+      return renderHome();
+    }
+    if (ui.view.phase === 'lobby') {
+      encerrarLegendaCaranguejo();
+      return renderLobby();
+    }
     return renderGame();
   }
 
@@ -3867,7 +4012,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 108</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 109</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3944,7 +4089,7 @@
         'data-action="entrar-sala">Entrar com link ou QR Code</button>' +
         '</div>') +
       '</div></section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 108</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 109</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5175,7 +5320,7 @@
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 108</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 109</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -6218,6 +6363,7 @@
     anunciarFimRodadaSeNovo(view);
     atualizarFinalizacao(view, myTurn);
     posicionarLegendaPeixe();
+    atualizarLegendaCaranguejo(view, myTurn);
 
     /* fora do meu efeito caranguejo, nenhuma pilha fica "consultável" */
     if (!(myTurn && view.pendingEffect &&
@@ -7091,6 +7237,8 @@
     ui.crabSel = null;
   }
   function selecionarCrab(pile, cardId) {
+    /* escolheu a carta: lembretes encerrados para esta ação */
+    encerrarLegendaCaranguejo();
     pararCrabSel();
     var sel = { pile: pile, cardId: cardId, endsAt: Date.now() + 3000,
       timer: null, tick: null };
@@ -7135,6 +7283,9 @@
       view.pendingEffect.kind === 'crab' && view.phase === 'playing';
     if (crabMine && ui.crabPile == null) ui.crabPile = pile;
     if (crabMine && ui.crabPile === pile) {
+      /* abriu o painel: é ação dele — legenda some e a espera
+         reinicia (se ficar parado olhando, lembra de novo) */
+      if (!ui.crabSel) acaoLegendaCaranguejo();
       var sel = ui.crabSel && ui.crabSel.pile === pile ? ui.crabSel : null;
       var grade = cards.slice().reverse().map(function (id, idx) {
         return '<button class="carta-botao crab-carta' +
@@ -7364,7 +7515,9 @@
         cardImg(18, 'tela-carta tela-crab-escolhida') +
         cardImg(43, 'tela-carta') + telaToqueHtml() + '</span>',
         'Caranguejos: pegar do descarte',
-        'Baixou a dupla de caranguejos, <strong>segure numa ' +
+        'Baixou a dupla de caranguejos, uma <strong>legenda ' +
+        'momentânea</strong> no topo lembra o que fazer (e volta se ' +
+        'você ficar parado). <strong>Segure numa ' +
         'pilha</strong>: ela já abre mostrando <strong>todas as ' +
         'cartas dela juntas</strong>, e a outra pilha fica fechada. ' +
         'Toque na carta que você quer: forma a <strong>contagem de ' +
@@ -9649,7 +9802,9 @@
         break;
       case 'crab-cancelar':
         /* tocou fora da carta: cancela a seleção e o painel fica
-           aberto para escolher outra; sem seleção, fecha o painel */
+           aberto para escolher outra; sem seleção, fecha o painel.
+           É ação dele: a espera da legenda reinicia. */
+        acaoLegendaCaranguejo();
         if (ui.crabSel) {
           var pilhaCancela = ui.crabSel.pile;
           pararCrabSel();
