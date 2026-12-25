@@ -968,9 +968,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=25 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=26 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=25#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=26#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1526,48 +1526,99 @@
   function corParaEntrar() {
     return ui.corInicialManual ? ui.corInicial : null;
   }
-  function seletorCorInicialHtml(name) {
+  /* Campo do nome com a bolinha da cor logo depois dele, na mesma linha:
+     acabou o nome, já tem a bolinha ali. A borda do campo é sempre na cor
+     escolhida (ou na do padrão do nome). Tocar na bolinha abre a janelinha
+     com as cores. */
+  function campoNomeCorHtml(name, extraAttrs) {
     var atual = corInicialEfetiva(name);
-    var bolinhas = PLAYER_COLORS.map(function (c) {
-      return '<button type="button" class="cor-inicial-opcao' +
-        (c.id === atual ? ' atual' : '') + '" data-action="cor-inicial" ' +
-        'data-cor="' + c.id + '" aria-label="Sua cor: ' + esc(c.name) +
-        (c.id === atual ? ' (escolhida)' : '') + '" title="' + esc(c.name) +
-        '"><span class="cor-bolinha grande" style="background-color:' +
-        c.hex + '"></span>' +
-        (c.id === atual ? '<span class="cor-inicial-check">✓</span>' : '') +
-        '</button>';
-    }).join('');
-    return '<label class="rotulo">Sua cor</label>' +
-      '<div class="cores-iniciais">' + bolinhas + '</div>' +
-      '<p class="legenda cor-inicial-legenda">Você entra na sala com a cor ' +
-      '<strong>' + esc(playerColorInfo(atual).name.toLowerCase()) +
-      '</strong> — se ela já estiver ocupada, você recebe uma livre. ' +
-      'Dá para trocar depois tocando na bolinha ao lado do seu nome.</p>';
+    var info = playerColorInfo(atual);
+    return '<label class="rotulo" for="nome">Seu nome</label>' +
+      '<div class="nome-linha">' +
+      '<input id="nome" class="entrada nome-entrada" maxlength="30" ' +
+      'placeholder="Escreva seu nome" value="' + esc(name || '') + '" ' +
+      'autocomplete="name"' + (extraAttrs || '') +
+      ' style="--cor-escolhida:' + info.hex + ';border-color:' +
+      info.hex + '">' +
+      '<button type="button" class="cor-bolinha-inicial" ' +
+      'data-action="abrir-cor-inicial" data-cor="' + atual + '" ' +
+      'style="background-color:' + info.hex + '" ' +
+      'aria-label="Sua cor: ' + esc(info.name) +
+      '. Toque para trocar" title="Sua cor: ' + esc(info.name) +
+      ' — toque para trocar"></button>' +
+      '</div>';
   }
-  /* nome digitado/trocado sem troca manual de cor: o seletor acompanha o
-     padrão do nome na hora, sem redesenhar a tela */
+  /* nome digitado/trocado sem troca manual de cor: a bolinha e a borda do
+     campo acompanham o padrão do nome na hora, sem redesenhar a tela */
   function atualizarSeletorCorInicial() {
-    var caixa = document.querySelector('.cores-iniciais');
-    if (!caixa) return;
     var atual = corInicialEfetiva(myName());
-    caixa.querySelectorAll('.cor-inicial-opcao').forEach(function (btn) {
-      var ehAtual = btn.getAttribute('data-cor') === atual;
-      btn.classList.toggle('atual', ehAtual);
-      var check = btn.querySelector('.cor-inicial-check');
-      if (ehAtual && !check) {
-        check = document.createElement('span');
-        check.className = 'cor-inicial-check';
-        check.textContent = '✓';
-        btn.appendChild(check);
-      } else if (!ehAtual && check) {
-        check.remove();
-      }
-    });
-    var legenda = document.querySelector('.cor-inicial-legenda strong');
-    if (legenda) {
-      legenda.textContent = playerColorInfo(atual).name.toLowerCase();
+    var info = playerColorInfo(atual);
+    var bolinha = document.querySelector('.cor-bolinha-inicial');
+    if (bolinha) {
+      bolinha.style.backgroundColor = info.hex;
+      bolinha.setAttribute('data-cor', atual);
+      bolinha.setAttribute('aria-label', 'Sua cor: ' + info.name +
+        '. Toque para trocar');
+      bolinha.title = 'Sua cor: ' + info.name + ' — toque para trocar';
     }
+    var campo = document.getElementById('nome');
+    if (campo) {
+      campo.style.borderColor = info.hex;
+      campo.style.setProperty('--cor-escolhida', info.hex);
+    }
+    /* chip do nome que está no campo acompanha a cor, sem poluir */
+    var nomeAtual = normalizePlayerName(myName());
+    document.querySelectorAll('.chip[data-nome]').forEach(function (chip) {
+      var escolhido = normalizePlayerName(chip.getAttribute('data-nome')) ===
+        nomeAtual && nomeAtual !== '';
+      chip.classList.toggle('escolhido', escolhido);
+      chip.style.borderColor = escolhido ? info.hex : '';
+      chip.style.boxShadow = escolhido
+        ? 'inset 0 0 0 1.5px ' + info.hex : '';
+    });
+  }
+  /* Janelinha suspensa com as 8 cores: tocar numa escolhe, fecha e a
+     bolinha + borda do campo mudam na hora. Tocar fora ou Esc fecha. */
+  function openColorPickerInicial() {
+    var atual = corInicialEfetiva(myName());
+    var opcoes = PLAYER_COLORS.map(function (c) {
+      var ehAtual = c.id === atual;
+      return '<button type="button" class="cor-opcao cor-inicial-opcao' +
+        (ehAtual ? ' atual' : '') + '" data-action="cor-inicial" data-cor="' +
+        c.id + '" aria-label="' + esc(c.name) +
+        (ehAtual ? ' (sua cor)' : '') + '">' +
+        '<span class="cor-bolinha grande" style="background-color:' + c.hex +
+        '"></span><span class="cor-opcao-nome">' + esc(c.name) +
+        (ehAtual ? ' ✓' : '') + '</span>' +
+        '<span class="cor-opcao-sub">' + (ehAtual ? 'sua cor' : '') +
+        '</span></button>';
+    }).join('');
+    openModal('<h2>Sua cor</h2>' +
+      '<p class="legenda">Toque numa cor para entrar na sala com ela. ' +
+      'Se já estiver ocupada, você recebe uma livre.</p>' +
+      '<div class="cores-grade">' + opcoes + '</div>' +
+      '<button class="botao fantasma" data-action="fechar-modal">Fechar</button>');
+  }
+  /* Chips dos nomes predefinidos: bolinha da cor padrão ao lado de quem
+     tem cor definida (Luciane rosa, Eduardo laranja, Alexandre azul,
+     João Paulo verde); o chip do nome que está no campo ganha destaque
+     na cor atual. */
+  function chipsNomeHtml(action, name) {
+    var atual = corInicialEfetiva(name);
+    var info = playerColorInfo(atual);
+    var nomeAtual = normalizePlayerName(name);
+    return PRESET_NAMES.map(function (n) {
+      var padrao = DEFAULT_PLAYER_COLORS[normalizePlayerName(n)];
+      var escolhido = nomeAtual !== '' &&
+        normalizePlayerName(n) === nomeAtual;
+      return '<button class="chip' + (escolhido ? ' escolhido' : '') +
+        '" data-action="' + action + '" data-nome="' + esc(n) + '"' +
+        (escolhido ? ' style="border-color:' + info.hex +
+          ';box-shadow:inset 0 0 0 1.5px ' + info.hex + '"' : '') + '>' +
+        (padrao ? '<span class="cor-bolinha mini" style="background-color:' +
+          playerColorInfo(padrao).hex + '"></span>' : '') +
+        esc(n) + '</button>';
+    }).join('');
   }
   function bindNomeCorInicial() {
     var input = document.getElementById('nome');
@@ -1654,7 +1705,7 @@
   }
   function openScanner(onResult, onCancel) {
     openModal('<h2>Ler QR Code</h2>' +
-      '<p class="legenda">Aponte a câmera para o QR Code no outro celular.</p>' +
+      '<p class="legenda">Aponte a câmera para o QR Code no outro dispositivo.</p>' +
       '<video id="scanner-video" class="scanner" playsinline muted></video>' +
       '<button class="botao secundario" data-action="scanner-cancelar">Cancelar</button>');
     var video = document.getElementById('scanner-video');
@@ -1822,7 +1873,7 @@
     atualizarBolinhaStatus();
     if (status === 'falhou' && ui.relay && ui.relay.joining) {
       openModal('<h2>Não consegui conectar</h2>' +
-        '<p class="legenda">Confira a internet deste celular — continuo ' +
+        '<p class="legenda">Confira a internet deste dispositivo — continuo ' +
         'tentando de novo sozinho. Se não entrar, confira o código com ' +
         'quem está na sala.</p>' +
         '<button class="botao fantasma" data-action="cancelar-entrada-servidor">' +
@@ -1944,14 +1995,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 25.');
+            'recarregar a página — todos precisam estar na versão 26.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 25).' }).then(function (t) {
+                'entrar na sala (versão 26).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2192,7 +2243,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 25 — versões antigas não entram na mesma partida.</p>' +
+              'versão 26 — versões antigas não entram na mesma partida.</p>' +
               '<button class="botao" data-action="voltar-inicio">Voltar ao início</button>');
             void joining;
           }
@@ -2349,10 +2400,10 @@
         ? '<div class="codigo-sala-destaque"><span>Código da sala</span>' +
           '<strong>' + esc(code) + '</strong></div>' +
           '<p class="legenda">Quem for jogar pode digitar esse código na ' +
-          'tela inicial do jogo, ler o QR Code com a câmera do celular ou ' +
+          'tela inicial do jogo, ler o QR Code com a câmera do dispositivo ou ' +
           'receber o link. O mesmo convite vale para todos os jogadores.</p>'
         : '<p class="legenda">Quem for jogar lê este QR Code com a câmera do ' +
-          'celular (abre o jogo já com o convite) ou recebe o link. O mesmo ' +
+          'dispositivo (abre o jogo já com o convite) ou recebe o link. O mesmo ' +
           'convite vale para todos os jogadores.</p>') +
       '<canvas id="qr-canvas" class="qr"></canvas>' +
       joinedPlayersHtml() +
@@ -2558,28 +2609,23 @@
      entrar. Nada de "Entrar numa sala" nem ler QR Code de novo. */
   function renderInviteLanding() {
     $app.className = 'app';
-    var name = esc(localStorage.getItem('ssp-nome') || '');
-    var chips = PRESET_NAMES.map(function (n) {
-      return '<button class="chip" data-action="nome-preset-entrar" data-nome="' +
-        esc(n) + '">' + esc(n) + '</button>';
-    }).join('');
+    var nomeSalvo = localStorage.getItem('ssp-nome') || '';
+    var chips = chipsNomeHtml('nome-preset-entrar', nomeSalvo);
     $app.innerHTML =
       '<section class="cartao destaque">' +
       '<h1>Sea Salt &amp; Paper</h1>' +
       '<p class="legenda"><strong>Você foi convidado para uma sala.</strong> ' +
-      'Escolha sua cor e toque no seu nome — ou escreva e toque em Entrar — ' +
-      'e você já entra na sala esperando a partida começar.</p>' +
-      '<label class="rotulo" for="nome">Seu nome</label>' +
-      '<input id="nome" class="entrada" maxlength="30" placeholder="Escreva seu nome" ' +
-      'value="' + name + '" autocomplete="name" enterkeyhint="go">' +
-      seletorCorInicialHtml(localStorage.getItem('ssp-nome') || '') +
+      'Toque na bolinha ao lado do nome para escolher sua cor e toque no ' +
+      'seu nome — ou escreva e toque em Entrar — e você já entra na sala ' +
+      'esperando a partida começar.</p>' +
+      campoNomeCorHtml(nomeSalvo, ' enterkeyhint="go"') +
       '<div class="chips">' + chips + '</div>' +
       '<button class="botao grande" data-action="entrar-convite-link">' +
       'Entrar na sala</button>' +
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 25</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 26</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -2600,20 +2646,17 @@
     var savedLegacy = savedV18 ? null : savedLegacyGame();
     var saved = savedV18 ? savedV18.state
       : savedLegacy ? savedLegacy.state : null;
-    var name = esc(localStorage.getItem('ssp-nome') || '');
-    var chips = PRESET_NAMES.map(function (n) {
-      return '<button class="chip" data-action="nome-preset" data-nome="' + esc(n) +
-        '">' + esc(n) + '</button>';
-    }).join('');
+    var nomeSalvo = localStorage.getItem('ssp-nome') || '';
+    var chips = chipsNomeHtml('nome-preset', nomeSalvo);
     var continueHtml = '';
     if (saved) {
       var fase = saved.phase === 'lobby' ? 'sala aberta' :
         saved.phase === 'playing' ? 'rodada ' + saved.round + ' em andamento' :
         saved.phase === 'roundEnd' ? 'fim da rodada ' + saved.round : 'partida encerrada';
       continueHtml =
-        '<div class="cartao destaque"><h2>Partida salva neste celular</h2>' +
+        '<div class="cartao destaque"><h2>Partida salva neste dispositivo</h2>' +
         '<p class="legenda">' + saved.players.length + ' jogadores · ' + fase +
-        '. Todos os celulares guardam a partida: ao continuar, você ' +
+        '. Todos os dispositivos guardam a partida: ao continuar, você ' +
         'sincroniza com quem estiver na sala, e quem faltar entra de novo ' +
         'pelo mesmo código ou convite.' + '</p>' +
         '<button class="botao" data-action="continuar-salva">Continuar partida salva</button>' +
@@ -2622,20 +2665,17 @@
     $app.innerHTML =
       '<section class="cartao">' +
       '<h1>Sea Salt &amp; Paper</h1>' +
-      '<p class="legenda">Jogo entre celulares: quem convida mostra o código ' +
+      '<p class="legenda">Jogo entre dispositivos: quem convida mostra o código ' +
       'da sala ou o QR Code, e os outros entram pelo nome.</p>' +
-      '<label class="rotulo" for="nome">Seu nome</label>' +
-      '<input id="nome" class="entrada" maxlength="30" placeholder="Escreva seu nome" ' +
-      'value="' + name + '" autocomplete="name">' +
+      campoNomeCorHtml(nomeSalvo) +
       '<div class="chips">' + chips + '</div>' +
-      seletorCorInicialHtml(localStorage.getItem('ssp-nome') || '') +
       '<button class="botao grande" data-action="criar-sala">Criar sala</button>' +
       '<label class="rotulo">Já tem o código da sala?</label>' +
       codeEntryHtml() +
       '<button class="botao grande secundario" data-action="entrar-sala">Entrar numa sala</button>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
       '</section>' + continueHtml +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 25</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 26</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -2707,7 +2747,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 25</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 26</p>';
     showQr(inviteLink());
   }
 
@@ -3125,7 +3165,7 @@
     }
 
     html += '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 25</p>' +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 26</p>' +
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
          vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';
@@ -3297,9 +3337,9 @@
       '<p><strong>Objetivo:</strong> ser o primeiro a atingir a meta (40 pontos com 2 ' +
       'jogadores, 35 com 3, 30 com 4) ao fim de uma rodada. Juntar as <strong>4 ' +
       'sereias</strong> vence a partida na hora.</p>' +
-      '<p><strong>Sua cor:</strong> escolha sua cor na tela inicial ou do ' +
-      'convite, antes de entrar — se ela já estiver ocupada, você recebe ' +
-      'uma livre. A bolinha ao lado do seu nome é a sua cor na sala e na ' +
+      '<p><strong>Sua cor:</strong> toque na bolinha ao lado do seu nome, ' +
+      'na tela inicial ou do convite, e escolha sua cor antes de entrar — ' +
+      'se ela já estiver ocupada, você recebe uma livre. A bolinha ao lado do seu nome é a sua cor na sala e na ' +
       'mesa; toque nela para trocar depois — se escolher a cor de outra ' +
       'pessoa, vocês trocam.</p>' +
       '<p><strong>Na mesa:</strong> sua mão fica sempre visível embaixo. Quando a ' +
@@ -3338,7 +3378,7 @@
       '<p><strong>Entrar e sair:</strong> qualquer um na sala mostra o ' +
       '<strong>código da sala</strong> (5 letras e números), o QR Code ou o ' +
       'link — o mesmo convite vale para todos, e qualquer um pode começar a ' +
-      'partida. Quem já está no site digita só o código. Todos os celulares ' +
+      'partida. Quem já está no site digita só o código. Todos os dispositivos ' +
       'guardam a partida, então ninguém depende de quem criou a sala: se ' +
       'alguém sair ou cair, os outros continuam conectados, e quem voltar ' +
       'pelo mesmo código ou convite recupera mão, pontos e vez. O botão ' +
@@ -3588,6 +3628,11 @@
   }
 
   /* ---------- eventos ---------- */
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && $modal.classList.contains('aberto')) {
+      closeModal();
+    }
+  });
   document.addEventListener('click', function (ev) {
     if (ev.target.closest && ev.target.closest('#status-bolinha')) {
       var st = statusConexaoAtual();
@@ -3622,12 +3667,16 @@
         }
         break;
       }
+      case 'abrir-cor-inicial':
+        openColorPickerInicial();
+        break;
       case 'cor-inicial': {
         var corEscolhida = el.getAttribute('data-cor');
         if (corEscolhida) {
           ui.corInicial = corEscolhida;
           ui.corInicialManual = true;
           try { localStorage.setItem('ssp-cor', corEscolhida); } catch (e) { /* ok */ }
+          closeModal();
           atualizarSeletorCorInicial();
         }
         break;

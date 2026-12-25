@@ -731,29 +731,33 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   .cor-opcao { padding: 0.55rem 0.15rem; }
 }
 
-/* --- v24: cor antes de entrar, ÚLTIMA CHANCE evidente, histórico --- */
-/* seletor de cor na tela inicial/convite, junto do nome */
-.cores-iniciais {
-  display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0.35rem 0 0.2rem;
+/* --- v24/v26: cor antes de entrar, ÚLTIMA CHANCE evidente, histórico --- */
+/* v26: bolinha da cor logo depois do campo do nome, na mesma linha;
+   a borda do campo é sempre na cor escolhida (inline, via JS) */
+.nome-linha {
+  display: flex; align-items: center; gap: 0.55rem;
 }
-.cor-inicial-opcao {
-  position: relative; display: inline-flex; align-items: center;
-  justify-content: center; padding: 0.45rem; border-radius: 50%;
-  border: 2.5px solid transparent; background: none; cursor: pointer;
-  font: inherit; -webkit-tap-highlight-color: transparent;
+.nome-linha .nome-entrada {
+  flex: 1 1 auto; width: auto; min-width: 0;
+  border-width: 2.5px; border-color: var(--cor-escolhida, var(--borda));
 }
-.cor-inicial-opcao:active { transform: scale(0.94); }
-.cor-inicial-opcao.atual {
-  border-color: var(--dourado); background: var(--dourado-fundo);
+.nome-linha .nome-entrada:focus {
+  /* mantém a cor escolhida na borda, com anel suave da mesma cor */
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb,
+    var(--cor-escolhida, var(--azul)) 32%, transparent);
 }
-.cor-inicial-check {
-  position: absolute; right: -0.1rem; bottom: -0.1rem;
-  width: 1.05rem; height: 1.05rem; border-radius: 50%;
-  background: var(--dourado); color: #3a2a00; font-weight: 800;
-  font-size: 0.72rem; line-height: 1.05rem; text-align: center;
-  box-shadow: 0 1px 4px rgba(13, 42, 64, 0.35);
+.cor-bolinha-inicial {
+  flex: none; width: 2.35rem; height: 2.35rem; border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 1.5px rgba(23, 58, 77, 0.4),
+    0 2px 6px rgba(13, 42, 64, 0.3);
+  padding: 0; cursor: pointer; font: inherit;
+  -webkit-tap-highlight-color: transparent;
 }
-.cor-inicial-legenda { margin-top: 0.15rem; }
+.cor-bolinha-inicial:active { transform: scale(0.92); }
+.chip .cor-bolinha.mini { margin-right: 0.35rem; }
+.chip.escolhido { font-weight: 700; }
 
 /* miniatura da carta pública na faixinha do último jogador */
 .recente-carta-botao {

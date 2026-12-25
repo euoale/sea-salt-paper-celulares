@@ -1,18 +1,18 @@
 # Sea Salt & Paper — versão celulares
 
-Jogo de cartas **Sea Salt & Paper** para 2 a 4 pessoas, cada uma no seu celular
-(Android ou iPhone), sem instalar nada e sem servidor de partida.
+Jogo de cartas **Sea Salt & Paper** para 2 a 4 pessoas, cada uma no seu dispositivo
+(celular Android ou iPhone, iPad etc.), sem instalar nada e sem servidor de partida.
 
-A página é entregue pelo **GitHub Pages** (link/QR Code abre em qualquer celular,
-sem precisar de conta). A partida é **peer-to-peer**: **todos os celulares
+A página é entregue pelo **GitHub Pages** (link/QR Code abre em qualquer dispositivo,
+sem precisar de conta). A partida é **peer-to-peer**: **todos os dispositivos
 guardam o estado completo da partida** (baralho, mãos e placar) e aplicam as
 mesmas ações na mesma ordem, numeradas por sequência. Não há anfitrião:
 quem cria a sala é só o primeiro jogador, qualquer um pode começar a partida
 e mostrar o convite, e **sair não derruba os outros** — quem fica continua
-conectado e jogando. Na tela, cada um só vê a própria mão. Os celulares
+conectado e jogando. Na tela, cada um só vê a própria mão. Os dispositivos
 trocam mensagens **criptografadas nos aparelhos** (AES-GCM, chave que só
 existe no convite) por um servidor MQTT público, que só repassa texto
-cifrado. Precisa de **internet nos celulares**.
+cifrado. Precisa de **internet nos dispositivos**.
 
 > O modo direto por QR Code (mesma rede Wi-Fi), que existia até a versão 8,
 > foi **removido na versão 9**: o convite é o único jeito de entrar.
@@ -25,7 +25,7 @@ cifrado. Precisa de **internet nos celulares**.
    vale para todos os jogadores (até 4 no total), e o código é o mesmo ao
    retomar uma partida salva.
 3. Cada jogador digita só o **código** na tela inicial do jogo, lê o QR Code
-   com a câmera do celular **ou** recebe o link: o jogo abre direto na tela
+   com a câmera do dispositivo **ou** recebe o link: o jogo abre direto na tela
    do convite — é só tocar no nome (ou escrever e tocar em **“Entrar na
    sala”**) e a pessoa já entra na sala esperando. Sem QR Code de resposta e
    sem precisar da câmera dentro do jogo. Quem abriu o link puro pode colar
@@ -56,7 +56,7 @@ cifrado. Precisa de **internet nos celulares**.
 - Terminou a vez? Toque em **“Finalizar jogada”** para passar ao próximo
   jogador.
 - **Modo escuro:** botão no topo da tela; começa seguindo o sistema do
-  celular e a escolha fica guardada naquele aparelho.
+  dispositivo e a escolha fica guardada naquele aparelho.
 - **Segure numa carta da pilha ou da sua mão** (também vale nas compradas
   em evidência e nas duplas baixadas) para ver ela grande na frente da
   tela, com
@@ -95,7 +95,7 @@ cifrado. Precisa de **internet nos celulares**.
   paisagem, a mesa fica no centro com jogadores e placar numa coluna
   lateral e a mão larga embaixo, com cartas menores, para jogar sem
   rolar a tela. Virar o
-  aparelho rearranja na hora, sem perder a partida. No celular, o layout
+  aparelho rearranja na hora, sem perder a partida. Em telas pequenas, o layout
   continua o mesmo.
 
 ## Regras (resumo)
@@ -131,7 +131,7 @@ cifrado. Precisa de **internet nos celulares**.
 
 ## Limitações importantes
 
-- **Ninguém precisa manter a página aberta pelos outros:** cada celular
+- **Ninguém precisa manter a página aberta pelos outros:** cada dispositivo
   guarda a partida inteira e salva a cópia local. Se alguém fechar a
   página, os demais seguem conectados; ao reabrir, “Continuar partida
   salva” (ou entrar pelo mesmo código) sincroniza com quem estiver na
@@ -164,7 +164,7 @@ cifrado. Precisa de **internet nos celulares**.
 - A câmera (ler o QR Code do convite dentro do jogo) só funciona em endereço
   seguro (HTTPS), como o do GitHub Pages. Sem câmera, cole o link do convite.
 
-## Cores (versão 24) e cabeçalho (versão 25)
+## Cores (versões 24 e 26) e cabeçalho (versão 25)
 
 A paleta da tela vem das cartas do jogo — azul-escuro e azul-claro,
 amarelo, verde, roxo, rosa, laranja e o branco das sereias — sobre
@@ -178,15 +178,17 @@ rodada, escondido por padrão); em tela estreita os textos deles ficam
 curtos para caber junto do título. A faixa embaixo
 do cabeçalho é um degradê suave dessas cores, deslizando devagar.
 
-Cada jogador tem a **própria cor**, escolhida **antes de entrar** no
-seletor junto do nome, na tela inicial e na tela do convite (se a cor
+Cada jogador tem a **própria cor**, escolhida **antes de entrar**: na
+tela inicial e na tela do convite, a bolinha da cor fica logo depois do
+campo do nome, na mesma linha, e a borda do campo assume a cor
+escolhida; tocar na bolinha abre uma janelinha com as 8 cores (se a cor
 já estiver ocupada, a pessoa recebe uma livre, sem roubar de ninguém),
 e mostrada na bolinha ao lado do nome na sala, na mesa e junto do QR
 Code. Padrões: Luciane rosa, Eduardo laranja, Alexandre azul, João
 Paulo verde; os outros recebem uma cor livre.
 Nunca duas pessoas com a mesma cor: tocar na própria bolinha abre o
 seletor e escolher a cor de outra pessoa **troca** as cores entre os
-dois. A cor fica no estado replicado, igual para todos os celulares.
+dois. A cor fica no estado replicado, igual para todos os dispositivos.
 
 ## Arquivos
 
