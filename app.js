@@ -385,6 +385,30 @@
     return ender >= 0 ? (ender + 1) % state.players.length : 0;
   }
 
+  /* Vencedor pelo placar atual: maior total; empate no total desempata
+     pelos pontos ganhos na última rodada encerrada; empate nisso
+     também é empate de verdade. Vale para a meta atingida e para o
+     encerramento manual no placar (v118/item 136). */
+  function vencedorPorPlacar(state) {
+    var last = state.history.length
+      ? state.history[state.history.length - 1].scores : [];
+    var gainedOf = function (id) {
+      var g = 0;
+      last.forEach(function (s) { if (s.playerId === id) g = s.gained || 0; });
+      return g;
+    };
+    var best = null;
+    state.players.forEach(function (p) {
+      var cand = { id: p.id, total: p.total, gained: gainedOf(p.id) };
+      if (!best || cand.total > best.total ||
+          (cand.total === best.total && cand.gained > best.gained)) best = cand;
+    });
+    var tied = state.players.filter(function (p) {
+      return p.total === best.total && gainedOf(p.id) === best.gained;
+    });
+    return { best: best, tie: tied.length > 1 };
+  }
+
   function finishRound(state, reason, gainedById, extraById) {
     state.players.forEach(function (p) { p.total += gainedById[p.id] || 0; });
     var entries = revealEntries(state, gainedById, extraById);
@@ -411,25 +435,13 @@
     state.lastDraw = null;
     var reached = state.players.some(function (p) { return p.total >= state.target; });
     if (reached) {
-      var last = state.history[state.history.length - 1].scores;
-      var best = null;
-      state.players.forEach(function (p) {
-        var gained = 0;
-        last.forEach(function (s) { if (s.playerId === p.id) gained = s.gained; });
-        var cand = { id: p.id, total: p.total, gained: gained };
-        if (!best || cand.total > best.total ||
-            (cand.total === best.total && cand.gained > best.gained)) best = cand;
-      });
-      var tied = state.players.filter(function (p) {
-        var gained = 0;
-        last.forEach(function (s) { if (s.playerId === p.id) gained = s.gained; });
-        return p.total === best.total && gained === best.gained;
-      });
+      var vencedor = vencedorPorPlacar(state);
       state.phase = 'matchEnd';
-      state.tie = tied.length > 1;
-      state.winnerId = state.tie ? null : best.id;
+      state.tie = vencedor.tie;
+      state.winnerId = state.tie ? null : vencedor.best.id;
       log(state, state.tie ? 'Fim da partida: empate!'
-        : 'Fim da partida: ' + findPlayer(state, best.id).name + ' venceu!');
+        : 'Fim da partida: ' +
+          findPlayer(state, vencedor.best.id).name + ' venceu!');
     } else {
       state.phase = 'roundEnd';
     }
@@ -641,6 +653,52 @@
         if (state.phase !== 'roundEnd') return err('A rodada ainda não terminou.');
         state.round++;
         startRound(state, nextRoundFirstIndex(state));
+        return OK;
+      }
+      case 'endMatch': {
+        /* v118/item 136: qualquer jogador encerra a partida no placar,
+           mesmo sem atingir a meta e sem continuar para outra rodada.
+           Vale o placar das rodadas já encerradas: rodada em andamento
+           não pontua. Vai direto ao fim de partida (pódio v115) pelo
+           placar atual, com o desempate de sempre. Ação nova, mas
+           PROTO continua 25: aparelho em versão anterior não conhece
+           a ação, pede sincronização e adota o snapshot já encerrado
+           (applyRemote -> requestSync -> snapshot), sem travar. */
+        if (state.phase !== 'playing' && state.phase !== 'roundEnd') {
+          return err('Não há partida em andamento para encerrar.');
+        }
+        var emAndamento = state.phase === 'playing';
+        var entriesFim;
+        if (!emAndamento && state.roundResult &&
+            state.roundResult.entries) {
+          entriesFim = state.roundResult.entries;
+        } else {
+          var gainedZero = {};
+          state.players.forEach(function (p) { gainedZero[p.id] = 0; });
+          entriesFim = revealEntries(state, gainedZero, null);
+        }
+        state.roundResult = {
+          reason: 'encerrada',
+          entries: entriesFim,
+          betWon: !emAndamento && state.roundResult
+            ? state.roundResult.betWon : null,
+          bettorId: !emAndamento && state.roundResult
+            ? state.roundResult.bettorId : null,
+          endedById: player.id,
+          rodadaEmAndamento: emAndamento
+        };
+        state.ultimaChance = null;
+        state.pendingEffect = null;
+        state.pendingDraw = [];
+        state.lastDraw = null;
+        var vencedorFim = vencedorPorPlacar(state);
+        state.phase = 'matchEnd';
+        state.tie = vencedorFim.tie;
+        state.winnerId = state.tie ? null : vencedorFim.best.id;
+        recent(state, player, 'encerrou a partida no placar');
+        log(state, player.name + ' encerrou a partida no placar. ' +
+          (state.tie ? 'Empate!'
+            : findPlayer(state, vencedorFim.best.id).name + ' venceu!'));
         return OK;
       }
       case 'newMatch': {
@@ -1372,9 +1430,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=117 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=118 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=117#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=118#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1937,6 +1995,7 @@
     createGame: createGame, applyAction: applyAction, viewFor: viewFor,
     duplasDescidas: duplasDescidas, podioPartida: podioPartida,
     nextRoundFirstIndex: nextRoundFirstIndex,
+    vencedorPorPlacar: vencedorPorPlacar,
     markConnected: markConnected, allCardCount: allCardCount,
     playerPoints: playerPoints, sharkTargets: sharkTargets,
     stolenFromMe: stolenFromMe, stolenByMe: stolenByMe,
@@ -2056,6 +2115,11 @@
     /* placar por rodada escondido por padrão; botão "Placar" mostra/esconde
        (só interface, não replicado nem guardado) */
     placarAberto: false,
+    /* v118/item 136: "Encerrar partida" no placar pede confirmação em
+       dois toques no próprio botão — armado até este instante (só
+       interface); segundo toque dentro do prazo encerra */
+    encerrarPartidaArmadoAte: 0,
+    encerrarPartidaTimer: null,
     /* pilha escolhida para consultar no efeito caranguejo (só interface,
        não replicado): só ela abre inteira; a outra continua só com o
        topo visível, como manda a regra */
@@ -2993,6 +3057,14 @@
     persistGame();
     if (ui.view) render();
     maybeOpenRoubo();
+  }
+  /* v118/item 136: desarma a confirmação de encerrar a partida */
+  function desarmarEncerrarPartida() {
+    ui.encerrarPartidaArmadoAte = 0;
+    if (ui.encerrarPartidaTimer) {
+      clearTimeout(ui.encerrarPartidaTimer);
+      ui.encerrarPartidaTimer = null;
+    }
   }
   function doAction(action) {
     if (!ui.peer || !ui.peer.state || !ui.peer.joined) {
@@ -4080,13 +4152,13 @@
     if (!btn) return;
     btn.classList.toggle('oculta', !(ui.role && ui.view));
   }
-  /* botão Placar no cabeçalho, ao lado do modo claro/escuro: só aparece
-     na mesa, quando já há rodada encerrada para mostrar */
+  /* botão Placar no cabeçalho, ao lado do modo claro/escuro: aparece
+     durante toda a partida (v118/item 136: é nele que fica o botão
+     de encerrar a partida, mesmo antes da primeira rodada acabar) */
   function atualizarBotaoPlacar() {
     var btn = document.getElementById('placar-botao');
     if (!btn) return;
-    var mostrar = !!(ui.view && ui.view.phase !== 'lobby' &&
-      ui.view.history && ui.view.history.length);
+    var mostrar = !!(ui.view && ui.view.phase !== 'lobby');
     btn.classList.toggle('oculta', !mostrar);
     btn.classList.toggle('ativo', !!ui.placarAberto);
     /* em tela estreita o texto fica curto ("Placar" + destaque) para o
@@ -4183,7 +4255,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 117</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 118</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -4270,7 +4342,7 @@
         '>Entrar com link ou QR Code</button>' +
         '</div>') +
       '</div></section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 117</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 118</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5574,7 +5646,7 @@
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 117</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 118</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5775,7 +5847,11 @@
     }
     var chave = chaveFimRodada(view);
     return {
-      anunciar: faseAnterior === 'playing' && anunciada !== chave,
+      /* jogando -> encerrada anuncia; fim de rodada -> fim de partida
+         também (encerramento manual no placar, v118/item 136) */
+      anunciar: (faseAnterior === 'playing' ||
+        (faseAnterior === 'roundEnd' && view.phase === 'matchEnd')) &&
+        anunciada !== chave,
       anunciada: chave,
       fase: view.phase
     };
@@ -7366,8 +7442,10 @@
        bem visível (bloco de totais em cima + linha Total embaixo da
        tabela), sem parênteses; quem está ganhando fica evidente com
        coroa, selo e destaque na cor dele (empate destaca os empatados).
-       Nas linhas, só os pontos ganhos naquela rodada. */
-    if (view.history.length && ui.placarAberto) {
+       Nas linhas, só os pontos ganhos naquela rodada. v118/item 136:
+       abre durante toda a partida (mesmo sem rodada encerrada, para
+       alcançar a meta escrita e o botão de encerrar a partida). */
+    if (ui.placarAberto) {
       var maiorTotal = Math.max.apply(null,
         view.players.map(function (p) { return p.total; }));
       var lideres = maiorTotal > 0 ? view.players.filter(function (p) {
@@ -7382,6 +7460,7 @@
       });
       html += '<div class="placar-bloco">' +
         '<section class="cartao placar-cartao"><h2>Placar por rodada</h2>' +
+        metaPlacarHtml(view) +
         '<div class="placar-resumo">' + ordenados.map(function (p) {
           var lider = ehLider(p);
           return '<div class="placar-jogador' + (lider ? ' lider' : '') +
@@ -7432,15 +7511,32 @@
           return '<td class="total-numero' + (ehLider(p) ? ' lider' : '') +
             '">' + p.total + '</td>';
         }).join('') + '</tr></tfoot></table></div>' +
-        '<p class="legenda">Cada linha é o que a pessoa ganhou naquela ' +
-        'rodada; o <strong>Total</strong> é a somatória.' +
+        (view.history.length
+          ? '<p class="legenda">Cada linha é o que a pessoa ganhou naquela ' +
+            'rodada; o <strong>Total</strong> é a somatória.'
+          : '<p class="legenda">Nenhuma rodada encerrada ainda.') +
         (view.history.some(function (h) {
           return (h.entries || []).some(function (e) {
             return !!entryBonusMode(e, h);
           });
         }) ? ' Número com <span class="pontos-ganhos com-bonus">+0</span> ' +
           'tracejado = com bônus de cor.' : '') +
-        ' Toque numa rodada para rever o resumo de cada jogador.</p>' +
+        (view.history.length
+          ? ' Toque numa rodada para rever o resumo de cada jogador.' : '') +
+        '</p>' +
+        /* v118/item 136: encerrar a partida aqui mesmo, sem atingir a
+           meta e sem outra rodada — qualquer jogador, com confirmação
+           em dois toques no próprio botão */
+        (view.phase === 'playing' || view.phase === 'roundEnd'
+          ? '<div class="placar-encerrar">' +
+            (Date.now() < ui.encerrarPartidaArmadoAte
+              ? '<button class="botao alerta confirmando" ' +
+                'data-action="encerrar-partida">Confirmar ' +
+                'encerramento?</button>'
+              : '<button class="botao alerta" ' +
+                'data-action="encerrar-partida">Encerrar partida</button>') +
+            '</div>'
+          : '') +
         '</section></div>';
     }
 
@@ -7476,8 +7572,28 @@
     if (ui.maoExpandida) agendarRecolherMao(true);
   }
 
-  function roundReasonText(reason, betWon) {
-    return reason === 'stop'
+  /* Meta da partida escrita onde o placar aparece (v118/item 135):
+     quantos pontos tem que atingir, conforme a quantidade de
+     jogadores (2→40, 3→35, 4→30). Usa a meta guardada na partida;
+     sem ela (salva antiga), deriva da quantidade de jogadores. */
+  function metaPlacarHtml(view) {
+    var n = view.players.length;
+    var meta = view.target || TARGETS[n];
+    if (!meta) return '';
+    return '<p class="placar-meta">Meta: <strong>' + meta +
+      ' pontos</strong> (' + n + ' jogadores)</p>';
+  }
+
+  function roundReasonText(reason, betWon, encerrada) {
+    return reason === 'encerrada'
+      ? 'Partida encerrada no placar' +
+        (encerrada && encerrada.nome ? ' por ' + encerrada.nome : '') +
+        ', sem atingir a meta. ' +
+        (encerrada && encerrada.rodadaEmAndamento
+          ? 'A rodada em andamento não pontuou; vale o placar das ' +
+            'rodadas encerradas.'
+          : 'Vale o placar como está, sem outra rodada.')
+      : reason === 'stop'
       ? 'Encerrada com STOP: cada um pontuou as próprias cartas.'
       : reason === 'ultima-chance'
         ? (betWon
@@ -7648,7 +7764,12 @@
        (placar por rodada continua no botão Placar do cabeçalho) */
     return '<section class="cartao destaque resultado-cartao">' +
       (fimPartida ? podioHtml(view) : '<h2>' + title + '</h2>') +
-      '<p class="legenda">' + roundReasonText(r.reason, r.betWon) + '</p>' +
+      '<p class="legenda">' + roundReasonText(r.reason, r.betWon,
+        r.reason === 'encerrada'
+          ? { nome: esc(playerName(view, r.endedById)),
+              rodadaEmAndamento: !!r.rodadaEmAndamento }
+          : null) + '</p>' +
+      metaPlacarHtml(view) +
       roundEntriesHtml(r.entries, r) + controls + '</section>';
   }
 
@@ -7671,7 +7792,8 @@
             ' · total ' + s.total + '</li>';
         }).join('') + '</ul>';
     }
-    openModal('<h2>Rodada ' + h.round + '</h2>' + corpo +
+    openModal('<h2>Rodada ' + h.round + '</h2>' +
+      metaPlacarHtml(view) + corpo +
       '<button class="botao" data-action="fechar-modal">Fechar</button>');
   }
 
@@ -8256,9 +8378,14 @@
         '<strong>↻</strong> ao lado dele e gera um código novo para a ' +
         'mesma sala, sem derrubar ninguém. Qualquer um na sala pode ' +
         'convidar e começar a partida (com 2 ou mais). O botão ' +
-        '<strong>Placar</strong> mostra os pontos por rodada — toque ' +
+        '<strong>Placar</strong> mostra os pontos por rodada e a ' +
+        '<strong>meta</strong> da partida (quantos pontos tem que ' +
+        'atingir, conforme a quantidade de jogadores) — toque ' +
         'numa rodada para rever o resumo dela; número circulado com ' +
-        'tracejado dourado é rodada com bônus de cor.') +
+        'tracejado dourado é rodada com bônus de cor. ' +
+        'No placar também dá para <strong>encerrar a partida</strong> ' +
+        'antes da meta, sem outra rodada: toque em “Encerrar ' +
+        'partida” e confirme no mesmo botão.') +
       telaPassoHtml(
         '<span class="tela-topo-desenho">' +
         '<span class="tela-topo-linha">Rodada 1 · Sua vez ' +
@@ -10338,8 +10465,30 @@
       }
       case 'alternar-placar':
         ui.placarAberto = !ui.placarAberto;
+        if (!ui.placarAberto) desarmarEncerrarPartida();
         render();
         break;
+      case 'encerrar-partida': {
+        /* v118/item 136: dois toques no próprio botão — o primeiro
+           arma por 5s ("Confirmar encerramento?"), o segundo encerra
+           para todos (pódio pelo placar atual) */
+        if (!ui.view || (ui.view.phase !== 'playing' &&
+            ui.view.phase !== 'roundEnd')) break;
+        if (Date.now() < ui.encerrarPartidaArmadoAte) {
+          desarmarEncerrarPartida();
+          doAction({ type: 'endMatch' });
+        } else {
+          ui.encerrarPartidaArmadoAte = Date.now() + 5000;
+          clearTimeout(ui.encerrarPartidaTimer);
+          ui.encerrarPartidaTimer = setTimeout(function () {
+            ui.encerrarPartidaArmadoAte = 0;
+            ui.encerrarPartidaTimer = null;
+            render();
+          }, 5100);
+          render();
+        }
+        break;
+      }
       case 'ver-rodada':
         openRoundSummary(Number(id));
         break;

@@ -394,7 +394,10 @@ cifrado. Precisa de **internet nos dispositivos**.
 - **ÚLTIMA CHANCE declarada:** pop-up fixo na tela, sempre visível mesmo
   rolando a página, só com “ÚLTIMA CHANCE (nome)”, e uma **borda em
   volta de toda a tela** enquanto durar as últimas vezes.
-- **Placar por rodada:** a somatória de cada jogador é um **número
+- **Placar por rodada:** no topo fica escrita a **meta da partida**
+  (“Meta: 35 pontos (3 jogadores)” — 40 com 2, 35 com 3, 30 com 4),
+  também no resumo de fim de rodada/partida e ao rever uma rodada.
+  A somatória de cada jogador é um **número
   grande e separado** (bloco de totais em cima e linha **Total** embaixo
   da tabela, sem parênteses) e quem está **ganhando** fica evidente com
   coroa, selo e destaque (empate destaca os empatados). Nas linhas, só
@@ -406,7 +409,12 @@ cifrado. Precisa de **internet nos dispositivos**.
   placar — com a conta curta embaixo dos itens ("7 das cartas + 2 de
   bônus = +9", ou "só o bônus: 2", com a bolinha da cor do bônus),
   para a pessoa entender por que conquistou aqueles pontos. Quem não
-  teve bônus não ganha tracejado.
+  teve bônus não ganha tracejado. O placar abre durante toda a
+  partida e no fim dele fica o botão **Encerrar partida** (versão
+  118): qualquer jogador encerra mesmo sem atingir a meta e sem
+  outra rodada, com confirmação em dois toques no próprio botão
+  (“Confirmar encerramento?” por 5s); vale o placar das rodadas
+  encerradas (rodada em andamento não pontua) e todos vão ao pódio.
 - **Sair:** botão discreto no topo da sala e da mesa, igual para todos.
   Quem sai volta à tela inicial e **os outros continuam conectados e
   jogando** — inclusive quem criou a sala. Ainda na sala, sair tira o nome

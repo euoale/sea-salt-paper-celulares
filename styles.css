@@ -1431,6 +1431,32 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
    A somatória é um número grande e separado (bloco de totais em cima,
    linha Total embaixo da tabela), sem parênteses; quem está ganhando
    tem coroa, selo e destaque dourado + a cor dele. */
+/* v118/item 136: encerrar a partida no placar — botão de alerta no
+   fim do cartão; armado (primeiro toque), contorno forte pulsante
+   pedindo o segundo toque de confirmação */
+.placar-encerrar { margin-top: 0.4rem; }
+.placar-encerrar .botao { width: 100%; margin-top: 0; }
+.placar-encerrar .botao.confirmando {
+  outline: 3px solid var(--alerta); outline-offset: 2px;
+  animation: encerrar-pulsa 0.9s ease-in-out infinite;
+}
+@keyframes encerrar-pulsa {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.18); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .placar-encerrar .botao.confirmando { animation: none; }
+}
+/* v118/item 135: meta da partida escrita no topo do placar (e no
+   resumo da rodada/fim da partida) — linha curta em destaque dourado */
+.placar-meta {
+  display: inline-block; margin: 0.1rem 0 0.8rem;
+  padding: 0.3rem 0.75rem; border-radius: 999px;
+  background: var(--dourado-fundo); color: var(--dourado-texto);
+  font-weight: 600; line-height: 1.35;
+}
+.placar-meta strong { font-weight: 800; }
+.resultado-cartao .placar-meta { margin-bottom: 0.6rem; }
 .placar-resumo {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
   gap: 0.6rem; margin-bottom: 0.8rem;
