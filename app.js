@@ -1278,9 +1278,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=100 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=101 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=100#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=101#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -3794,7 +3794,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 100</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 101</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3852,7 +3852,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 100</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 101</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5073,7 +5073,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 100</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 101</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -5379,7 +5379,11 @@
      recolhe na mão. A chave só inclui a informação em si: redesenho
      por presença/conexão, sem novidade, não reexpande. O aviso de
      ÚLTIMA CHANCE e a contagem de 3s são fixos e ficam fora daqui —
-     o recolher nunca os esconde. */
+     o recolher nunca os esconde.
+     v101/item 116 (prévia aprovada): o detalhe desdobrado é overlay
+     por cima do bloco do baralho/pilhas, no mesmo tamanho de sempre
+     — abrir/recolher não empurra a mesa nem a mão (CSS .topo-detalhe
+     absoluto; o bloco ocupa sempre a altura da linha fininha). */
   function topoInfoChave(view, instrucao) {
     var ra = view.recentActions;
     var pe = view.pendingEffect;
@@ -6510,9 +6514,11 @@
       /* v59: reordenar a mão arrastando vale a qualquer momento da
          rodada (mesmo fora da vez), só com as cartas ainda na mão —
          as baixadas não têm arrasto. Fora da fase de ação o arrasto
-         é só de reordenar e nasce "pegando" a carta (para cima na
-         fileira recolhida, para o lado na expandida), para a rolagem
-         da fileira/fileiras continuar no gesto de sempre. A vítima do
+         é só de reordenar e nasce "pegando" a carta: segurar e
+         arrastar para o lado já reordena, recolhida ou expandida
+         (v101/item 117); rolar a fileira recolhida é pela área
+         livre, e as fileiras expandidas rolam para cima/baixo.
+         A vítima do
          roubo reordena pela mão enquanto
          embaralha (v66 — é o embaralhar manual dela); depois de
          confirmar, a ordem congela para quem pega. */
@@ -7324,10 +7330,11 @@
         'dourada</strong> mostrar o encaixe — nas bordas, nos vãos ' +
         'ou nas pontas; no centro do par, baixa a dupla. Só as ' +
         'cartas ainda na mão mexem: as <strong>baixadas não</strong>. ' +
-        'Na fileira recolhida, pegue a carta arrastando para ' +
-        'cima/baixo (para o lado rola a fileira); na mão aberta, ' +
-        'pegue arrastando para o lado (para cima/baixo rola as ' +
-        'fileiras). A ordem que você deixar é a que vale se ' +
+        'Segure a carta e <strong>arraste para o lado</strong> para ' +
+        'trocar de posição, na fileira recolhida ou na mão aberta; ' +
+        'para rolar a fileira recolhida, arraste pelos espaços ' +
+        'entre as cartas, e na mão aberta para cima/baixo rola as ' +
+        'fileiras. A ordem que você deixar é a que vale se ' +
         'roubarem de você por posição. ' +
         'Com a mão para cima, a mesa <strong>não muda de ' +
         'tamanho</strong>: é o bloco da mão que se sobrepõe a ela, ' +
@@ -7443,10 +7450,11 @@
         'O bloco da vez abre e recolhe',
         'O bloco fininho em cima da mesa mostra a rodada e de quem é ' +
         'a vez. Quando a vez muda ou alguém joga, ele <strong>se ' +
-        'expande</strong> mostrando a última ação — com a miniatura da ' +
-        'carta quando ela é pública; carta secreta nunca aparece — e ' +
-        'depois <strong>se recolhe sozinho</strong>, para a mesa ficar ' +
-        'mais alta na tela. Toque nele para abrir ou fechar na mão. ' +
+        'expande por cima do baralho e das pilhas</strong>, sem empurrar ' +
+        'a mesa para baixo, mostrando a última ação — com a miniatura ' +
+        'da carta quando ela é pública; carta secreta nunca aparece — ' +
+        'e depois <strong>se recolhe sozinho</strong> no mesmo lugar. ' +
+        'Toque nele para abrir ou fechar na mão. ' +
         'Os <strong>jogadores ficam escondidos</strong>: toque na ' +
         'palavra apagada <strong>Jogadores</strong> nesse bloco para ' +
         'abrir a janelinha resumida — cor, nome, quantas cartas cada ' +
@@ -8424,10 +8432,13 @@
      como hoje; soltar nas bordas, nos vãos entre cartas ou nas
      pontas reordena — a barrinha dourada mostra onde vai encaixar.
      Fora da fase de ação (modo 'reordenar') não há dupla para baixar
-     e o gesto nasce pegando a carta: na fileira recolhida, arrastar
-     para cima/baixo pega e para o lado rola a fileira; na mão
-     expandida, arrastar para o lado pega e para cima/baixo rola as
-     fileiras. As baixadas não têm arrasto e não mexem. */
+     e o gesto nasce pegando a carta: segurar e arrastar para o lado
+     já reordena, na fileira recolhida e na mão expandida
+     (v101/item 117 — antes, recolhida, o horizontal rolava a
+     fileira e era preciso arrastar para baixo antes); rolar a
+     fileira recolhida continua pela área livre/espaços, e as
+     fileiras expandidas rolam para cima/baixo. As baixadas não têm
+     arrasto e não mexem. */
   function botoesMao() {
     return Array.prototype.slice.call(
       document.querySelectorAll('.mao-rolavel .carta-botao[data-carta]'));
@@ -8721,14 +8732,15 @@
     var dy = ev.clientY - dragState.startY;
     if (!dragState.ativo) {
       if (dx * dx + dy * dy < 64) return; // ainda é toque
-      /* v59, fora da fase de ação: o gesto de rolar a mão continua
-         rolando (para o lado na fileira recolhida, para cima/baixo
-         nas fileiras expandidas); o gesto de pegar a carta é o
-         contrário e vira arrasto de reordenar */
+      /* v59 + v101/item 117, fora da fase de ação: segurar a carta
+         e arrastar PARA O LADO já pega para reordenar — na fileira
+         recolhida também, sem precisar arrastar para baixo antes
+         (era o defeito: o horizontal recolhido virava rolagem da
+         fileira). Rolar a fileira recolhida continua pela área
+         livre/espaços entre cartas (v59); na mão expandida, para
+         cima/baixo continua rolando as fileiras e para o lado pega. */
       if (dragState.modo === 'reordenar' && !dragState.rolando) {
-        var pegou = ui.maoExpandida
-          ? Math.abs(dx) > Math.abs(dy)
-          : Math.abs(dy) > Math.abs(dx);
+        var pegou = !ui.maoExpandida || Math.abs(dx) > Math.abs(dy);
         if (!pegou) dragState.rolando = true;
       }
       if (dragState.rolando) {

@@ -78,10 +78,11 @@ cifrado. Precisa de **internet nos dispositivos**.
   mostra o encaixe (bordas, vãos e pontas; no **centro do par**,
   baixa a dupla) — só as cartas ainda na mão, as baixadas não mexem,
   e a ordem deixada é a que vale no roubo por posição (replicada;
-  protocolo 25, todos recarregam para a versão 59). Na fileira
-  recolhida, pega-se a carta arrastando para cima/baixo (para o lado
-  rola a fileira); na mão aberta, pegando para o lado (para
-  cima/baixo rola as fileiras). Expandida **por cima de outro
+  protocolo 25, todos recarregam para a versão 59). Segurar a carta
+  e **arrastar para o lado** já troca de posição, na fileira
+  recolhida e na mão aberta (versão 101); rolar a fileira recolhida
+  é pelos espaços/área livre, e na mão aberta para cima/baixo rola
+  as fileiras. Expandida **por cima de outro
   bloco**, se ficar **8 segundos sem nenhum toque/movimento na
   tela**, o bloco **abaixa devagar sozinho** só até deixar de ficar
   por cima de qualquer bloco — pode parar maior que o tamanho
@@ -132,9 +133,11 @@ cifrado. Precisa de **internet nos dispositivos**.
   cartinhas com a quantidade** ao lado, sem escrito nenhum. O bloco do
   topo funciona como **área pop-up**: recolhido, é uma linha fininha
   com **rodada e vez de quem** (a mesa sobe na tela); quando a vez
-  muda ou alguém joga, ele **se expande** mostrando a última ação e
-  **se recolhe sozinho** depois de alguns segundos — tocar nele abre
-  e fecha na mão. Como
+  muda ou alguém joga, ele **se expande por cima do baralho e das
+  pilhas** — mesmo tamanho de sempre, sem empurrar a mesa para baixo
+  — mostrando a última ação e **se recolhe sozinho** depois de
+  alguns segundos no mesmo lugar — tocar nele abre e fecha na mão.
+  Como
   mexer na tela está no **“Como jogar”**, na aba **“Como mexer na
   tela”**, com desenhos de cada ação (arrastar, tocar, segurar, roubo
   por posição, convite/código/QR e placar); a outra aba é **“Regras do
