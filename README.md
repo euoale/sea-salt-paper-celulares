@@ -33,7 +33,7 @@ cifrado. Precisa de **internet nos celulares**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. Todos precisam estar na **versão 23** para jogar juntos:
+   anterior. Todos precisam estar na **versão 24** para jogar juntos:
    quem estiver numa versão antiga não entra na mesma partida (o jogo
    avisa para recarregar a página).
 
@@ -71,6 +71,15 @@ cifrado. Precisa de **internet nos celulares**.
 - **Histórico compacto:** sem o “Registro” grande — uma faixinha perto do
   topo mostra só o que o último jogador fez (ex.: “Luciane: comprou 2 do
   baralho · finalizou a jogada”), até o próximo fazer a primeira ação.
+  Quando a carta da ação foi pública (descartada, pega da pilha, dupla
+  baixada), a **miniatura** dela aparece na faixinha; tocando, ela amplia
+  mostrando qual carta foi e o que aconteceu. Carta comprada e mantida
+  ou roubada nunca aparece.
+- **ÚLTIMA CHANCE declarada:** aviso bem visível no topo da mesa e uma
+  **borda em volta de toda a tela** enquanto durar as últimas vezes.
+- **Placar por rodada:** tocar numa rodada abre de novo o **resumo de
+  cada jogador** naquela rodada (cartas, pontos item a item, bônus),
+  do jeito que foi mostrado quando ela terminou.
 - **Sair:** botão discreto no topo da sala e da mesa, igual para todos.
   Quem sai volta à tela inicial e **os outros continuam conectados e
   jogando** — inclusive quem criou a sala. Ainda na sala, sair tira o nome
@@ -84,7 +93,8 @@ cifrado. Precisa de **internet nos celulares**.
   tela — sem selecionar aparelho e com o mesmo link. Em retrato, a mesa
   fica mais larga, com cartas maiores e jogadores em duas colunas; em
   paisagem, a mesa fica no centro com jogadores e placar numa coluna
-  lateral e a mão larga embaixo, para jogar sem rolar a tela. Virar o
+  lateral e a mão larga embaixo, com cartas menores, para jogar sem
+  rolar a tela. Virar o
   aparelho rearranja na hora, sem perder a partida. No celular, o layout
   continua o mesmo.
 
@@ -97,14 +107,17 @@ cifrado. Precisa de **internet nos celulares**.
 - Depois, baixe quantas **duplas** quiser tocando em duas cartas da mão
   (cada dupla vale 1 ponto, baixada ou não):
   - **Caranguejos:** pegue qualquer carta de um dos descartes.
-  - **Barcos:** jogue outra vez em seguida.
+  - **Barcos:** jogue outra vez em seguida — a nova vez começa na hora
+    de baixar a dupla, sem apertar “Finalizar jogada”.
   - **Peixes:** compre 1 carta do baralho.
   - **Tubarão + nadador:** roube uma carta da mão de outro jogador.
 - Com **7+ pontos** você pode encerrar: **STOP** (todos pontuam as próprias
   cartas) ou **ÚLTIMA CHANCE** (cada outro joga uma última vez; se ninguém
-  passar você, soma também 1 ponto por carta da sua cor mais numerosa — empate
-  ainda ganha a aposta; se alguém passar, você fica só com esse bônus, e
-  ninguém pode roubar de você nessas últimas vezes).
+  passar você — empate ainda ganha a aposta — você soma as cartas e o
+  bônus de cor, 1 ponto por carta da sua cor mais numerosa, e **os outros
+  ficam só com o bônus de cor deles**; se alguém passar, você fica só com
+  o seu bônus e os outros pontuam as cartas; ninguém pode roubar de você
+  nessas últimas vezes).
 - Pontos: coleções de conchas (0/2/4/6/8/10), polvos (0/3/6/9/12), pinguins
   (1/3/5) e marinheiros (0/5); farol +1 por barco, cardume +1 por peixe,
   colônia +2 por pinguim, capitão +3 por marinheiro; cada sereia vale 1 ponto
@@ -151,7 +164,7 @@ cifrado. Precisa de **internet nos celulares**.
 - A câmera (ler o QR Code do convite dentro do jogo) só funciona em endereço
   seguro (HTTPS), como o do GitHub Pages. Sem câmera, cole o link do convite.
 
-## Cores (versão 23)
+## Cores (versão 24)
 
 A paleta da tela vem das cartas do jogo — azul-escuro e azul-claro,
 amarelo, verde, roxo, rosa, laranja e o branco das sereias — sobre
@@ -161,9 +174,12 @@ rosa-coral o alerta/STOP. Modo claro/escuro: botão no cabeçalho, escolha
 guardada em cada aparelho (sem escolha, segue o sistema). A faixa embaixo
 do cabeçalho é um degradê suave dessas cores, deslizando devagar.
 
-Cada jogador tem a **própria cor**, na bolinha ao lado do nome na sala,
-na mesa e junto do QR Code. Padrões: Luciane rosa, Eduardo laranja,
-Alexandre azul, João Paulo verde; os outros recebem uma cor livre.
+Cada jogador tem a **própria cor**, escolhida **antes de entrar** no
+seletor junto do nome, na tela inicial e na tela do convite (se a cor
+já estiver ocupada, a pessoa recebe uma livre, sem roubar de ninguém),
+e mostrada na bolinha ao lado do nome na sala, na mesa e junto do QR
+Code. Padrões: Luciane rosa, Eduardo laranja, Alexandre azul, João
+Paulo verde; os outros recebem uma cor livre.
 Nunca duas pessoas com a mesma cor: tocar na própria bolinha abre o
 seletor e escolher a cor de outra pessoa **troca** as cores entre os
 dois. A cor fica no estado replicado, igual para todos os celulares.

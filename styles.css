@@ -461,8 +461,6 @@ body.arrastando { overflow: hidden; }
 .recentes {
   margin: 0.45rem 0 0; font-size: 0.86rem; line-height: 1.35;
   color: var(--texto-suave);
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 .recentes strong { color: var(--azul-escuro); }
 [data-longpress-card] { -webkit-touch-callout: none; }
@@ -575,7 +573,7 @@ body.arrastando { overflow: hidden; }
   .app-jogo > .tubarao-cartao { grid-area: tubarao; }
   .app-jogo > .jogadores-cartao { grid-area: jogadores; }
   .app-jogo > .pontos-cartao { grid-area: pontos; }
-  .app-jogo > .placar-cartao { grid-area: placar; }
+  .app-jogo > .placar-bloco { grid-area: placar; }
   .app-jogo > .mao-espaco { grid-area: espaco; }
   .app-jogo > .botao.fantasma { grid-area: regras; }
   .app-jogo > .versao { grid-area: versao; }
@@ -597,9 +595,15 @@ body.arrastando { overflow: hidden; }
   .jogadores-cartao .jogadores li { padding: 0.55rem 0.8rem; }
   .placar { font-size: 1rem; }
 
-  /* mão larga embaixo, altura contida para a mesa caber sem rolar */
-  .mao-fixa { max-width: 1280px; }
-  .mao-rolavel .mao-carta { width: min(10vw, 16.5vh, 116px); }
+  /* mão larga embaixo, altura contida para a mesa caber sem rolar.
+     v24: cartas da mão menores no iPad paisagem (ocupavam muito espaço) */
+  .mao-fixa {
+    max-width: 1280px;
+    padding: 0.45rem 1.2rem calc(0.55rem + env(safe-area-inset-bottom));
+  }
+  .mao-rolavel { gap: 0.5rem; padding: 0.3rem 0.1rem 0.2rem; }
+  .mao-rolavel .mao-carta { width: min(8vw, 12.5vh, 88px); }
+  .mao-fixa .mini { width: 40px; }
   .mao-acoes .botao.pequeno { padding: 0.6rem 1.15rem; }
 
   .qr { width: min(38vw, 440px); }
@@ -726,3 +730,90 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   .cores-grade { grid-template-columns: repeat(4, 1fr); gap: 0.45rem; }
   .cor-opcao { padding: 0.55rem 0.15rem; }
 }
+
+/* --- v24: cor antes de entrar, ÚLTIMA CHANCE evidente, histórico --- */
+/* seletor de cor na tela inicial/convite, junto do nome */
+.cores-iniciais {
+  display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0.35rem 0 0.2rem;
+}
+.cor-inicial-opcao {
+  position: relative; display: inline-flex; align-items: center;
+  justify-content: center; padding: 0.45rem; border-radius: 50%;
+  border: 2.5px solid transparent; background: none; cursor: pointer;
+  font: inherit; -webkit-tap-highlight-color: transparent;
+}
+.cor-inicial-opcao:active { transform: scale(0.94); }
+.cor-inicial-opcao.atual {
+  border-color: var(--dourado); background: var(--dourado-fundo);
+}
+.cor-inicial-check {
+  position: absolute; right: -0.1rem; bottom: -0.1rem;
+  width: 1.05rem; height: 1.05rem; border-radius: 50%;
+  background: var(--dourado); color: #3a2a00; font-weight: 800;
+  font-size: 0.72rem; line-height: 1.05rem; text-align: center;
+  box-shadow: 0 1px 4px rgba(13, 42, 64, 0.35);
+}
+.cor-inicial-legenda { margin-top: 0.15rem; }
+
+/* miniatura da carta pública na faixinha do último jogador */
+.recente-carta-botao {
+  display: inline-block; vertical-align: middle; padding: 0.12rem;
+  margin: -0.12rem 0.05rem; border: none; background: none; cursor: pointer;
+  font: inherit; -webkit-tap-highlight-color: transparent;
+}
+.recente-carta {
+  width: 26px; display: block; border-radius: 3px;
+  box-shadow: 0 1px 4px rgba(13, 42, 64, 0.35);
+}
+.recente-carta-botao:active .recente-carta { transform: scale(0.94); }
+
+/* ÚLTIMA CHANCE: aviso lá em cima + borda em volta de toda a tela */
+.ultima-chance-aviso {
+  background: var(--alerta); color: #fff; font-size: 1.02rem;
+  line-height: 1.4; text-align: center; border-radius: 14px;
+  padding: 0.75rem 1rem; box-shadow: var(--sombra);
+  animation: ultima-chance-pulso 1.6s ease-in-out infinite;
+}
+.ultima-chance-aviso strong { letter-spacing: 0.03em; }
+@keyframes ultima-chance-pulso {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.18); }
+}
+.borda-ultima-chance {
+  position: fixed; inset: 0; z-index: 34; pointer-events: none;
+  box-shadow: inset 0 0 0 6px var(--alerta),
+    inset 0 0 34px rgba(216, 54, 54, 0.45);
+  animation: borda-ultima-chance-pulso 1.6s ease-in-out infinite;
+}
+@keyframes borda-ultima-chance-pulso {
+  0%, 100% { opacity: 0.75; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ultima-chance-aviso, .borda-ultima-chance { animation: none; }
+}
+/* no layout em grade do iPad paisagem o aviso ocupa a largura toda */
+@media (min-width: 1000px) and (min-height: 600px) and (orientation: landscape) {
+  .app-jogo > .ultima-chance-aviso { grid-column: 1 / -1; }
+}
+
+/* placar por rodada: linha tocável abre o resumo da rodada */
+/* placar por rodada escondido por padrão; botão no cabeçalho, ao lado
+   do modo claro/escuro, mostra/esconde */
+.placar-bloco { display: flex; flex-direction: column; gap: 0.8rem; }
+#placar-botao { margin-left: auto; }
+#placar-botao.oculta { display: none; }
+#placar-botao:not(.oculta) + #tema-botao { margin-left: 0; }
+@media (max-width: 560px) {
+  /* com o botão Placar visível, o subtítulo sai para não apertar o título */
+  .cabecalho:has(#placar-botao:not(.oculta)) .cabecalho-sub { display: none; }
+  .cabecalho:has(#placar-botao:not(.oculta)) .tema-botao {
+    padding: 0.32rem 0.6rem; font-size: 0.82rem;
+  }
+}
+.placar tr.rodada-clicavel { cursor: pointer; }
+.placar tr.rodada-clicavel:active td { background: var(--dourado-fundo); }
+
+/* v24 item 8: bloco do topo numa linha só (rodada · vez + botões) */
+.linha-info { align-items: center; }
+.linha-info-botoes { display: inline-flex; gap: 0.4rem; align-items: center; }

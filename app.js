@@ -91,10 +91,17 @@
     state.players.forEach(function (p) { p.color = map[p.id]; });
     return state;
   }
-  function pickPlayerColor(state, name) {
+  /* Cor de quem está entrando: a escolhida antes de entrar vale se estiver
+     livre; se já estiver ocupada, cai para o padrão do nome (se livre) ou
+     para a primeira cor livre — nunca rouba de quem já está na sala. */
+  function pickPlayerColor(state, name, wanted) {
     var used = {};
     var map = assignedPlayerColors(state);
     Object.keys(map).forEach(function (id) { used[map[id]] = true; });
+    if (wanted && !used[wanted] &&
+        PLAYER_COLORS.some(function (c) { return c.id === wanted; })) {
+      return wanted;
+    }
     var padrao = DEFAULT_PLAYER_COLORS[normalizePlayerName(name)];
     if (padrao && !used[padrao]) return padrao;
     for (var i = 0; i < PLAYER_COLORS.length; i++) {
@@ -187,13 +194,13 @@
   }
 
   /* ------------- Estado e motor (roda igual em todos os celulares) ------------- */
-  function createGame(creatorName, seed, creatorId) {
+  function createGame(creatorName, seed, creatorId, creatorColor) {
     return {
       version: 1,
       phase: 'lobby', // lobby | playing | roundEnd | matchEnd
       players: [{
         id: creatorId || 'p1', name: creatorName,
-        color: pickPlayerColor({ players: [] }, creatorName),
+        color: pickPlayerColor({ players: [] }, creatorName, creatorColor),
         total: 0, hand: [], table: [], extraTurns: 0
       }],
       seq: 0, // nº da última ação replicada aplicada (ordenação peer-to-peer)
@@ -205,7 +212,7 @@
       round: 1, target: null, lastEnderId: null,
       ultimaChance: null, // {bettorId, remaining:[playerIds]}
       log: [], history: [], roundResult: null,
-      recentActions: null, // {playerId, lines:[]} só do último a agir
+      recentActions: null, // {playerId, lines:[], cards:[]} só do último a agir
       winnerId: null, tie: false,
       rngState: (seed == null ? (Date.now() % 2147483647) : seed) >>> 0
     };
@@ -228,14 +235,26 @@
   }
   /* Histórico compacto: só as ações do último jogador a agir. Fica visível
      enquanto o próximo joga e troca quando ele faz a primeira ação.
-     Linhas curtas e públicas: nunca revelam carta comprada/roubada. */
-  function recent(state, player, line) {
-    if (!state.recentActions || state.recentActions.playerId !== player.id) {
-      state.recentActions = { playerId: player.id, lines: [] };
+     Linhas curtas e públicas: nunca revelam carta comprada/roubada.
+     cards[i] guarda o(s) id(s) da carta pública da linha i (descarte
+     visível, carta pega da pilha, dupla baixada) para a miniatura na
+     faixinha; carta escondida (comprada e mantida, roubada) nunca entra. */
+  function recent(state, player, line, cardId) {
+    if (!state.recentActions || state.recentActions.playerId !== player.id ||
+        !Array.isArray(state.recentActions.lines)) {
+      state.recentActions = { playerId: player.id, lines: [], cards: [] };
+    }
+    if (!Array.isArray(state.recentActions.cards)) {
+      state.recentActions.cards = state.recentActions.lines.map(function () {
+        return null;
+      });
     }
     state.recentActions.lines.push(line);
+    state.recentActions.cards.push(cardId == null ? null : cardId);
     if (state.recentActions.lines.length > 6) {
-      state.recentActions.lines.splice(0, state.recentActions.lines.length - 6);
+      var corte = state.recentActions.lines.length - 6;
+      state.recentActions.lines.splice(0, corte);
+      state.recentActions.cards.splice(0, corte);
     }
   }
   function allCardCount(state) {
@@ -289,17 +308,23 @@
 
   function finishRound(state, reason, gainedById, extraById) {
     state.players.forEach(function (p) { p.total += gainedById[p.id] || 0; });
+    var entries = revealEntries(state, gainedById, extraById);
+    var betWon = extraById && extraById._betWon != null ? extraById._betWon : null;
+    var bettorId = state.ultimaChance ? state.ultimaChance.bettorId : null;
+    /* o resumo completo fica guardado na rodada, para rever depois no
+       placar por rodada do jeito que foi mostrado ao fim dela */
     state.history.push({
-      round: state.round, reason: reason,
+      round: state.round, reason: reason, betWon: betWon, bettorId: bettorId,
       scores: state.players.map(function (p) {
         return { playerId: p.id, name: p.name, gained: gainedById[p.id] || 0, total: p.total };
-      })
+      }),
+      entries: entries
     });
     state.roundResult = {
       reason: reason,
-      entries: revealEntries(state, gainedById, extraById),
-      betWon: extraById && extraById._betWon != null ? extraById._betWon : null,
-      bettorId: state.ultimaChance ? state.ultimaChance.bettorId : null
+      entries: entries,
+      betWon: betWon,
+      bettorId: bettorId
     };
     state.ultimaChance = null;
     state.pendingEffect = null;
@@ -353,6 +378,11 @@
     return true;
   }
 
+  /* Regra oficial da ÚLTIMA CHANCE: quem apostou ganha se ninguém passar
+     os pontos dele (empate ganha). Aposta ganha: ele soma pontos das
+     cartas + bônus de cor dele, e os outros pontuam SÓ o próprio bônus
+     de cor. Aposta perdida: ele fica só com o bônus dele, e os outros
+     pontuam os pontos das cartas. */
   function resolveUltimaChance(state) {
     var bettor = findPlayer(state, state.ultimaChance.bettorId);
     var bonusInfo = colorBonus(playerCards(bettor));
@@ -365,16 +395,20 @@
       if (p.id === bettor.id) {
         gained[p.id] = exceeded ? bonusInfo.count : bettorPoints + bonusInfo.count;
         extra[p.id] = { bonus: bonusInfo.count, bonusColor: bonusInfo.color };
-      } else {
+      } else if (exceeded) {
         gained[p.id] = playerPoints(p);
+      } else {
+        var bonusDele = colorBonus(playerCards(p));
+        gained[p.id] = bonusDele.count;
+        extra[p.id] = { bonus: bonusDele.count, bonusColor: bonusDele.color };
       }
     });
     state.lastEnderId = bettor.id;
     log(state, exceeded
       ? bettor.name + ' perdeu a ÚLTIMA CHANCE e ficou só com o bônus de cor (+' +
-        bonusInfo.count + ').'
-      : bettor.name + ' ganhou a ÚLTIMA CHANCE e somou o bônus de cor (+' +
-        bonusInfo.count + ').');
+        bonusInfo.count + '); os outros pontuaram as cartas.'
+      : bettor.name + ' ganhou a ÚLTIMA CHANCE: somou as cartas e o bônus de cor (+' +
+        bonusInfo.count + '), e os outros ficaram só com o bônus de cor deles.');
     finishRound(state, 'ultima-chance', gained, extra);
   }
 
@@ -436,7 +470,8 @@
       }
       state.nextId++;
       var np = {
-        id: novoId, name: name, color: pickPlayerColor(state, name),
+        id: novoId, name: name,
+        color: pickPlayerColor(state, name, novo.color),
         total: 0, hand: [], table: [], extraTurns: 0
       };
       state.players.push(np);
@@ -541,7 +576,7 @@
         state.lastDraw = { playerId: playerId, kind: 'discard',
           pile: pile, cardId: cardId };
         state.turnPhase = 'action';
-        recent(state, player, 'pegou a carta do descarte ' + (pile + 1));
+        recent(state, player, 'pegou a carta do descarte ' + (pile + 1), cardId);
         log(state, player.name + ' pegou a carta do descarte ' + (pile + 1) + '.');
         checkMermaids(state, player);
         return OK;
@@ -583,7 +618,7 @@
               discardedId: other, pile: pile }
           : null;
         state.turnPhase = 'action';
-        if (other != null) recent(state, player, 'descartou na pilha ' + (pile + 1));
+        if (other != null) recent(state, player, 'descartou na pilha ' + (pile + 1), other);
         checkMermaids(state, player);
         return OK;
       }
@@ -623,7 +658,7 @@
         state.discards[ld.pile].push(ld.cardId);
         state.lastDraw = null;
         state.turnPhase = 'draw';
-        recent(state, player, 'devolveu a carta à pilha');
+        recent(state, player, 'devolveu a carta à pilha', ld.cardId);
         log(state, player.name + ' devolveu a carta à pilha.');
         return OK;
       }
@@ -648,21 +683,27 @@
           player.table.push(id);
         });
         if (kind === 'barco') {
-          player.extraTurns++;
-          recent(state, player, 'baixou dupla de barcos');
-          log(state, player.name + ' baixou dupla de barcos e jogará de novo.');
+          /* efeito imediato: apertou Usar/baixou a dupla, a nova vez
+             começa na hora — sem precisar apertar "Finalizar jogada".
+             É uma vez completa (comprar, baixar duplas, declarar com
+             7+), e na ÚLTIMA CHANCE a lista de últimas vezes não muda:
+             ele só sai dela quando finalizar essa vez extra. */
+          recent(state, player, 'baixou dupla de barcos e joga de novo',
+            cards.slice());
+          log(state, player.name + ' baixou dupla de barcos e joga de novo.');
+          startTurn(state);
         } else if (kind === 'peixe') {
           if (state.deck.length > 0) {
             player.hand.push(state.deck.pop());
-            recent(state, player, 'baixou dupla de peixes e comprou 1');
+            recent(state, player, 'baixou dupla de peixes e comprou 1', cards.slice());
             log(state, player.name + ' baixou dupla de peixes e comprou uma carta.');
             checkMermaids(state, player);
           } else {
-            recent(state, player, 'baixou dupla de peixes');
+            recent(state, player, 'baixou dupla de peixes', cards.slice());
             log(state, player.name + ' baixou dupla de peixes, mas o baralho acabou.');
           }
         } else if (kind === 'caranguejo') {
-          recent(state, player, 'baixou dupla de caranguejos');
+          recent(state, player, 'baixou dupla de caranguejos', cards.slice());
           log(state, player.name + ' baixou dupla de caranguejos.');
           if (state.discards[0].length + state.discards[1].length > 0) {
             state.pendingEffect = { kind: 'crab', playerId: playerId };
@@ -670,7 +711,7 @@
             log(state, 'Os descartes estão vazios: sem carta para pegar.');
           }
         } else if (kind === 'tubarao') {
-          recent(state, player, 'baixou tubarão + nadador');
+          recent(state, player, 'baixou tubarão + nadador', cards.slice());
           log(state, player.name + ' baixou tubarão + nadador.');
           if (sharkTargets(state, playerId).length > 0) {
             state.pendingEffect = { kind: 'shark', playerId: playerId };
@@ -692,7 +733,7 @@
         player.hand.push(cardId);
         state.pendingEffect = null;
         state.lastDraw = null;
-        recent(state, player, 'pegou uma carta do descarte ' + (pile + 1));
+        recent(state, player, 'pegou uma carta do descarte ' + (pile + 1), cardId);
         log(state, player.name + ' pegou uma carta do descarte ' + (pile + 1) + '.');
         checkMermaids(state, player);
         return OK;
@@ -836,7 +877,14 @@
         ? { playerId: state.recentActions.playerId,
             name: (findPlayer(state, state.recentActions.playerId) || {}).name || '?',
             color: assigned[state.recentActions.playerId] || null,
-            lines: state.recentActions.lines.slice() }
+            lines: state.recentActions.lines.slice(),
+            /* só cartas públicas (ver recent()); salva antiga sem o campo
+               vira nulls, sem miniatura e sem quebrar */
+            cards: state.recentActions.lines.map(function (_, i) {
+              var c = Array.isArray(state.recentActions.cards)
+                ? state.recentActions.cards[i] : null;
+              return c == null ? null : c;
+            }) }
         : null,
       log: state.log.slice(-60),
       history: state.history,
@@ -920,9 +968,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=23 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=24 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=23#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=24#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1085,7 +1133,7 @@
     };
   }
 
-  /* ---------------- Peer-to-peer: estado replicado (versão 23) ----------------
+  /* ---------------- Peer-to-peer: estado replicado (versão 24) ----------------
    * Todos os celulares guardam o estado completo e aplicam as mesmas ações
    * na mesma ordem. Cada ação replicada leva o número de sequência da
    * partida (state.seq + 1) e o id de quem fez. Como o jogo é por turnos,
@@ -1097,11 +1145,21 @@
    * A aleatoriedade do motor usa rngState dentro do estado: mesmo estado +
    * mesma ação = mesmo resultado em todos os celulares.
    * Presença (quem está conectado) é local, fora do estado replicado. */
-  var PROTO = 19; // 19: cor do jogador (ação setColor)
+  var PROTO = 20; // 20: cor antes de entrar, resumo no history, carta pública no recentActions, regra da ÚLTIMA CHANCE
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
     var copy = cloneJson(state);
     if (typeof copy.seq !== 'number') copy.seq = 0;
+    if (!Array.isArray(copy.history)) copy.history = [];
+    if (copy.recentActions &&
+        (!Array.isArray(copy.recentActions.lines) ||
+         !copy.recentActions.lines.length)) {
+      copy.recentActions = null;
+    } else if (copy.recentActions && !Array.isArray(copy.recentActions.cards)) {
+      copy.recentActions.cards = copy.recentActions.lines.map(function () {
+        return null;
+      });
+    }
     copy.players.forEach(function (p) {
       delete p.isHost; delete p.connected; delete p.guestToken;
     });
@@ -1403,8 +1461,24 @@
     wasMyTurn: false,
     wasTurnPhase: null,
     wasRound: null,
-    suppressClickUntil: 0
+    suppressClickUntil: 0,
+    /* cor escolhida antes de entrar (tela inicial/convite); null = ainda
+       não trocou manualmente, vale o padrão do nome */
+    corInicial: null,
+    corInicialManual: false,
+    /* placar por rodada escondido por padrão; botão "Placar" mostra/esconde
+       (só interface, não replicado nem guardado) */
+    placarAberto: false
   };
+  try {
+    var corGuardada = localStorage.getItem('ssp-cor');
+    if (corGuardada && PLAYER_COLORS.some(function (c) {
+      return c.id === corGuardada;
+    })) {
+      ui.corInicial = corGuardada;
+      ui.corInicialManual = true;
+    }
+  } catch (e) { /* sem localStorage: segue sem cor guardada */ }
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -1428,6 +1502,68 @@
     var n = myName();
     if (n) localStorage.setItem('ssp-nome', n);
     return n;
+  }
+  /* Cor que o seletor mostra para o nome atual: a escolhida manualmente,
+     ou o padrão do nome (Luciane rosa, Eduardo laranja, Alexandre azul,
+     João Paulo verde), ou a primeira da paleta para nome sem padrão. */
+  function corInicialEfetiva(name) {
+    if (ui.corInicialManual && ui.corInicial) return ui.corInicial;
+    return DEFAULT_PLAYER_COLORS[normalizePlayerName(name)] ||
+      PLAYER_COLORS[0].id;
+  }
+  /* Cor enviada ao criar/entrar: só a manual; sem troca manual vai null e
+     o motor aplica o padrão do nome ou uma livre, sem roubar de ninguém. */
+  function corParaEntrar() {
+    return ui.corInicialManual ? ui.corInicial : null;
+  }
+  function seletorCorInicialHtml(name) {
+    var atual = corInicialEfetiva(name);
+    var bolinhas = PLAYER_COLORS.map(function (c) {
+      return '<button type="button" class="cor-inicial-opcao' +
+        (c.id === atual ? ' atual' : '') + '" data-action="cor-inicial" ' +
+        'data-cor="' + c.id + '" aria-label="Sua cor: ' + esc(c.name) +
+        (c.id === atual ? ' (escolhida)' : '') + '" title="' + esc(c.name) +
+        '"><span class="cor-bolinha grande" style="background-color:' +
+        c.hex + '"></span>' +
+        (c.id === atual ? '<span class="cor-inicial-check">✓</span>' : '') +
+        '</button>';
+    }).join('');
+    return '<label class="rotulo">Sua cor</label>' +
+      '<div class="cores-iniciais">' + bolinhas + '</div>' +
+      '<p class="legenda cor-inicial-legenda">Você entra na sala com a cor ' +
+      '<strong>' + esc(playerColorInfo(atual).name.toLowerCase()) +
+      '</strong> — se ela já estiver ocupada, você recebe uma livre. ' +
+      'Dá para trocar depois tocando na bolinha ao lado do seu nome.</p>';
+  }
+  /* nome digitado/trocado sem troca manual de cor: o seletor acompanha o
+     padrão do nome na hora, sem redesenhar a tela */
+  function atualizarSeletorCorInicial() {
+    var caixa = document.querySelector('.cores-iniciais');
+    if (!caixa) return;
+    var atual = corInicialEfetiva(myName());
+    caixa.querySelectorAll('.cor-inicial-opcao').forEach(function (btn) {
+      var ehAtual = btn.getAttribute('data-cor') === atual;
+      btn.classList.toggle('atual', ehAtual);
+      var check = btn.querySelector('.cor-inicial-check');
+      if (ehAtual && !check) {
+        check = document.createElement('span');
+        check.className = 'cor-inicial-check';
+        check.textContent = '✓';
+        btn.appendChild(check);
+      } else if (!ehAtual && check) {
+        check.remove();
+      }
+    });
+    var legenda = document.querySelector('.cor-inicial-legenda strong');
+    if (legenda) {
+      legenda.textContent = playerColorInfo(atual).name.toLowerCase();
+    }
+  }
+  function bindNomeCorInicial() {
+    var input = document.getElementById('nome');
+    if (input) {
+      input.addEventListener('input', atualizarSeletorCorInicial);
+    }
   }
   function cardImg(id, cls) {
     return '<img draggable="false" class="carta ' + (cls || '') + '" src="' + CARDS.images[id] +
@@ -1798,14 +1934,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 23.');
+            'recarregar a página — todos precisam estar na versão 24.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 23).' }).then(function (t) {
+                'entrar na sala (versão 24).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -1966,7 +2102,7 @@
       var seedBytes = randomBytes(4);
       var seed = (seedBytes[0] * 16777216 + seedBytes[1] * 65536 +
         seedBytes[2] * 256 + seedBytes[3]) >>> 0;
-      ui.peer.setGenesis(createGame(name, seed, relay.peerId));
+      ui.peer.setGenesis(createGame(name, seed, relay.peerId, corParaEntrar()));
       connectRelay(relay);
       persistGame();
       requestWakeLock();
@@ -2024,7 +2160,8 @@
     startRelay(invite.secret, invite.brokerIndex, true, name)
       .then(function (relay) {
         if (ui.relay !== relay) return;
-        relay.joining = { name: name, since: Date.now(), probing: false };
+        relay.joining = { name: name, color: corParaEntrar(),
+          since: Date.now(), probing: false };
         openModal('<h2>Entrando na sala…</h2>' +
           '<p class="legenda">Pedindo a partida a quem já está na sala. ' +
           'Mantenha esta página aberta.</p>' +
@@ -2045,7 +2182,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 23 — versões antigas não entram na mesma partida.</p>' +
+              'versão 24 — versões antigas não entram na mesma partida.</p>' +
               '<button class="botao" data-action="voltar-inicio">Voltar ao início</button>');
             void joining;
           }
@@ -2129,7 +2266,8 @@
     ui.peer.myId = relay.peerId;
     ui.peer.joined = true;
     var result = ui.peer.doAction({ type: 'addPlayer',
-      player: { id: relay.peerId, name: joining.name } });
+      player: { id: relay.peerId, name: joining.name,
+        color: joining.color || null } });
     if (!result.ok) { falharEntrada(result.error); return; }
     concluirEntrada();
   }
@@ -2364,8 +2502,21 @@
   }
 
   /* ---------- telas ---------- */
+  /* botão Placar no cabeçalho, ao lado do modo claro/escuro: só aparece
+     na mesa, quando já há rodada encerrada para mostrar */
+  function atualizarBotaoPlacar() {
+    var btn = document.getElementById('placar-botao');
+    if (!btn) return;
+    var mostrar = !!(ui.view && ui.view.phase !== 'lobby' &&
+      ui.view.history && ui.view.history.length);
+    btn.classList.toggle('oculta', !mostrar);
+    btn.textContent = ui.placarAberto ? 'Esconder placar' : 'Placar';
+    btn.setAttribute('aria-expanded', ui.placarAberto ? 'true' : 'false');
+  }
+
   function render() {
     atualizarBolinhaStatus();
+    atualizarBotaoPlacar();
     /* convite aberto: atualiza quem entrou sem fechar o QR Code */
     if (ui.conviteAberto && $modal.classList.contains('aberto')) {
       openInviteModal();
@@ -2388,18 +2539,20 @@
       '<section class="cartao destaque">' +
       '<h1>Sea Salt &amp; Paper</h1>' +
       '<p class="legenda"><strong>Você foi convidado para uma sala.</strong> ' +
-      'Toque no seu nome — ou escreva e toque em Entrar — e você já entra ' +
-      'na sala esperando a partida começar.</p>' +
-      '<div class="chips">' + chips + '</div>' +
+      'Escolha sua cor e toque no seu nome — ou escreva e toque em Entrar — ' +
+      'e você já entra na sala esperando a partida começar.</p>' +
       '<label class="rotulo" for="nome">Seu nome</label>' +
       '<input id="nome" class="entrada" maxlength="30" placeholder="Escreva seu nome" ' +
       'value="' + name + '" autocomplete="name" enterkeyhint="go">' +
+      seletorCorInicialHtml(localStorage.getItem('ssp-nome') || '') +
+      '<div class="chips">' + chips + '</div>' +
       '<button class="botao grande" data-action="entrar-convite-link">' +
       'Entrar na sala</button>' +
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 23</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 24</p>';
+    bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
       input.addEventListener('keydown', function (ev) {
@@ -2411,6 +2564,7 @@
   }
 
   function renderHome() {
+    atualizarBotaoPlacar();
     if (ui.pendingInvite) return renderInviteLanding();
     $app.className = 'app';
     var savedV18 = savedGameV18();
@@ -2445,14 +2599,16 @@
       '<input id="nome" class="entrada" maxlength="30" placeholder="Escreva seu nome" ' +
       'value="' + name + '" autocomplete="name">' +
       '<div class="chips">' + chips + '</div>' +
+      seletorCorInicialHtml(localStorage.getItem('ssp-nome') || '') +
       '<button class="botao grande" data-action="criar-sala">Criar sala</button>' +
       '<label class="rotulo">Já tem o código da sala?</label>' +
       codeEntryHtml() +
       '<button class="botao grande secundario" data-action="entrar-sala">Entrar numa sala</button>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
       '</section>' + continueHtml +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 23</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 24</p>';
     bindCodeEntryEnter();
+    bindNomeCorInicial();
   }
 
   function playersListHtml(view, opts) {
@@ -2523,13 +2679,12 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 23</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 24</p>';
     showQr(inviteLink());
   }
 
   function instructionHtml(view) {
     var myTurn = view.currentId === view.youId;
-    var currentName = esc(playerName(view, view.currentId));
     if (view.phase === 'roundEnd') return 'Rodada encerrada.';
     if (view.phase === 'matchEnd') return 'Partida encerrada.';
     var uc = '';
@@ -2538,7 +2693,9 @@
         esc(playerName(view, view.ultimaChance.bettorId)) + ': faltam ' +
         view.ultimaChance.remaining.length + ' última(s) vez(es).';
     }
-    if (!myTurn) return 'Vez de <strong>' + currentName + '</strong>.' + uc;
+    /* "Vez de X" já está na linha da rodada, no topo; aqui só instrução
+       de quem joga (o aviso da ÚLTIMA CHANCE é o banner/borda) */
+    if (!myTurn) return '';
     if (view.pendingEffect) {
       return view.pendingEffect.kind === 'crab'
         ? 'Dupla de caranguejos: segure numa pilha e escolha a carta que quer pegar.'
@@ -2652,6 +2809,36 @@
   }
 
   /* Borda da tela brilha duas vezes quando a vez chega ao jogador. */
+  /* Faixinha do último jogador: linhas curtas e, quando a carta da ação
+     foi pública (descarte visível, pega da pilha, dupla baixada), a
+     miniatura bem pequena dela ao lado — tocar amplia e mostra o que
+     aconteceu. Carta escondida nunca aparece aqui. */
+  function recentesHtml(view) {
+    var ra = view.recentActions;
+    var inicio = Math.max(0, ra.lines.length - 3);
+    var partes = [];
+    for (var i = inicio; i < ra.lines.length; i++) {
+      var linha = esc(ra.lines[i]);
+      var cartas = ra.cards ? ra.cards[i] : null;
+      if (cartas != null) {
+        var ids = Array.isArray(cartas) ? cartas : [cartas];
+        linha += ' ' + ids.map(function (id) {
+          return '<button type="button" class="recente-carta-botao" ' +
+            'data-action="ampliar-recente" data-id="' + id +
+            '" data-texto="' + esc(ra.lines[i]) + '" aria-label="' +
+            esc(cardLabel(id)) + ' — ' + esc(ra.name) + ' ' +
+            esc(ra.lines[i]) + ' (toque para ampliar)">' +
+            cardImg(id, 'recente-carta') + '</button>';
+        }).join('');
+      }
+      partes.push(linha);
+    }
+    return '<p class="recentes"><span class="cor-bolinha mini" ' +
+      'style="background-color:' + playerColorInfo(ra.color).hex +
+      '"></span><strong>' + esc(ra.name) + ':</strong> ' +
+      partes.join(' · ') + '</p>';
+  }
+
   function glowTurnBorder() {
     var el = document.getElementById('brilho-vez');
     if (!el) {
@@ -2685,20 +2872,36 @@
 
     var html = '';
 
+    /* ÚLTIMA CHANCE declarada: aviso bem visível lá em cima + borda em
+       volta de toda a tela enquanto durar (some ao fim da rodada, quando
+       ultimaChance volta a ser null). Não bloqueia a última vez de ninguém:
+       a borda é só desenho, sem capturar toque. */
+    if (view.ultimaChance && view.phase === 'playing') {
+      html += '<div class="borda-ultima-chance" aria-hidden="true"></div>' +
+        '<div class="ultima-chance-aviso" role="alert">' +
+        '<strong>⚠ ÚLTIMA CHANCE</strong> de ' +
+        esc(playerName(view, view.ultimaChance.bettorId)) +
+        ' — faltam ' + view.ultimaChance.remaining.length +
+        ' última(s) vez(es). Se ninguém passar, os outros ficam só com o ' +
+        'bônus de cor.</div>';
+    }
+
+    /* bloco do topo em uma linha só: rodada + vez de quem + Convite/Sair.
+       Sem a meta (informação desnecessária aqui, a pedido dele). */
+    var vezTexto = view.phase === 'playing'
+      ? (myTurn ? 'Sua vez' : 'Vez de ' + esc(playerName(view, view.currentId)))
+      : view.phase === 'roundEnd' ? 'Fim da rodada' : 'Fim da partida';
+    var instrucao = instructionHtml(view);
     html += '<section class="cartao topo">' + relayStatusHtml() +
-      '<div class="linha-info"><span>Rodada ' + view.round + '</span>' +
-      '<span>Meta ' + view.target + ' pts</span>' +
+      '<div class="linha-info"><span>Rodada ' + view.round + ' · ' +
+      vezTexto + '</span>' +
+      '<span class="linha-info-botoes">' +
       '<button class="botao pequeno secundario" data-action="mostrar-convite">' +
       'Convite</button>' +
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
-      '</div>' +
-      '<p class="instrucao">' + instructionHtml(view) + '</p>' +
-      (view.recentActions
-        ? '<p class="recentes"><span class="cor-bolinha mini" style="background-color:' +
-          playerColorInfo(view.recentActions.color).hex + '"></span><strong>' +
-          esc(view.recentActions.name) + ':</strong> ' +
-          esc(view.recentActions.lines.slice(-3).join(' · ')) + '</p>'
-        : '') +
+      '</span></div>' +
+      (instrucao ? '<p class="instrucao">' + instrucao + '</p>' : '') +
+      (view.recentActions ? recentesHtml(view) : '') +
       '</section>';
 
     if (view.phase === 'roundEnd' || view.phase === 'matchEnd') {
@@ -2852,7 +3055,7 @@
             'ÚLTIMA CHANCE</button>' : '') +
         '</div>';
     }
-    html += '</section><div class="mao-espaco" aria-hidden="true"></div>';
+    html += '</section>';
 
     if (view.yourBreakdown.length) {
       html += '<section class="cartao pontos-cartao"><details class="detalhes">' +
@@ -2866,25 +3069,39 @@
     html += '<section class="cartao jogadores-cartao"><h2>Jogadores</h2>' +
       playersListHtml(view, {}) + '</section>';
 
-    if (view.history.length) {
-      html += '<section class="cartao placar-cartao"><h2>Placar por rodada</h2><div class="tabela-wrap">' +
+    /* placar por rodada não aparece por padrão: o botão "Placar" do
+       cabeçalho, ao lado do modo claro/escuro, mostra e esconde */
+    if (view.history.length && ui.placarAberto) {
+      html += '<div class="placar-bloco">';
+      if (ui.placarAberto) {
+        html += '<section class="cartao placar-cartao"><h2>Placar por rodada</h2><div class="tabela-wrap">' +
         '<table class="placar"><thead><tr><th>Rodada</th>' +
         view.players.map(function (p) {
           return '<th><span class="cor-bolinha mini" style="background-color:' +
             playerColorInfo(p.color).hex + '"></span> ' + esc(p.name) + '</th>';
         }).join('') +
         '</tr></thead><tbody>' +
-        view.history.map(function (h) {
-          return '<tr><td>' + h.round + '</td>' + view.players.map(function (p) {
-            var s = h.scores.filter(function (x) { return x.playerId === p.id; })[0];
-            return '<td>+' + (s ? s.gained : 0) + ' <span class="total">(' +
-              (s ? s.total : 0) + ')</span></td>';
-          }).join('') + '</tr>';
-        }).join('') + '</tbody></table></div></section>';
+        view.history.map(function (h, hi) {
+          return '<tr class="rodada-clicavel" data-action="ver-rodada" ' +
+            'data-id="' + hi + '" title="Toque para rever o resumo da rodada ' +
+            h.round + '"><td>' + h.round + '</td>' +
+            view.players.map(function (p) {
+              var s = h.scores.filter(function (x) { return x.playerId === p.id; })[0];
+              return '<td>+' + (s ? s.gained : 0) + ' <span class="total">(' +
+                (s ? s.total : 0) + ')</span></td>';
+            }).join('') + '</tr>';
+        }).join('') + '</tbody></table></div>' +
+        '<p class="legenda">Toque numa rodada para rever o resumo de ' +
+        'cada jogador.</p></section>';
+      }
+      html += '</div>';
     }
 
     html += '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 23</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 24</p>' +
+      /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
+         vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
+      '<div class="mao-espaco" aria-hidden="true"></div>';
 
     $app.innerHTML = html;
 
@@ -2894,20 +3111,24 @@
     if (maoEl && espacoEl) espacoEl.style.height = (maoEl.offsetHeight + 8) + 'px';
   }
 
-  function roundResultHtml(view) {
-    var r = view.roundResult;
-    if (!r) return '';
-    var title = view.phase === 'matchEnd'
-      ? (view.tie ? 'Empate!' : esc(playerName(view, view.winnerId)) + ' venceu a partida!')
-      : 'Fim da rodada ' + view.round;
-    var reason = r.reason === 'stop' ? 'Encerrada com STOP: cada um pontuou as próprias cartas.'
-      : r.reason === 'ultima-chance'
-        ? (r.betWon ? 'A ÚLTIMA CHANCE foi ganha: bônus de cor somado.'
-                    : 'A ÚLTIMA CHANCE foi perdida: quem apostou ficou só com o bônus de cor.')
-      : r.reason === 'sereias' ? 'As 4 sereias encerraram a partida na hora.'
+  function roundReasonText(reason, betWon) {
+    return reason === 'stop'
+      ? 'Encerrada com STOP: cada um pontuou as próprias cartas.'
+      : reason === 'ultima-chance'
+        ? (betWon
+          ? 'A ÚLTIMA CHANCE foi ganha: quem apostou somou as cartas e o ' +
+            'bônus de cor dele; os outros ficaram só com o bônus de cor deles.'
+          : 'A ÚLTIMA CHANCE foi perdida: quem apostou ficou só com o ' +
+            'bônus de cor dele; os outros pontuaram as cartas.')
+      : reason === 'sereias' ? 'As 4 sereias encerraram a partida na hora.'
       : 'O baralho acabou: ninguém pontuou nesta rodada.';
-    var entries = r.entries.map(function (e) {
-      var cards = e.hand.concat(e.table);
+  }
+
+  /* Resumo de cada jogador numa rodada (mão/cartas, item a item, bônus,
+     total ganho): o mesmo desenho do fim da rodada e da revisão no placar. */
+  function roundEntriesHtml(entries) {
+    return entries.map(function (e) {
+      var cards = (e.hand || []).concat(e.table || []);
       return '<div class="resultado-jogador"><div class="jogador-topo">' +
         '<span class="cor-bolinha" style="background-color:' +
         playerColorInfo(e.color).hex + '"></span>' +
@@ -2917,18 +3138,50 @@
           return cardImg(id, 'mini');
         }).join('') + '</div>' +
         '<ul class="itens">' +
-        e.items.map(function (item) {
+        (e.items || []).map(function (item) {
           return '<li>' + esc(item.label) + ': +' + item.points + '</li>';
         }).join('') +
         (e.bonus ? '<li>Bônus de cor (' + esc(COLOR_NAMES[e.bonusColor] || '') +
           '): +' + e.bonus + '</li>' : '') +
         '<li><strong>Cartas: ' + e.cardPoints + ' pontos</strong></li></ul></div>';
     }).join('');
+  }
+
+  function roundResultHtml(view) {
+    var r = view.roundResult;
+    if (!r) return '';
+    var title = view.phase === 'matchEnd'
+      ? (view.tie ? 'Empate!' : esc(playerName(view, view.winnerId)) + ' venceu a partida!')
+      : 'Fim da rodada ' + view.round;
     var controls = view.phase === 'roundEnd'
       ? '<button class="botao grande" data-action="proxima-rodada">Próxima rodada</button>'
       : '<button class="botao grande" data-action="nova-partida">Nova partida</button>';
     return '<section class="cartao destaque resultado-cartao"><h2>' + title + '</h2>' +
-      '<p class="legenda">' + reason + '</p>' + entries + controls + '</section>';
+      '<p class="legenda">' + roundReasonText(r.reason, r.betWon) + '</p>' +
+      roundEntriesHtml(r.entries) + controls + '</section>';
+  }
+
+  /* Rever uma rodada passada pelo placar: resumo completo se foi guardado
+     (v24 em diante); rodada antiga sem resumo mostra o que houver. */
+  function openRoundSummary(index) {
+    var view = ui.view;
+    if (!view || !view.history || !view.history[index]) return;
+    var h = view.history[index];
+    var corpo;
+    if (Array.isArray(h.entries) && h.entries.length) {
+      corpo = '<p class="legenda">' +
+        roundReasonText(h.reason, h.betWon) + '</p>' +
+        roundEntriesHtml(h.entries);
+    } else {
+      corpo = '<p class="legenda">Esta rodada é de uma versão anterior e ' +
+        'o resumo detalhado não foi guardado. O que ficou:</p>' +
+        '<ul class="itens">' + (h.scores || []).map(function (s) {
+          return '<li><strong>' + esc(s.name) + '</strong>: +' + s.gained +
+            ' · total ' + s.total + '</li>';
+        }).join('') + '</ul>';
+    }
+    openModal('<h2>Rodada ' + h.round + '</h2>' + corpo +
+      '<button class="botao" data-action="fechar-modal">Fechar</button>');
   }
 
   /* O que a carta faz / vale, numa linha curta (carta ampliada). */
@@ -3017,9 +3270,11 @@
       '<p><strong>Objetivo:</strong> ser o primeiro a atingir a meta (40 pontos com 2 ' +
       'jogadores, 35 com 3, 30 com 4) ao fim de uma rodada. Juntar as <strong>4 ' +
       'sereias</strong> vence a partida na hora.</p>' +
-      '<p><strong>Sua cor:</strong> a bolinha ao lado do seu nome é a sua ' +
-      'cor na sala e na mesa. Toque nela para trocar — se escolher a cor ' +
-      'de outra pessoa, vocês trocam.</p>' +
+      '<p><strong>Sua cor:</strong> escolha sua cor na tela inicial ou do ' +
+      'convite, antes de entrar — se ela já estiver ocupada, você recebe ' +
+      'uma livre. A bolinha ao lado do seu nome é a sua cor na sala e na ' +
+      'mesa; toque nela para trocar depois — se escolher a cor de outra ' +
+      'pessoa, vocês trocam.</p>' +
       '<p><strong>Na mesa:</strong> sua mão fica sempre visível embaixo. Quando a ' +
       'borda da tela brilhar duas vezes, é a sua vez. Segure numa carta da ' +
       'pilha ou da sua mão para ver ela grande e o que a dupla dela faz.</p>' +
@@ -3039,15 +3294,18 @@
       'Se você tiver uma dupla, o jogo sugere usar o recurso numa faixa discreta acima ' +
       'da mão; “Agora não” dispensa o aviso nesta vez. ' +
       'Caranguejos pegam qualquer carta de ' +
-      'um descarte; barcos dão outra vez; peixes compram 1 carta; tubarão + nadador ' +
+      'um descarte; barcos dão outra vez na hora, sem apertar Finalizar ' +
+      'jogada; peixes compram 1 carta; tubarão + nadador ' +
       'rouba uma carta da mão de outro jogador.</p>' +
       '<p><strong>Pontos:</strong> coleções de conchas, polvos, pinguins e marinheiros; ' +
       'farol, cardume, colônia de pinguins e capitão multiplicam; cada sereia vale 1 ' +
       'ponto por carta da sua cor mais numerosa (cor diferente para cada sereia).</p>' +
       '<p><strong>Encerrar:</strong> com 7+ pontos, declare <strong>STOP</strong> (todos ' +
       'pontuam as próprias cartas) ou <strong>ÚLTIMA CHANCE</strong> (cada outro joga ' +
-      'uma última vez; se ninguém passar você, soma também 1 ponto por carta da sua ' +
-      'cor mais numerosa; se alguém passar, você fica só com esse bônus).</p>' +
+      'uma última vez; se ninguém passar você — empate também ganha — você soma as ' +
+      'cartas e o bônus de cor, 1 ponto por carta da sua cor mais numerosa, e os ' +
+      'outros ficam só com o bônus de cor deles; se alguém passar, você fica só ' +
+      'com o seu bônus e os outros pontuam as cartas).</p>' +
       '<p>Se o baralho acabar no fim de uma vez sem ninguém encerrar, a rodada termina ' +
       'e ninguém pontua.</p>' +
       '<p><strong>Entrar e sair:</strong> qualquer um na sala mostra o ' +
@@ -3330,7 +3588,21 @@
         break;
       case 'nome-preset': {
         var input = document.getElementById('nome');
-        if (input) { input.value = el.getAttribute('data-nome'); saveName(); }
+        if (input) {
+          input.value = el.getAttribute('data-nome');
+          saveName();
+          atualizarSeletorCorInicial();
+        }
+        break;
+      }
+      case 'cor-inicial': {
+        var corEscolhida = el.getAttribute('data-cor');
+        if (corEscolhida) {
+          ui.corInicial = corEscolhida;
+          ui.corInicialManual = true;
+          try { localStorage.setItem('ssp-cor', corEscolhida); } catch (e) { /* ok */ }
+          atualizarSeletorCorInicial();
+        }
         break;
       }
       case 'criar-sala':
@@ -3451,6 +3723,30 @@
       case 'comprar-duas': doAction({ type: 'drawTwo' }); break;
       case 'ampliar-carta-pilha':
         openPileZoom(Number(pile), Number(id));
+        break;
+      case 'ampliar-recente': {
+        /* miniatura da faixinha: carta grande + o que aconteceu */
+        var cartaRecente = Number(id);
+        var quemRecente = ui.view && ui.view.recentActions
+          ? ui.view.recentActions.name : '';
+        var textoRecente = el.getAttribute('data-texto') || '';
+        openModal('<div class="carta-ampliada" data-action="fechar-modal">' +
+          cardImg(cartaRecente, 'ampliada-carta') +
+          '<p class="carta-ampliada-nome">' + esc(cardLabel(cartaRecente)) +
+          '</p>' +
+          '<p class="carta-ampliada-acao">' +
+          esc((quemRecente ? quemRecente + ' ' : '') + textoRecente) +
+          '.</p>' +
+          '<p class="legenda">' + esc(cardActionText(cartaRecente)) +
+          '</p></div>');
+        break;
+      }
+      case 'alternar-placar':
+        ui.placarAberto = !ui.placarAberto;
+        render();
+        break;
+      case 'ver-rodada':
+        openRoundSummary(Number(id));
         break;
       case 'escolher-fica':
         ui.keepChoice = Number(id);
