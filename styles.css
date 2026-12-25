@@ -297,32 +297,30 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   min-height: 2.1rem; align-items: center; flex-wrap: wrap;
 }
 .mesa-jogo .pilha-carta, .mesa-jogo .carta.vazia { width: min(25vw, 118px); }
-/* v41: verso é a imagem exata enviada pelo Alexandre, embutida como
-   data URL — sem redesenhar nem moldura por cima do desenho.
+/* v41: verso é a imagem enviada pelo Alexandre, embutida como
+   data URL.
    v43: a imagem dele é 2:3, um pouco mais alta que a frente oficial
-   (360x503), e o verso aparecia maior que as outras cartas. Agora ele
-   ocupa exatamente a mesma caixa de uma frente (mesma largura e
-   altura na mesa, no roubo e no Como jogar), com o desenho inteiro
-   dentro, sem distorcer e sem aparar nada: object-fit contain.
-   v44: a sobra lateral de ~3% de cada lado era creme e parecia uma
-   borda branca, confundindo com a frente; o preenchimento virou o
-   azul-marinho profundo do próprio verso.
-   v45: marinho na moldura também não serviu — sem contorno, a carta
-   parecia menor. Testadas opções nos tamanhos reais sobre fundo
-   claro e escuro; a escolhida mantém o preenchimento marinho e
-   ganha moldura dourada fina (o dourado das linhas do desenho) com
-   filete externo bem escuro: contorno definido contra o desenho e
-   contra a mesa nos dois temas, sem borda clara de frente. */
+   (360x503); o verso ocupa exatamente a mesma caixa de uma frente
+   (mesma largura e altura na mesa, no roubo e no Como jogar), com o
+   desenho inteiro dentro, sem distorcer: object-fit contain. A
+   sobra lateral (~3% de cada lado) recebe o mesmo azul-marinho da
+   margem tratada da imagem, emendando sem halo claro.
+   v48: saiu a moldura dourada por CSS da v45 (ficou estranha). A
+   borda inteira agora é a margem externa da própria imagem, que era
+   branca/creme e virou azul-marinho profundo (#062640) por flood
+   fill a partir das bordas, sem tocar no desenho interno. Sem
+   borda clara para confundir com a frente e com a silhueta escura
+   ocupando a caixa inteira da carta, sem parecer menor. */
 .carta-verso {
   display: block;
   width: min(25vw, 118px); margin: 0 auto;
   aspect-ratio: 360 / 503;
   object-fit: contain;
-  background: #0a2e4f;
-  border: 2px solid #c9a227;
+  background: #062640;
+  border: none;
   box-sizing: border-box;
   border-radius: 8px;
-  box-shadow: 0 0 0 1px #04182b, var(--sombra);
+  box-shadow: var(--sombra);
 }
 .baralho-botao:disabled .carta-verso { filter: saturate(0.55) brightness(1.08); }
 /* compradas em evidência na frente da mesa (fundo escurecido atrás) */
