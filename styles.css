@@ -620,6 +620,10 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   background: var(--borda);
 }
 .mao-fixa.expandida .mao-alca-pilula { background: var(--dourado); }
+/* v99: com uma linha só de cartas não há o que abrir arrastando
+   para cima — o tracinho some (o espaço da alça fica reservado,
+   então o bloco não pula de altura ao aparecer/sumir) */
+.mao-fixa.mao-uma-linha .mao-alca-pilula { visibility: hidden; }
 .mao-alca:focus-visible {
   outline: 2px solid var(--azul); outline-offset: -2px; border-radius: 8px;
 }

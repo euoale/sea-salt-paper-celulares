@@ -259,6 +259,11 @@ cifrado. Precisa de **internet nos dispositivos**.
   ou trocar pela setinha ↻) sai sempre com 3 letras, sem número nem
   caractere especial. Código antigo com número continua entrando, para
   não quebrar sala já criada ou partida salva.
+- **Tracinho da mão só com duas linhas ou mais** (versão 99): o símbolo
+  no topo do bloco "Sua mão", que indica arrastar para cima, só aparece
+  quando as cartas ocupam duas linhas ou mais na largura atual; com uma
+  linha só ele some, para ninguém achar que dá para abrir o que já está
+  todo à vista. O espaço dele fica reservado, então o bloco não pula.
 - **Modo escuro:** botão no topo da tela; começa seguindo o sistema do
   dispositivo e a escolha fica guardada naquele aparelho.
 - **Segure numa carta da pilha ou da sua mão** (também vale nas compradas

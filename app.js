@@ -1278,9 +1278,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=98 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=99 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=98#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=99#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -3731,7 +3731,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 98</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 99</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -3789,7 +3789,7 @@
       'Entrar com link ou QR Code</button>' +
       '</div></div>' +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 98</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 99</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5010,7 +5010,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '</section>' + regrasDiscretoHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 98</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 99</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -6349,11 +6349,16 @@
     /* ---------- mão sempre visível (fixa embaixo) ---------- */
     var me = view.players.filter(function (p) { return p.id === view.youId; })[0];
     var myTable = me ? me.table : [];
-    html += '<section class="mao-fixa' +
+    html += '<section class="mao-fixa mao-uma-linha' +
       (ui.maoExpandida ? ' expandida' : '') + '" data-drop="mao">' +
       pontosBalaoHtml(view) +
       /* v55: alça para arrastar o bloco da mão para cima/baixo; toque
-         nela alterna expandido/recolhido */
+         nela alterna expandido/recolhido. v99: o tracinho da alça só
+         aparece com duas linhas ou mais de cartas (atualizarAlcaMao
+         mede depois do desenho e tira a classe mao-uma-linha);
+         com uma linha só ele some, para ninguém achar que dá para
+         arrastar para cima quando não dá. O espaço da alça fica
+         reservado, então o bloco não pula de altura. */
       '<button class="mao-alca" data-action="alternar-mao" ' +
       'aria-expanded="' + (ui.maoExpandida ? 'true' : 'false') + '" ' +
       'aria-label="' + (ui.maoExpandida
@@ -6635,6 +6640,7 @@
     $app.innerHTML = html;
 
     /* espaço para a mão fixa não cobrir o fim da página */
+    atualizarAlcaMao();
     var maoEl = $app.querySelector('.mao-fixa');
     var espacoEl = $app.querySelector('.mao-espaco');
     if (maoEl && espacoEl) espacoEl.style.height = (maoEl.offsetHeight + 8) + 'px';
@@ -7195,7 +7201,10 @@
         '<strong>duplas já deitadas ficam no final</strong>, ' +
         'menores. Com muitas cartas, a sua mão rola para o lado. ' +
         'Para ver todas de uma vez, <strong>arraste para cima</strong> a ' +
-        'alçazinha no topo do bloco <strong>“Sua mão”</strong> — ou ' +
+        'alçazinha no topo do bloco <strong>“Sua mão”</strong> (ela ' +
+        'só aparece quando a mão tem <strong>duas linhas ou ' +
+        'mais</strong> de cartas; com uma linha só, não há o que ' +
+        'abrir) — ou ' +
         'qualquer <strong>área livre do bloco</strong> (fundo, ' +
         'espaços entre as cartas), desde que não comece numa carta: ' +
         'o bloco cresce acompanhando o dedo e as cartas se ' +
@@ -7871,6 +7880,9 @@
      teto muda (linhas com carta e cabeçalho) — se o bloco ficou
      acima dele, ajusta na hora, sem esperar os 8s. */
   function redimensionouTelaMao() {
+    /* v99: girar/mudar a largura muda quantas linhas a mão ocupa —
+       o tracinho acompanha mesmo com o bloco recolhido */
+    atualizarAlcaMao();
     if (!ui.maoExpandida) return;
     if (ui.maoDescendo) pararDescidaMao();
     ajustarMaoAoTeto();
@@ -7880,6 +7892,58 @@
   }
   window.addEventListener('resize', redimensionouTelaMao);
   window.addEventListener('orientationchange', redimensionouTelaMao);
+  /* v99: quantas linhas as cartas da mão ocupariam na largura
+     atual, simulando a quebra de fileiras do bloco expandido:
+     itens na ordem desenhada (mão, tracejada, baixadas menores no
+     fim), cada um com largura e margem esquerda, respiro entre
+     eles. Pura, para dar para testar fora do navegador. */
+  function contarLinhasMao(itens, larguraUtil, gap) {
+    if (!itens || !itens.length || !(larguraUtil > 0)) return 0;
+    var linhas = 1;
+    var ocupado = 0;
+    for (var i = 0; i < itens.length; i++) {
+      var precisa = (itens[i].margem || 0) + itens[i].largura;
+      if (ocupado > 0 && ocupado + gap + precisa > larguraUtil + 0.5) {
+        linhas++;
+        ocupado = precisa;
+      } else {
+        ocupado += (ocupado > 0 ? gap : 0) + precisa;
+      }
+    }
+    return linhas;
+  }
+  /* v99: tracinho da alça só com duas linhas ou mais. Mede as
+     cartas como estão desenhadas (larguras reais de celular/iPad,
+     tracejada e baixadas inclusas) contra a largura útil da
+     fileira; o espaço da alça continua reservado, só a pílula
+     some — o bloco não pula de altura e o arrasto não muda. */
+  function atualizarAlcaMao() {
+    var els = maoElementos();
+    if (!els.bloco || !els.bloco.classList) return;
+    var mostrar = false;
+    if (els.cartas && els.cartas.querySelectorAll) {
+      var botoes = els.cartas.querySelectorAll('.carta-botao');
+      var estilo = window.getComputedStyle
+        ? window.getComputedStyle(els.cartas) : null;
+      var padEsq = estilo ? parseFloat(estilo.paddingLeft) || 0 : 0;
+      var padDir = estilo ? parseFloat(estilo.paddingRight) || 0 : 0;
+      var gap = estilo
+        ? parseFloat(estilo.columnGap || estilo.gap) || 0 : 8;
+      var itens = [];
+      for (var i = 0; i < botoes.length; i++) {
+        var margem = 0;
+        if (window.getComputedStyle) {
+          margem = parseFloat(
+            window.getComputedStyle(botoes[i]).marginLeft) || 0;
+        }
+        itens.push({ largura: botoes[i].offsetWidth || 0,
+          margem: margem });
+      }
+      mostrar = contarLinhasMao(itens,
+        (els.cartas.clientWidth || 0) - padEsq - padDir, gap) >= 2;
+    }
+    els.bloco.classList.toggle('mao-uma-linha', !mostrar);
+  }
   function maoElementos() {
     return {
       bloco: $app.querySelector('.mao-fixa'),
