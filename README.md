@@ -183,7 +183,8 @@ cifrado. Precisa de **internet nos dispositivos**.
   mexer na tela está no **“Como jogar”**, na aba **“Como mexer na
   tela”**, com desenhos de cada ação (arrastar, tocar, segurar, roubo
   por posição, convite/código/QR e placar); a outra aba é **“Regras do
-  jogo”**.
+  jogo”**. Nas duas abas a rolagem é **só vertical** (versão 119): sem
+  movimento lateral, e os desenhos cabem inteiros na largura do painel.
   Durante o jogo não há link nem rodapé de versão na mesa: o **“Como
   jogar”** fica oculto no nome **Sea Salt & Paper** lá em cima —
   tocar nele abre um pop-upzinho com **“Como jogar”** e **“Ver o

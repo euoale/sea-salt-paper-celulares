@@ -1430,9 +1430,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=118 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=119 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=118#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=119#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -2759,7 +2759,7 @@
       ui.rouboTimer = null;
     }
   }
-  function openModal(html, ehRoubo, centralizado) {
+  function openModal(html, ehRoubo, centralizado, classeExtra) {
     pararTimerRoubo();
     if (ui.rouboAtual && !ehRoubo) {
       ui.rouboAvisos.unshift(ui.rouboAtual); // volta para a fila
@@ -2776,6 +2776,9 @@
     /* v59: painel do caranguejo centralizado na página (vertical e
        horizontal), não lá no topo */
     $modal.classList.toggle('modal-centralizado', !!centralizado);
+    /* v119/item 137: classe extra opcional (modal-regras trava o
+       Como jogar em rolagem só vertical); abrir outro pop-up limpa */
+    $modal.classList.toggle('modal-regras', classeExtra === 'modal-regras');
     $modal.classList.add('aberto');
   }
   function closeModal() {
@@ -2791,6 +2794,7 @@
     stopScanner();
     $modal.classList.remove('aberto');
     $modal.classList.remove('modal-centralizado');
+    $modal.classList.remove('modal-regras');
     $modal.innerHTML = '';
     /* aviso de roubo enfileirado aparece assim que o pop-up atual fecha
        (no próximo instante, para não atropelar outro pop-up que o mesmo
@@ -4255,7 +4259,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 118</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 119</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -4342,7 +4346,7 @@
         '>Entrar com link ou QR Code</button>' +
         '</div>') +
       '</div></section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 118</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 119</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -5646,7 +5650,7 @@
       '<button class="botao pequeno fantasma" data-action="sair">Sair</button>' +
       '</div>' + relayStatusHtml() + controls +
       '</section>' + regrasAtalhosHtml() +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 118</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 119</p>';
     if (ui.qrAberto) showQr(inviteLink());
   }
 
@@ -8761,7 +8765,8 @@
       '" data-action="regras-aba" data-aba="tela">Como mexer na tela</button>' +
       '</div><div class="regras">' +
       (aba === 'tela' ? regrasTelaHtml() : regrasJogoHtml()) +
-      '</div><button class="botao" data-action="fechar-modal">Fechar</button>');
+      '</div><button class="botao" data-action="fechar-modal">Fechar</button>',
+      false, false, 'modal-regras');
   }
 
   /* Troca duas posições da mão ao embaralhar para o roubo: a ordem nova

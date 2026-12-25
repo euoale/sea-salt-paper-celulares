@@ -1773,6 +1773,42 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 }
 :root[data-tema="escuro"] .tela-selo-botao { background: #1c7a4d; }
 
+/* --- v119/item 137: Como jogar só com rolagem vertical ---
+   Causa do movimento lateral: a marca de toque do desenho do bloco
+   da vez é filha direta de .tela-desenho (sem pai posicionado), então
+   o position:absolute dela se ancorava no .modal e o right:-14px
+   criava área rolável para a direita; como .modal só declarava
+   overflow-y, o overflow-x virava auto e a aba deslizava de lado.
+   Correção na raiz + trava: desenho vira a âncora da marca e a
+   mantém dentro dele, nenhum desenho passa da largura do painel e
+   o contêiner do Como jogar (as duas abas) não rola na horizontal. */
+.modal.modal-regras {
+  overflow-x: hidden; overflow-x: clip;
+  overscroll-behavior-x: none; touch-action: pan-y;
+}
+.modal-regras .modal-caixa {
+  max-width: min(640px, 100%);
+  overflow-x: hidden; overflow-x: clip; touch-action: pan-y;
+}
+.regras, .regras-abas { max-width: 100%; }
+.regras { overflow-x: hidden; overflow-x: clip; }
+.regras-aba { min-width: 0; }
+.tela-passo { max-width: 100%; }
+.tela-desenho { position: relative; max-width: 100%; }
+.tela-desenho > .tela-toque { right: 6px; bottom: 6px; }
+.tela-texto { flex: 1 1 auto; overflow-wrap: break-word; }
+.tela-desenho img { max-width: 100%; height: auto; }
+.tela-mao, .tela-crab, .tela-versos, .tela-cores,
+.tela-compra-mesa, .tela-compra-mesa-fileira,
+.tela-compra-mesa-compradas, .tela-topo-desenho {
+  max-width: 100%;
+}
+.tela-mao, .tela-crab, .tela-versos, .tela-cores,
+.tela-compra-mesa-fileira, .tela-compra-mesa-compradas {
+  flex-wrap: wrap; justify-content: center;
+}
+.tela-topo-linha, .tela-topo-detalhe { overflow-wrap: break-word; }
+
 /* --- v43: bloco do topo como área pop-up + mesa mais alta ---
    Recolhido, o bloco da vez/última ação é uma linha fininha e a mesa
    (baralho + pilhas) sobe na tela; quando a informação muda ele se
