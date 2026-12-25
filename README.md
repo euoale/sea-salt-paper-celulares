@@ -33,7 +33,7 @@ cifrado. Precisa de **internet nos dispositivos**.
 4. Com 2 a 4 jogadores na sala, **qualquer um** toca em **“Começar
    partida”**. Na primeira rodada quem começa é quem criou a sala; nas
    seguintes, começa quem está à esquerda de quem encerrou a rodada
-   anterior. A versão atual é a **25**; quem estiver numa versão antiga
+   anterior. A versão atual é a **27**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -68,13 +68,15 @@ cifrado. Precisa de **internet nos dispositivos**.
   conectado, amarela pulsando reconectando, vermelha sem conexão. Tocando
   nela, o estado aparece rapidinho e some; sem texto permanente ocupando a
   mesa.
-- **Histórico compacto:** sem o “Registro” grande — uma faixinha perto do
-  topo mostra só o que o último jogador fez (ex.: “Luciane: comprou 2 do
-  baralho · finalizou a jogada”), até o próximo fazer a primeira ação.
-  Quando a carta da ação foi pública (descartada, pega da pilha, dupla
-  baixada), a **miniatura** dela aparece na faixinha; tocando, ela amplia
-  mostrando qual carta foi e o que aconteceu. Carta comprada e mantida
-  ou roubada nunca aparece.
+- **Última ação:** sem o “Registro” grande — uma faixinha perto do topo
+  mostra uma única entrada, referente só à ação mais recente do último
+  jogador (ex.: “Luciane: descartou na pilha 2”), até a próxima ação
+  substituí-la. Quando a carta dessa ação foi pública (descartada, pega
+  da pilha, dupla baixada), a **miniatura** dela aparece na faixinha;
+  tocando, ela amplia mostrando qual carta foi e o que aconteceu. Ao
+  trocar a escolha da compra, o descarte anterior sai da faixinha na
+  hora e só o novo descarte aparece. Carta comprada e mantida ou roubada
+  nunca aparece.
 - **ÚLTIMA CHANCE declarada:** aviso bem visível no topo da mesa e uma
   **borda em volta de toda a tela** enquanto durar as últimas vezes.
 - **Placar por rodada:** tocar numa rodada abre de novo o **resumo de

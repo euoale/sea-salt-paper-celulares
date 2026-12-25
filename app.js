@@ -212,7 +212,7 @@
       round: 1, target: null, lastEnderId: null,
       ultimaChance: null, // {bettorId, remaining:[playerIds]}
       log: [], history: [], roundResult: null,
-      recentActions: null, // {playerId, lines:[], cards:[]} só do último a agir
+      recentActions: null, // {playerId, lines:[última ação], cards:[carta pública dela]}
       winnerId: null, tie: false,
       rngState: (seed == null ? (Date.now() % 2147483647) : seed) >>> 0
     };
@@ -233,29 +233,21 @@
     state.log.push(msg);
     if (state.log.length > 200) state.log.splice(0, state.log.length - 200);
   }
-  /* Histórico compacto: só as ações do último jogador a agir. Fica visível
-     enquanto o próximo joga e troca quando ele faz a primeira ação.
-     Linhas curtas e públicas: nunca revelam carta comprada/roubada.
-     cards[i] guarda o(s) id(s) da carta pública da linha i (descarte
+  /* Faixinha da última ação: uma única entrada, sempre substituída pela
+     ação mais recente do último jogador a agir. Não acumula ações da mesma
+     vez — ao refazer a escolha da compra, por exemplo, o descarte anterior
+     sai da faixinha em vez de ficar ao lado do novo. Fica visível enquanto
+     o próximo joga e troca quando ele faz a primeira ação.
+     Linha curta e pública: nunca revela carta comprada/roubada.
+     cards[0] guarda o(s) id(s) da carta pública dessa ação (descarte
      visível, carta pega da pilha, dupla baixada) para a miniatura na
      faixinha; carta escondida (comprada e mantida, roubada) nunca entra. */
   function recent(state, player, line, cardId) {
-    if (!state.recentActions || state.recentActions.playerId !== player.id ||
-        !Array.isArray(state.recentActions.lines)) {
-      state.recentActions = { playerId: player.id, lines: [], cards: [] };
-    }
-    if (!Array.isArray(state.recentActions.cards)) {
-      state.recentActions.cards = state.recentActions.lines.map(function () {
-        return null;
-      });
-    }
-    state.recentActions.lines.push(line);
-    state.recentActions.cards.push(cardId == null ? null : cardId);
-    if (state.recentActions.lines.length > 6) {
-      var corte = state.recentActions.lines.length - 6;
-      state.recentActions.lines.splice(0, corte);
-      state.recentActions.cards.splice(0, corte);
-    }
+    state.recentActions = {
+      playerId: player.id,
+      lines: [line],
+      cards: [cardId == null ? null : cardId]
+    };
   }
   function allCardCount(state) {
     var c = state.deck.length + state.discards[0].length + state.discards[1].length +
@@ -642,6 +634,10 @@
         state.pendingDraw = [rd.keptId, rd.discardedId];
         state.lastDraw = null;
         state.turnPhase = 'keep';
+        /* a carta que estava descartada voltou para a frente: ela sai da
+           faixinha já agora, sem miniatura, até a nova escolha ser feita */
+        recent(state, player, 'está trocando a escolha da compra');
+        log(state, player.name + ' está trocando a escolha da compra.');
         return OK;
       }
       case 'undoDraw': {
@@ -812,6 +808,25 @@
     if (p) p.connected = connected;
   }
 
+  /* Só a última entrada da faixinha vai para a tela. Estado salvo/snapshot
+     de versão anterior pode trazer várias ações acumuladas; as antigas são
+     resíduo e não aparecem (nem a miniatura delas). */
+  function latestRecent(state, assigned) {
+    var ra = state.recentActions;
+    if (!ra || !Array.isArray(ra.lines) || !ra.lines.length) return null;
+    var i = ra.lines.length - 1;
+    var card = Array.isArray(ra.cards) ? ra.cards[i] : null;
+    return {
+      playerId: ra.playerId,
+      name: (findPlayer(state, ra.playerId) || {}).name || '?',
+      color: assigned[ra.playerId] || null,
+      lines: [ra.lines[i]],
+      /* só carta pública (ver recent()); salva antiga sem o campo vira
+         null, sem miniatura e sem quebrar */
+      cards: [card == null ? null : card]
+    };
+  }
+
   /* Visão de um jogador para a tela: só a própria mão aparece (o estado
      completo está no aparelho, mas a tela não mostra mãos alheias, exceto
      na revelação de fim de rodada/partida). presence: mapa id->bool local. */
@@ -872,20 +887,7 @@
         bettorId: state.ultimaChance.bettorId,
         remaining: state.ultimaChance.remaining.slice()
       } : null,
-      recentActions: (state.recentActions && state.recentActions.lines &&
-          state.recentActions.lines.length)
-        ? { playerId: state.recentActions.playerId,
-            name: (findPlayer(state, state.recentActions.playerId) || {}).name || '?',
-            color: assigned[state.recentActions.playerId] || null,
-            lines: state.recentActions.lines.slice(),
-            /* só cartas públicas (ver recent()); salva antiga sem o campo
-               vira nulls, sem miniatura e sem quebrar */
-            cards: state.recentActions.lines.map(function (_, i) {
-              var c = Array.isArray(state.recentActions.cards)
-                ? state.recentActions.cards[i] : null;
-              return c == null ? null : c;
-            }) }
-        : null,
+      recentActions: latestRecent(state, assigned),
       log: state.log.slice(-60),
       history: state.history,
       roundResult: (state.phase === 'roundEnd' || state.phase === 'matchEnd')
@@ -968,9 +970,9 @@
     return { brokerIndex: brokerIndex, secret: secret };
   }
   function inviteUrl(baseUrl, secretBytes, brokerIndex) {
-    /* ?v=26 força o celular de quem entra a buscar a página nova em vez de
+    /* ?v=27 força o celular de quem entra a buscar a página nova em vez de
        uma cópia antiga guardada; o convite vai no #fragmento */
-    return String(baseUrl).split('#')[0].split('?')[0] + '?v=26#entrar=' +
+    return String(baseUrl).split('#')[0].split('?')[0] + '?v=27#entrar=' +
       encodeInvite(secretBytes, brokerIndex);
   }
 
@@ -1155,10 +1157,14 @@
         (!Array.isArray(copy.recentActions.lines) ||
          !copy.recentActions.lines.length)) {
       copy.recentActions = null;
-    } else if (copy.recentActions && !Array.isArray(copy.recentActions.cards)) {
-      copy.recentActions.cards = copy.recentActions.lines.map(function () {
-        return null;
-      });
+    } else if (copy.recentActions) {
+      /* salva/snapshot antigo pode ter ações acumuladas na faixinha:
+         fica só a última, com a carta pública dela (se houver) */
+      var ultima = copy.recentActions.lines.length - 1;
+      var cartaUltima = Array.isArray(copy.recentActions.cards)
+        ? copy.recentActions.cards[ultima] : null;
+      copy.recentActions.lines = [copy.recentActions.lines[ultima]];
+      copy.recentActions.cards = [cartaUltima == null ? null : cartaUltima];
     }
     copy.players.forEach(function (p) {
       delete p.isHost; delete p.connected; delete p.guestToken;
@@ -1995,14 +2001,14 @@
         if (agora - (relay.incompatibleToastAt || 0) > 20000) {
           relay.incompatibleToastAt = agora;
           toast('Alguém está numa versão antiga do jogo. Peça para ' +
-            'recarregar a página — todos precisam estar na versão 26.');
+            'recarregar a página — todos precisam estar na versão 27.');
         }
         if (msg.type === 'hello') {
           var seq = ++relay.seq;
           encryptEnvelope(relay.key, relay.peerId + '/' + relay.session,
             env.from, seq, { type: 'error',
               message: 'Versão antiga do jogo: recarregue a página para ' +
-                'entrar na sala (versão 26).' }).then(function (t) {
+                'entrar na sala (versão 27).' }).then(function (t) {
             if (ui.relay === relay && relay.mqtt) {
               relay.mqtt.publish(relay.topics.down, t);
             }
@@ -2243,7 +2249,7 @@
             openModal('<h2>Ninguém respondeu</h2>' +
               '<p class="legenda">Não achei ninguém nesta sala. Confira o ' +
               'código e se quem está jogando já recarregou a página para a ' +
-              'versão 26 — versões antigas não entram na mesma partida.</p>' +
+              'versão 27 — versões antigas não entram na mesma partida.</p>' +
               '<button class="botao" data-action="voltar-inicio">Voltar ao início</button>');
             void joining;
           }
@@ -2625,7 +2631,7 @@
       '<button class="botao fantasma" data-action="ignorar-convite">' +
       'Não é esse convite? Ir para a tela inicial</button>' +
       '</section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 26</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 27</p>';
     bindNomeCorInicial();
     var input = document.getElementById('nome');
     if (input) {
@@ -2675,7 +2681,7 @@
       '<button class="botao grande secundario" data-action="entrar-sala">Entrar numa sala</button>' +
       '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
       '</section>' + continueHtml +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 26</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 27</p>';
     bindCodeEntryEnter();
     bindNomeCorInicial();
   }
@@ -2747,7 +2753,7 @@
       (TARGETS[view.players.length] || '—') + ' pontos.</p>' +
       playersListHtml(view, { lobby: true }) + controls +
       '<button class="botao fantasma" data-action="regras">Como jogar</button></section>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 26</p>';
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 27</p>';
     showQr(inviteLink());
   }
 
@@ -2877,34 +2883,31 @@
   }
 
   /* Borda da tela brilha duas vezes quando a vez chega ao jogador. */
-  /* Faixinha do último jogador: linhas curtas e, quando a carta da ação
-     foi pública (descarte visível, pega da pilha, dupla baixada), a
-     miniatura bem pequena dela ao lado — tocar amplia e mostra o que
-     aconteceu. Carta escondida nunca aparece aqui. */
+  /* Faixinha da última ação: uma única entrada, referente só à ação mais
+     recente. Quando a carta dela foi pública (descarte visível, pega da
+     pilha, dupla baixada), a miniatura bem pequena aparece ao lado — tocar
+     amplia e mostra o que aconteceu. Carta escondida nunca aparece aqui,
+     e ação anterior não fica como resíduo. */
   function recentesHtml(view) {
     var ra = view.recentActions;
-    var inicio = Math.max(0, ra.lines.length - 3);
-    var partes = [];
-    for (var i = inicio; i < ra.lines.length; i++) {
-      var linha = esc(ra.lines[i]);
-      var cartas = ra.cards ? ra.cards[i] : null;
-      if (cartas != null) {
-        var ids = Array.isArray(cartas) ? cartas : [cartas];
-        linha += ' ' + ids.map(function (id) {
-          return '<button type="button" class="recente-carta-botao" ' +
-            'data-action="ampliar-recente" data-id="' + id +
-            '" data-texto="' + esc(ra.lines[i]) + '" aria-label="' +
-            esc(cardLabel(id)) + ' — ' + esc(ra.name) + ' ' +
-            esc(ra.lines[i]) + ' (toque para ampliar)">' +
-            cardImg(id, 'recente-carta') + '</button>';
-        }).join('');
-      }
-      partes.push(linha);
+    var i = ra.lines.length - 1;
+    var texto = ra.lines[i];
+    var linha = esc(texto);
+    var cartas = ra.cards ? ra.cards[i] : null;
+    if (cartas != null) {
+      var ids = Array.isArray(cartas) ? cartas : [cartas];
+      linha += ' ' + ids.map(function (id) {
+        return '<button type="button" class="recente-carta-botao" ' +
+          'data-action="ampliar-recente" data-id="' + id +
+          '" data-texto="' + esc(texto) + '" aria-label="' +
+          esc(cardLabel(id)) + ' — ' + esc(ra.name) + ' ' +
+          esc(texto) + ' (toque para ampliar)">' +
+          cardImg(id, 'recente-carta') + '</button>';
+      }).join('');
     }
     return '<p class="recentes"><span class="cor-bolinha mini" ' +
       'style="background-color:' + playerColorInfo(ra.color).hex +
-      '"></span><strong>' + esc(ra.name) + ':</strong> ' +
-      partes.join(' · ') + '</p>';
+      '"></span><strong>' + esc(ra.name) + ':</strong> ' + linha + '</p>';
   }
 
   function glowTurnBorder() {
@@ -3165,7 +3168,7 @@
     }
 
     html += '<button class="botao fantasma" data-action="regras">Como jogar</button>' +
-      '<p class="versao">Sea Salt &amp; Paper celulares · versão 26</p>' +
+      '<p class="versao">Sea Salt &amp; Paper celulares · versão 27</p>' +
       /* o espaço da mão fixa vai no FIM da página: no meio, ele virava um
          vão vazio entre a mesa e os jogadores (celular/iPad retrato) */
       '<div class="mao-espaco" aria-hidden="true"></div>';
