@@ -1025,24 +1025,48 @@
             log(state, player.name + ' baixou dupla de peixes e comprou uma carta.');
             checkMermaids(state, player);
           } else {
-            recent(state, player, 'baixou dupla de peixes', cards.slice());
+            /* v139/item 158: efeito impossivel nao pode ser silencioso
+               — a faixinha explica, senao a contagem finaliza e parece
+               que o jogo encerrou em vez de deixar usar a acao */
+            recent(state, player,
+              'baixou dupla de peixes — baralho vazio, sem carta para comprar',
+              cards.slice());
             log(state, player.name + ' baixou dupla de peixes, mas o baralho acabou.');
           }
         } else if (kind === 'caranguejo') {
-          recent(state, player, 'baixou dupla de caranguejos', cards.slice());
           log(state, player.name + ' baixou dupla de caranguejos.');
           if (state.discards[0].length + state.discards[1].length > 0) {
+            recent(state, player, 'baixou dupla de caranguejos', cards.slice());
             state.pendingEffect = { kind: 'crab', playerId: playerId };
           } else {
+            recent(state, player,
+              'baixou dupla de caranguejos — descartes vazios, sem carta para pegar',
+              cards.slice());
             log(state, 'Os descartes estão vazios: sem carta para pegar.');
           }
         } else if (kind === 'tubarao') {
-          recent(state, player, 'baixou tubarão + nadador', cards.slice());
           log(state, player.name + ' baixou tubarão + nadador.');
           if (sharkTargets(state, playerId).length > 0) {
+            recent(state, player, 'baixou tubarão + nadador', cards.slice());
             state.pendingEffect = { kind: 'shark', playerId: playerId,
               phase: 'target', targetId: null };
           } else {
+            /* v139/item 158 (relato dele): na ultima vez do "mais uma
+               vez de cada" com 2 jogadores, o unico outro e quem
+               pediu — protegido. Nao nasce efeito pendente e a
+               contagem de 3s finalizava a rodada logo apos o Usar,
+               parecendo que o jogo encerrou em vez de deixar roubar.
+               A faixinha agora diz o motivo. */
+            var soProtegido = !!(state.ultimaChance &&
+              state.players.some(function (p) {
+                return p.id === state.ultimaChance.bettorId &&
+                  p.hand.length > 0;
+              }));
+            recent(state, player, soProtegido
+              ? 'baixou tubarão + nadador — quem pediu mais uma vez está ' +
+                'protegido, ninguém para roubar'
+              : 'baixou tubarão + nadador — ninguém tem carta para roubar',
+              cards.slice());
             log(state, 'Ninguém tem carta para roubar.');
           }
         }
@@ -1815,7 +1839,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 138;
+  var VERSAO_ATUAL = 139;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -2253,6 +2277,10 @@
        aviso com atraso negativo e não repete nem apaga no meio
        (ver ultimaChanceHtml) */
     ultimaChanceAviso: null,
+    /* v139/item 158: aviso "efeito impossivel" (baixou a dupla na
+       mao, sem passar pela faixa) segurando a contagem ate ser
+       lido — { ate, timer, key } ou null, so interface */
+    semEfeitoAviso: null,
     declararPiscandoAte: 0,
     declararPiscoTimer: null,
     /* v102/item 118: efeito de dupla feito (peixe, caranguejo ou
@@ -2469,7 +2497,7 @@
       : window.innerHeight - el.offsetHeight - 24;
     el.style.top = Math.round(Math.max(topoMin, topo)) + 'px';
   }
-  function mostrarLegendaPeixe() {
+  function mostrarLegendaPeixe(texto, duracao) {
     var el = document.getElementById('legenda-peixe');
     if (!el) {
       el = document.createElement('div');
@@ -2477,9 +2505,9 @@
       el.className = 'legenda-peixe';
       el.setAttribute('role', 'status');
       el.setAttribute('aria-live', 'polite');
-      el.textContent = 'Uma carta foi comprada do baralho';
       document.body.appendChild(el);
     }
+    el.textContent = texto || 'Uma carta foi comprada do baralho';
     el.classList.remove('show');
     void el.offsetWidth; // reinicia o fade ao usar peixe de novo
     el.classList.add('show');
@@ -2491,7 +2519,31 @@
     clearTimeout(legendaPeixeTimer);
     legendaPeixeTimer = setTimeout(function () {
       el.classList.remove('show');
-    }, 1600);
+    }, duracao || 1600);
+  }
+  /* v139/item 158: baixou a dupla e o efeito era impossivel (sem
+     alvo/descarte/baralho): aviso so dele, acima da mao, e a
+     contagem de finalizar espera o aviso ser lido (~2,6s) — a
+     rodada nao encerra atras de um Usar que nao fez nada. Depois
+     do aviso, fluxo comum (contagem ou decisao dos 7+). */
+  var SEM_EFEITO_AVISO_MS = 2600;
+  function mostrarAvisoSemEfeito(texto, key) {
+    if (ui.semEfeitoAviso && ui.semEfeitoAviso.key === key &&
+        Date.now() < ui.semEfeitoAviso.ate) return;
+    if (ui.semEfeitoAviso) clearTimeout(ui.semEfeitoAviso.timer);
+    var aviso = { key: key, ate: Date.now() + SEM_EFEITO_AVISO_MS,
+      timer: null };
+    ui.semEfeitoAviso = aviso;
+    mostrarLegendaPeixe(texto, SEM_EFEITO_AVISO_MS);
+    aviso.timer = setTimeout(function () {
+      if (ui.semEfeitoAviso === aviso) {
+        ui.semEfeitoAviso = null;
+        render(); // destrava a contagem/decisao
+      }
+    }, SEM_EFEITO_AVISO_MS + 60);
+  }
+  function avisoSemEfeitoAtivo() {
+    return !!(ui.semEfeitoAviso && Date.now() < ui.semEfeitoAviso.ate);
   }
   /* v109/item 125: legenda momentânea do caranguejo, só para quem
      está com a ação pendente. Aparece ao entrar na ação e some em
@@ -3364,6 +3416,23 @@
             state.recentActions.lines[state.recentActions.lines.length - 1] ===
               'baixou dupla de peixes e comprou 1') {
           mostrarLegendaPeixe();
+        }
+        /* v139/item 158: dupla minha cujo efeito era impossivel —
+           a faixinha do estado novo traz o motivo apos o travessao;
+           aviso so meu segurando a contagem (ver mostrarAvisoSemEfeito).
+           Com alvo/descarte/baralho o efeito nasce pendente e nada
+           muda: usa a acao inteira e so depois a vez/rodada encerra. */
+        var linhaDupla = state.recentActions &&
+          state.recentActions.playerId === ui.myId &&
+          state.recentActions.lines
+          ? state.recentActions.lines[state.recentActions.lines.length - 1]
+          : '';
+        var semEfeito = /^baixou (?:dupla de \w+|tubarão \+ nadador) — (.+)$/
+          .exec(linhaDupla || '');
+        if (semEfeito && !state.pendingEffect) {
+          mostrarAvisoSemEfeito(
+            semEfeito[1].charAt(0).toUpperCase() + semEfeito[1].slice(1),
+            state.round + '|' + cartasDupla.join(',') + '|' + linhaDupla);
         }
       } else if (['takeDiscard', 'drawTwo', 'keepCard', 'redoKeep',
           'undoDraw', 'crabPick', 'sharkTarget', 'sharkSteal',
@@ -6087,6 +6156,39 @@
       !view.pendingEffect && sugestoesDuplaPendentes(view).length);
   }
 
+  /* v139/item 158: efeito impossivel agora? Devolve o motivo curto
+     ou null. A faixa nao oferece "Usar" que nao faz nada (so
+     botao utilizavel aparece): explica o motivo e espera o
+     "Agora nao" — sem isso, na ultima vez do "mais uma vez de
+     cada" com 2 jogadores, o Usar do tubarao nao tinha alvo
+     (quem pediu esta protegido), nao nascia efeito pendente e a
+     contagem finalizava a rodada, parecendo que o jogo encerrou
+     em vez de deixar usar a acao. Com alvo, nada muda. */
+  function efeitoDuplaIndisponivel(view, kind) {
+    if (kind === 'tubarao') {
+      var alvos = view.players.filter(function (p) {
+        return p.id !== view.youId && p.handCount > 0 &&
+          !(view.ultimaChance && view.ultimaChance.bettorId === p.id);
+      });
+      if (alvos.length) return null;
+      var protegidoComCarta = !!(view.ultimaChance &&
+        view.players.some(function (p) {
+          return p.id === view.ultimaChance.bettorId && p.handCount > 0;
+        }));
+      return protegidoComCarta
+        ? 'quem pediu mais uma vez está protegido, ninguém para roubar'
+        : 'ninguém tem carta para roubar';
+    }
+    if (kind === 'caranguejo') {
+      return view.discards[0].length + view.discards[1].length > 0
+        ? null : 'os descartes estão vazios';
+    }
+    if (kind === 'peixe') {
+      return view.deckCount > 0 ? null : 'o baralho acabou';
+    }
+    return null; // barco sempre funciona
+  }
+
   /* Faixa discreta (não-modal) acima da mão sugerindo usar a dupla. */
   function duoSuggestionHtml(view, myTurn) {
     if (!myTurn || view.turnPhase !== 'action' || view.pendingEffect) return '';
@@ -6102,13 +6204,16 @@
           sugestoes.map(function (s) { return s.key; }).join(';') +
           '">Agora não</button>'
         : '';
+      var indisponivel = efeitoDuplaIndisponivel(view, sg.kind);
       return '<span class="sugestao-item">' +
         '<span class="sugestao-texto">Você tem ' + DUO_LABELS[sg.kind] +
-        ' — usar o recurso?</span>' +
+        (indisponivel ? ' — ' + indisponivel + '.'
+          : ' — usar o recurso?') + '</span>' +
         '<span class="sugestao-acoes">' +
-        '<button class="botao pequeno sugestao-usar" ' +
-        'data-action="usar-dupla-sugerida" ' +
-        'data-cards="' + sg.cards.join(',') + '">Usar</button>' +
+        (indisponivel ? ''
+          : '<button class="botao pequeno sugestao-usar" ' +
+            'data-action="usar-dupla-sugerida" ' +
+            'data-cards="' + sg.cards.join(',') + '">Usar</button>') +
         agoraNao + '</span></span>';
     }).join('');
     /* v132: pulso da borda em andamento renasce no redesenho com
@@ -7017,6 +7122,13 @@
        destrava aqui mesmo no próximo desenho: sem 7+ entra a
        contagem comum, com 7+ as pílulas e o ciclo começam daí. */
     if (atualizarAcaoEspera(view, myTurn)) {
+      pararFinalizacao();
+      pararEsperaDeclarar();
+      return;
+    }
+    /* v139/item 158: aviso de efeito impossivel na tela — a
+       contagem/espera so comeca depois que ele for lido */
+    if (avisoSemEfeitoAtivo()) {
       pararFinalizacao();
       pararEsperaDeclarar();
       return;
@@ -9312,6 +9424,11 @@
         'Com <strong>um oponente só</strong> — partida de 2, ou os ' +
         'outros protegidos/sem cartas — não há escolha: vai ' +
         '<strong>direto para ele embaralhar</strong>. ' +
+        'Se <strong>não houver ninguém para roubar</strong> (na sua ' +
+        'última vez do mais uma vez de cada, por exemplo, o único ' +
+        'outro pode ser quem pediu, protegido), a faixa avisa o ' +
+        'motivo em vez de oferecer o <strong>Usar</strong> — a ' +
+        'rodada não encerra atrás de uma ação que não aconteceu. ' +
         'Ele recebe o aviso <strong>com som e vibração</strong> e ' +
         'embaralha <strong>na própria mão</strong>, sem tela ' +
         'separada: arrastando as cartas de posição, tocando em duas ' +
