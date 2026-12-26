@@ -2932,3 +2932,183 @@ button.dupla-descida:focus-visible {
   padding: 0.55rem 0.6rem; min-height: 40px; margin-inline: auto;
   font-size: 0.95em;
 }
+
+/* --- v150/item 169: Bônus extra — opção ao criar a sala, selo na
+   sala/convite, resumo no resultado e as cenas entre a revelação
+   e o pódio (prévias aprovadas) --- */
+.bonus-extra-opcao {
+  display: flex; align-items: center; gap: 0.55rem; width: 100%;
+  margin-top: 0.65rem; padding: 0.55rem 0.8rem; cursor: pointer;
+  background: transparent; border: 1px solid var(--borda, rgba(255,255,255,.25));
+  border-radius: 999px; color: inherit; font: inherit; font-weight: 700;
+  -webkit-tap-highlight-color: transparent;
+}
+.bonus-extra-caixa {
+  flex: none; width: 1.35rem; height: 1.35rem; border-radius: 0.35rem;
+  border: 2px solid rgba(242, 194, 48, 0.75); color: #1c1402;
+  display: grid; place-items: center; font-weight: 900; line-height: 1;
+}
+.bonus-extra-opcao.ligada .bonus-extra-caixa { background: #f2c230; }
+.bonus-extra-selo {
+  margin: 0.5rem 0 0; text-align: center; font-weight: 800;
+  color: #f2c230; text-shadow: 0 0 12px rgba(242, 194, 48, 0.45);
+}
+.bonus-extra-resumo { margin: 0.6rem 0; }
+.bonus-extra-resumo p { margin: 0 0 0.25rem; }
+.bonus-extra-resumo ul { margin: 0; padding-left: 1.1rem; }
+/* cena do bônus dentro do véu da revelação: as linhas somem e o
+   palco vira frases + pista do ícone + nomes lado a lado */
+.rev-palco.bonus .rev-titulo-empurrada,
+.rev-palco.bonus .rev-subtitulo,
+.rev-palco.bonus .rev-linhas,
+.rev-palco.bonus .rev-coroa { display: none; }
+.rev-bonus {
+  width: 100%; min-height: 340px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; text-align: center;
+}
+.rev-bonus[hidden] { display: none; }
+.rev-bonus-frases {
+  position: relative; width: 100%; min-height: 86px;
+  display: grid; place-items: center; perspective: 700px;
+}
+/* sem caixa nenhuma no título nem no critério: texto direto sobre
+   o fundo borrado, só brilho seguindo as letras; sem filter blur,
+   que desenhava o retângulo em volta da palavra */
+.rev-bonus-titulo, .rev-bonus-criterio {
+  grid-area: 1 / 1; width: fit-content; max-width: 100%;
+  background: transparent; border: 0; box-shadow: none; outline: none;
+  opacity: 0; visibility: hidden; pointer-events: none;
+  will-change: transform, opacity;
+}
+.rev-bonus-titulo {
+  font-size: clamp(1.25rem, 5.9vw, 2.35rem); font-weight: 900;
+  letter-spacing: 0.07em; white-space: nowrap; color: #f2c230;
+  text-shadow: 0 0 14px rgba(242, 194, 48, 0.45), 0 2px 0 rgba(0,0,0,.35);
+}
+.rev-bonus-titulo.aparece {
+  animation: rev-bonus-titulo 1.55s cubic-bezier(.25,.7,.3,1) forwards;
+}
+@keyframes rev-bonus-titulo {
+  0% { opacity: 0; visibility: visible;
+    transform: translateZ(110px) scale(1.14); }
+  20% { opacity: 1; visibility: visible;
+    transform: translateZ(0) scale(1); }
+  48% { opacity: 1; visibility: visible;
+    transform: translateZ(-18px) scale(.985); }
+  100% { opacity: 0; visibility: hidden;
+    transform: translateY(-10px) translateZ(-460px) scale(.34); }
+}
+.rev-bonus-criterio {
+  font-size: clamp(1.05rem, 4.6vw, 1.4rem); font-weight: 700; color: #fff;
+  text-shadow: 0 1px 6px rgba(0,0,0,.55);
+}
+.rev-bonus-criterio.mostra {
+  animation: rev-bonus-criterio .55s cubic-bezier(.2,.8,.3,1) forwards;
+}
+@keyframes rev-bonus-criterio {
+  0% { opacity: 0; visibility: visible;
+    transform: translateY(8px) translateZ(70px) scale(1.07); }
+  100% { opacity: 1; visibility: visible;
+    transform: translateY(0) translateZ(0) scale(1); }
+}
+.rev-bonus-pista {
+  position: relative; width: 100%; height: 96px; margin-top: 10px;
+  perspective: 650px;
+}
+.rev-bonus-icone {
+  position: absolute; top: 0; left: 0; width: 70px;
+  display: flex; justify-content: center; will-change: transform;
+  opacity: 0; visibility: hidden; transition: opacity .3s ease;
+}
+.rev-bonus-icone.visivel { opacity: 1; visibility: visible; }
+.rev-bonus-giro { display: flex; justify-content: center;
+  transform-style: preserve-3d; }
+.rev-bonus-giro img {
+  height: 70px; width: 70px; object-fit: contain; border-radius: 0;
+  box-shadow: none; background: transparent; border: 0;
+  filter: drop-shadow(0 10px 14px rgba(0,0,0,.5));
+}
+.rev-bonus-giro.gira { animation: rev-bonus-gira .75s cubic-bezier(.3,.7,.3,1); }
+@keyframes rev-bonus-gira {
+  from { transform: rotateY(0); } to { transform: rotateY(360deg); }
+}
+/* brilho só via filter: acompanha o desenho do ícone, sem
+   quadrado em volta durante o giro */
+.rev-bonus-giro.explode img { animation: rev-bonus-brilho .9s ease-out; }
+@keyframes rev-bonus-brilho {
+  0% { filter: brightness(1) drop-shadow(0 10px 14px rgba(0,0,0,.5)); }
+  18% { filter: brightness(2.4) saturate(1.35)
+    drop-shadow(0 0 26px rgba(255,233,168,.95)); }
+  100% { filter: brightness(1) drop-shadow(0 10px 14px rgba(0,0,0,.5)); }
+}
+.rev-bonus-explosao {
+  position: absolute; top: 33px; width: 124px; height: 124px;
+  margin: -62px 0 0 -62px; border-radius: 50%; pointer-events: none;
+  z-index: 3;
+  background:
+    radial-gradient(circle, rgba(255,255,240,.98) 0%,
+      rgba(255,233,168,.85) 26%, rgba(242,194,48,.35) 52%,
+      rgba(242,194,48,0) 72%),
+    repeating-conic-gradient(from 0deg, rgba(255,233,168,.75) 0deg 7deg,
+      rgba(255,233,168,0) 7deg 24deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, #000 55%,
+    transparent 74%);
+          mask-image: radial-gradient(circle, #000 0%, #000 55%,
+    transparent 74%);
+  animation: rev-bonus-explode .95s ease-out forwards;
+}
+@keyframes rev-bonus-explode {
+  0% { transform: scale(.25) rotate(0deg); opacity: 0; }
+  16% { opacity: 1; }
+  100% { transform: scale(1.9) rotate(38deg); opacity: 0; }
+}
+.rev-bonus-nomes { display: flex; width: 100%; margin-top: 4px; }
+.rev-bonus-jogador {
+  flex: 1; min-width: 0; position: relative; padding-top: 2px;
+  transition: transform .25s;
+}
+.rev-bonus-nome {
+  font-weight: 800; font-size: clamp(.85rem, 4vw, 1.15rem);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rev-bonus-total {
+  font-size: clamp(1.45rem, 7vw, 2rem); font-weight: 900;
+  line-height: 1.15; color: #fff;
+  text-shadow: 0 2px 12px rgba(0,0,0,.65);
+}
+.rev-bonus-contador {
+  font-size: clamp(.72rem, 3.2vw, .9rem); color: #b9cbdd;
+  min-height: 1.2em; opacity: 0; transition: opacity .4s;
+}
+.rev-bonus-contador.mostra { opacity: 1; }
+.rev-bonus-jogador.quase { transform: scale(1.05); }
+.rev-bonus-jogador.quase .rev-bonus-nome,
+.rev-bonus-jogador.quase .rev-bonus-total {
+  text-shadow: 0 0 12px currentColor;
+}
+.rev-bonus-jogador.brilha .rev-bonus-nome,
+.rev-bonus-jogador.brilha .rev-bonus-total {
+  text-shadow: 0 0 18px currentColor, 0 0 42px currentColor;
+}
+.rev-bonus-jogador.brilha { animation: rev-bonus-pulso .55s ease-in-out 3; }
+@keyframes rev-bonus-pulso { 50% { transform: scale(1.09); } }
+.rev-bonus-mais-um {
+  position: absolute; left: 50%; top: -6px; transform: translateX(-50%);
+  font-size: 1.5rem; font-weight: 900; color: #f2c230;
+  text-shadow: 0 0 14px rgba(242,194,48,.8);
+  animation: rev-bonus-sobe 1.5s ease-out forwards; pointer-events: none;
+}
+@keyframes rev-bonus-sobe {
+  to { transform: translate(-50%, -64px); opacity: 0; }
+}
+.rev-bonus-recado {
+  min-height: 1.6em; margin-top: 8px; font-size: 1.05rem;
+  font-weight: 700; color: #ffe9a8;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rev-bonus-titulo.aparece, .rev-bonus-criterio.mostra,
+  .rev-bonus-giro.gira, .rev-bonus-giro.explode img,
+  .rev-bonus-explosao, .rev-bonus-jogador.brilha,
+  .rev-bonus-mais-um { animation: none; }
+  .rev-bonus-icone { transition: none; }
+}
