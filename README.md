@@ -29,7 +29,12 @@ cifrado. Precisa de **internet nos dispositivos**.
    numa sala”** (roxo; expande o campo do código de 3 letras e o
    botão “Ler QR Code” — entrar é só pelo código ou pelo QR Code, versão 127). **Um expande por vez** —
    abrir um recolhe o outro, inclusive a fileira de cores — com
-   animação suave. Uma pessoa abre o jogo, escreve o nome e toca em
+   animação suave. Antes do bloco, o **verso da carta e três
+   frentes flutuam de leve e trocam sem parar** (versão 145): uma
+   frente sai deslizando pela direita, totalmente visível, e
+   outra diferente entra pela esquerda, surgindo da borda,
+   enquanto a pessoa estiver na tela inicial. Uma pessoa abre o
+   jogo, escreve o nome e toca em
    **“Criar uma sala”**. Sem o nome preenchido (versão 117), os
    botões **“Criar uma sala”**, **“Entrar”** (código) e **“Ler
    QR Code”** ficam desabilitados, cinza, com o aviso curto
@@ -78,7 +83,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **144**; quem estiver numa versão antiga
+   é a **145**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 

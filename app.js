@@ -2038,7 +2038,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 144;
+  var VERSAO_ATUAL = 145;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -2604,7 +2604,12 @@
        recolhe a outra). inicioCodigo guarda o código digitado para
        redesenho não apagar o que a pessoa já escreveu. */
     inicioAberto: null,
-    inicioCodigo: ''
+    inicioCodigo: '',
+    /* v145/item 164: cartas flutuando antes do bloco na tela
+       inicial — nó persistente fora do $app + relógio da troca
+       morando aqui: redesenho da inicial não reinicia a animação
+       nem troca as cartas de repente (ver mostrarCartasInicio) */
+    inicioCartas: null
   };
   try {
     /* cor guardada da paleta antiga (azul claro/cinza) migra para a
@@ -4816,6 +4821,132 @@
     return renderGame();
   }
 
+  /* v145/item 164: imagem do jogo antes do bloco na tela inicial
+     (opção 3 da prévia aprovada): o verso dele + 3 frentes como
+     mãozinha, flutuando de leve (sobe/desce, ritmo e fase próprios
+     de cada carta). De vez em quando uma frente sai deslizando
+     pela direita, totalmente visível (sem fade/fantasma), fica um
+     instante com uma a menos e outra diferente entra deslizando
+     pela esquerda, surgindo da borda — sempre trocando enquanto
+     estiver na inicial, sem repetir as visíveis; o verso fica
+     fixo, só flutua. O nó é persistente, fora do $app (como o véu
+     do pódio): redesenho da inicial (digitar o nome, expandir
+     botões, trocar a cor) não reinicia a animação nem troca as
+     cartas de repente. Fora da inicial ou com a aba oculta, pausa;
+     movimento reduzido, tudo parado. Imagens já do jogo
+     (cards-data.js + verso embutido), sem peso novo. Só interface. */
+  function criarCartasInicio() {
+    var caixa = document.createElement('div');
+    caixa.className = 'inicio-cartas oculta';
+    caixa.setAttribute('aria-hidden', 'true');
+    var maozinha = document.createElement('div');
+    maozinha.className = 'inicio-maozinha';
+    caixa.appendChild(maozinha);
+    /* frentes iniciais da prévia: caranguejo verde, sereia,
+       pinguim rosa */
+    var definicoes = [
+      { classe: 'verso', id: null },
+      { classe: 'f1', id: 36 },
+      { classe: 'f2', id: 55 },
+      { classe: 'f3', id: 52 }
+    ];
+    var slots = definicoes.map(function (def, i) {
+      var slot = document.createElement('div');
+      slot.className = 'inicio-carta-slot ' + def.classe;
+      var img = document.createElement('img');
+      img.draggable = false;
+      img.alt = '';
+      img.src = def.id ? CARDS.images[def.id] : VERSO_CARTA_IMG;
+      img.style.animationDuration = (2.9 + (i % 5) * 0.45) + 's';
+      img.style.animationDelay = (-i * 0.7) + 's';
+      slot.appendChild(img);
+      maozinha.appendChild(slot);
+      return { el: slot, img: img, id: def.id };
+    });
+    $app.parentNode.insertBefore(caixa, $app);
+    ui.inicioCartas = {
+      el: caixa, slots: slots, timer: null, timers: [], ocupado: false
+    };
+    return ui.inicioCartas;
+  }
+  /* pausa a troca e devolve qualquer carta no meio do deslize ao
+     lugar (a tela está saindo/oculta, nada pula na frente dele) */
+  function pararTrocaCartasInicio() {
+    var c = ui.inicioCartas;
+    if (!c) return;
+    if (c.timer) clearTimeout(c.timer);
+    c.timer = null;
+    c.timers.forEach(clearTimeout);
+    c.timers = [];
+    c.ocupado = false;
+    c.slots.forEach(function (slot) {
+      slot.el.classList.remove('saindo');
+      slot.el.classList.remove('entrando-de');
+    });
+  }
+  function agendarTrocaCartasInicio() {
+    var c = ui.inicioCartas;
+    if (!c || c.timer || c.ocupado || movimentoReduzido() ||
+        document.hidden || c.el.classList.contains('oculta')) return;
+    c.timer = setTimeout(function () {
+      c.timer = null;
+      trocarCartaInicio();
+    }, 2600 + Math.random() * 1600);
+  }
+  function trocarCartaInicio() {
+    var c = ui.inicioCartas;
+    if (!c || c.ocupado || movimentoReduzido() || document.hidden ||
+        c.el.classList.contains('oculta')) return;
+    var frentes = c.slots.slice(1);
+    var slot = frentes[Math.floor(Math.random() * frentes.length)];
+    c.ocupado = true;
+    slot.el.classList.add('saindo'); /* sai pela direita, visível */
+    c.timers.push(setTimeout(function () {
+      /* instante com uma a menos; a nova nasce fora, à esquerda.
+         Ids 1–55: as 4 sereias (55–58) têm a mesma imagem, então
+         só a 55 entra no sorteio para não repetir a figura */
+      var visiveis = frentes.map(function (s2) { return s2.id; });
+      var nova;
+      do { nova = 1 + Math.floor(Math.random() * 55); }
+      while (visiveis.indexOf(nova) >= 0);
+      slot.id = nova;
+      slot.img.src = CARDS.images[nova];
+      slot.el.classList.remove('saindo');
+      slot.el.classList.add('entrando-de');
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          slot.el.classList.remove('entrando-de');
+          c.timers.push(setTimeout(function () {
+            c.ocupado = false;
+            agendarTrocaCartasInicio();
+          }, 1000));
+        });
+      });
+    }, 1500));
+  }
+  function mostrarCartasInicio() {
+    var c = ui.inicioCartas || criarCartasInicio();
+    c.el.classList.remove('oculta');
+    c.el.classList.toggle('pausada', document.hidden);
+    agendarTrocaCartasInicio();
+  }
+  function esconderCartasInicio() {
+    if (!ui.inicioCartas) return;
+    pararTrocaCartasInicio();
+    ui.inicioCartas.el.classList.add('oculta');
+  }
+  document.addEventListener('visibilitychange', function () {
+    var c = ui.inicioCartas;
+    if (!c || c.el.classList.contains('oculta')) return;
+    if (document.hidden) {
+      pararTrocaCartasInicio();
+      c.el.classList.add('pausada');
+    } else {
+      c.el.classList.remove('pausada');
+      agendarTrocaCartasInicio();
+    }
+  });
+
   /* v107/item 123: "Como jogar" e "Ver o vídeo" nas telas de antes
      da partida (inicial e sala) viraram desenho singelo + nome
      embaixo, lado a lado e centrados embaixo dos botões principais
@@ -4854,6 +4985,7 @@
   /* Quem lê o QR Code de convite cai direto aqui: só colocar o nome e
      entrar. Nada de "Entrar numa sala" nem ler QR Code de novo. */
   function renderInviteLanding() {
+    esconderCartasInicio();
     $app.className = 'app';
     var nomeSalvo = localStorage.getItem('ssp-nome') || '';
     var chips = chipsNomeHtml('nome-preset-entrar', nomeSalvo);
@@ -4893,6 +5025,7 @@
     atualizarBotaoConvite();
     atualizarBotaoPlacar();
     if (ui.pendingInvite) return renderInviteLanding();
+    mostrarCartasInicio();
     $app.className = 'app';
     var savedV18 = savedGameV18();
     var savedLegacy = savedV18 ? null : savedLegacyGame();
@@ -6226,6 +6359,7 @@
   }
 
   function renderLobby() {
+    esconderCartasInicio();
     $app.className = 'app';
     var view = ui.view;
     var disconnected = view.players.some(function (p) { return !p.connected; });
@@ -7974,6 +8108,7 @@
        se sobrepõe a ele. Na vez dele a expansão para antes de cobrir
        baralho/pilhas (teto abaixo), então pegar cartas continua
        funcionando sem encolher a mesa. */
+    esconderCartasInicio();
     $app.className = 'app app-jogo';
     var view = ui.view;
     var myTurn = view.currentId === view.youId && view.phase === 'playing';

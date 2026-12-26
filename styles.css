@@ -43,7 +43,7 @@
   --sombra: 0 2px 10px rgba(0, 0, 0, 0.45);
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; }
+html, body { margin: 0; padding: 0; overflow-x: clip; }
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background: var(--fundo);
@@ -1558,6 +1558,82 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 .regras-atalho:focus-visible {
   outline: 2px solid var(--dourado); outline-offset: 2px;
   border-radius: 10px;
+}
+
+/* v145/item 164: imagem do jogo antes do bloco na tela inicial
+   (opção 3 da prévia aprovada) — o verso dele + 3 frentes como
+   mãozinha, flutuando de leve e trocando sem parar: uma frente
+   sai deslizando pela direita, totalmente visível (sem
+   fade/fantasma), e outra diferente entra pela esquerda,
+   surgindo da borda. Altura contida (164px; 138px em tela
+   baixa) para não empurrar botões/ícones/rodapé para fora no
+   iPhone. O nó mora fora do .app (persistente); visível, o .app
+   logo abaixo aperta o respiro de cima para o conjunto ficar
+   como na prévia. Não recebe toque. */
+.inicio-cartas {
+  max-width: 640px; margin: 0.55rem auto 0; padding: 0 0.8rem;
+  height: 164px; display: flex; align-items: center;
+  justify-content: center; position: relative;
+  pointer-events: none;
+}
+.inicio-cartas.oculta { display: none; }
+.inicio-cartas:not(.oculta) + .app { padding-top: 0.55rem; }
+.inicio-maozinha {
+  position: relative; width: 292px; height: 158px; flex: none;
+}
+.inicio-carta-slot {
+  position: absolute;
+  transition: transform 0.95s cubic-bezier(0.45, 0.05, 0.35, 1);
+  will-change: transform;
+}
+.inicio-carta-slot img {
+  width: 100%; display: block; border-radius: 8px;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55); background: #fff;
+  animation: inicio-flutua 3.4s ease-in-out infinite alternate;
+}
+@keyframes inicio-flutua {
+  from { transform: translateY(-5px) rotate(-1.1deg); }
+  to { transform: translateY(5px) rotate(1.1deg); }
+}
+.inicio-carta-slot.verso {
+  left: 8px; top: 6px; width: 98px; z-index: 2;
+  --rot: -6deg; transform: rotate(-6deg);
+}
+.inicio-carta-slot.f1 {
+  left: 102px; top: 16px; width: 92px; z-index: 3;
+  --rot: 3deg; transform: rotate(3deg);
+}
+.inicio-carta-slot.f2 {
+  left: 158px; top: 6px; width: 92px; z-index: 4;
+  --rot: 9deg; transform: rotate(9deg);
+}
+.inicio-carta-slot.f3 {
+  left: 210px; top: 20px; width: 84px; z-index: 1;
+  --rot: 15deg; transform: rotate(15deg);
+}
+/* deslize de saída/entrada: distância garante passar da borda
+   também no iPad (65vw), sem sumir antes */
+.inicio-carta-slot.saindo {
+  transform: translateX(max(420px, 65vw))
+    rotate(calc(var(--rot) + 14deg)) !important;
+  z-index: 9 !important;
+}
+.inicio-carta-slot.entrando-de {
+  transition: none;
+  transform: translateX(min(-420px, -65vw))
+    rotate(calc(var(--rot) - 14deg)) !important;
+  z-index: 9 !important;
+}
+.inicio-cartas.pausada .inicio-carta-slot img {
+  animation-play-state: paused;
+}
+@media (max-height: 700px) {
+  .inicio-cartas { height: 138px; }
+  .inicio-maozinha { transform: scale(0.86); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .inicio-carta-slot img { animation: none; }
+  .inicio-carta-slot { transition: none; }
 }
 
 /* --- v30: placar com total separado e líder evidente ---
