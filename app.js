@@ -2038,7 +2038,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 140;
+  var VERSAO_ATUAL = 141;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -4400,7 +4400,7 @@
   /* Bloco do convite (sala e pop-up da mesa): primeiro o código da sala,
      com quem já entrou logo abaixo; o QR Code não aparece de cara — só
      quando ele toca em "Mostrar QR Code". Convite é só código ou
-     QR Code (v127). */
+     QR Code (v127), sem legenda explicativa (v141). */
   function inviteBlockHtml(opts) {
     opts = opts || {};
     var code = ui.relay && ui.relay.roomCode;
@@ -4411,13 +4411,8 @@
           '<button type="button" class="atualizar-codigo" ' +
           'data-action="atualizar-codigo" ' +
           'aria-label="Atualizar o código da sala" ' +
-          'title="Atualizar o código da sala">↻</button></div></div>' +
-          (opts.enxuto ? ''
-            : '<p class="legenda">Quem for jogar pode digitar esse código na ' +
-              'tela inicial do jogo ou ler o QR Code com a câmera do ' +
-              'dispositivo. O mesmo convite vale para todos os jogadores.</p>')
-        : '<p class="legenda">Quem for jogar lê o QR Code com a câmera do ' +
-          'dispositivo. O mesmo convite vale para todos os jogadores.</p>') +
+          'title="Atualizar o código da sala">↻</button></div></div>'
+        : '') +
       (opts.enxuto ? '' : joinedPlayersHtml()) +
       '<div class="convite-acoes">' +
       '<button class="botao secundario mostrar-qr" ' +
