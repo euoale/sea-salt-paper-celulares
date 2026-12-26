@@ -2339,7 +2339,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 152;
+  var VERSAO_ATUAL = 153;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -5347,7 +5347,16 @@
      oculta, os relógios e as animações pausam e retomam de onde
      pararam. Não recebe toque (pointer-events: none), fica
      abaixo do cabeçalho e dos modais; movimento reduzido, sem
-     espiadas nem caracol. Só interface. */
+     espiadas nem caracol. Só interface.
+     v153/item 172: espiadas e caracol só com o "Bônus extra"
+     LIGADO na inicial (a escolha guardada no aparelho vale ao
+     abrir). Desligado, nada aparece; desligar no meio faz sumir
+     o que estiver aparecendo (o caracolzinho vai desaparecendo
+     onde está, no meio do caminho) e nada volta enquanto
+     estiver desligado. Religar traz as espiadas de volta nos
+     tempos de sempre; o caracolzinho obedece ao tempo de tela
+     inicial — se os 20s já passaram, ele começa a atravessar
+     ao religar. */
   var ESPIADA_ICONES = [0, 1, 4, 5, 6]; /* sereia, tubarão,
     caranguejo, barco, peixe — índices em BONUS_EXTRA_CRITERIOS */
   var CARACOL_ICONE = 10; /* mais vezes em último */
@@ -5370,10 +5379,14 @@
       el: caixa, imgEspiada: imgEspiada, imgCaracol: imgCaracol,
       ativo: false, rodando: false,
       ultimoIcone: -1, ultimoLado: null,
-      espiando: false, animEspiada: null,
+      espiando: false, animEspiada: null, jaEspiou: false,
+      sumindoEspiada: false, sumindoCaracol: false,
       restanteEspiada: 2200, timerEspiada: null, armadoEspiadaEm: 0,
       caracolAndando: false, animCaracol: null,
-      restanteCaracol: 20000, timerCaracol: null, armadoCaracolEm: 0
+      restanteCaracol: 20000, timerCaracol: null, armadoCaracolEm: 0,
+      /* tempo acumulado na tela inicial (visível), ligue ou não o
+         bônus — é ele que manda no caracolzinho dos 20s */
+      tempoInicial: 0, inicialDesde: null, proximoCaracol: 20000
     };
     return ui.inicioEspiadas;
   }
@@ -5385,19 +5398,43 @@
       espiarInicio();
     }, Math.max(0, e.restanteEspiada));
   }
+  function tempoInicialAtual(e) {
+    return e.tempoInicial +
+      (e.inicialDesde !== null ? Date.now() - e.inicialDesde : 0);
+  }
+  function iniciarRelogioInicial(e) {
+    if (e.ativo && !document.hidden && e.inicialDesde === null) {
+      e.inicialDesde = Date.now();
+    }
+  }
+  function pararRelogioInicial(e) {
+    if (e.inicialDesde !== null) {
+      e.tempoInicial += Date.now() - e.inicialDesde;
+      e.inicialDesde = null;
+    }
+  }
   function armarTimerCaracol(e) {
     if (e.timerCaracol || e.caracolAndando) return;
+    /* espera o que falta para o tempo de inicial da próxima
+       travessia; se já passou (religou o bônus depois dos 20s),
+       começa já — só espera o fade de um desligar recente */
+    e.restanteCaracol = Math.max(0,
+      e.proximoCaracol - tempoInicialAtual(e));
+    if (e.sumindoCaracol) e.restanteCaracol =
+      Math.max(e.restanteCaracol, 500);
     e.armadoCaracolEm = Date.now();
     e.timerCaracol = setTimeout(function () {
       e.timerCaracol = null;
       caracolInicio();
-    }, Math.max(0, e.restanteCaracol));
+    }, e.restanteCaracol);
   }
   /* pausa relógios e animações no meio, guardando quanto falta
      de cada espera — retomar continua de onde parou */
-  function pausarEspiadasInicio() {
+  function pausarEspiadasInicio(pararRelogio) {
     var e = ui.inicioEspiadas;
-    if (!e || !e.rodando) return;
+    if (!e) return;
+    if (pararRelogio) pararRelogioInicial(e);
+    if (!e.rodando) return;
     e.rodando = false;
     var agora = Date.now();
     if (e.timerEspiada) {
@@ -5417,7 +5454,12 @@
   }
   function retomarEspiadasInicio() {
     var e = ui.inicioEspiadas;
-    if (!e || !e.ativo || e.rodando || document.hidden) return;
+    if (!e || !e.ativo || document.hidden) return;
+    iniciarRelogioInicial(e);
+    if (e.rodando) return;
+    /* v153/item 172: sem o Bônus extra ligado, nada aparece —
+       o tempo de inicial continua contando para o caracol */
+    if (!ui.bonusExtraCriar) return;
     if (movimentoReduzido()) { cancelarEspiadasInicio(); return; }
     e.rodando = true;
     if (e.animEspiada && e.espiando && e.animEspiada.play) {
@@ -5453,7 +5495,64 @@
     if (e.caracolAndando) {
       e.caracolAndando = false;
       e.imgCaracol.style.visibility = 'hidden';
-      e.restanteCaracol = 20000;
+      e.proximoCaracol = tempoInicialAtual(e) + 20000;
+    }
+  }
+  /* v153/item 172: desligou o Bônus extra — some o que estiver
+     aparecendo (fade onde está, inclusive o caracolzinho no meio
+     do caminho) e nada volta enquanto estiver desligado */
+  function sumirImgEspiada(e, img, anim, campo) {
+    if (!img.animate || movimentoReduzido()) {
+      if (anim) { anim.onfinish = null; if (anim.cancel) anim.cancel(); }
+      img.style.visibility = 'hidden';
+      img.style.opacity = '';
+      return;
+    }
+    e[campo] = true;
+    if (anim && anim.pause) anim.pause();
+    var fade = img.animate(
+      [{ opacity: 1 }, { opacity: 0 }],
+      { duration: 450, easing: 'ease-out', fill: 'forwards' });
+    fade.onfinish = function () {
+      e[campo] = false;
+      if (anim) { anim.onfinish = null; if (anim.cancel) anim.cancel(); }
+      fade.cancel();
+      img.style.visibility = 'hidden';
+      img.style.opacity = '';
+      /* religou durante o fade: retoma os tempos daqui */
+      if (e.ativo && e.rodando && ui.bonusExtraCriar) {
+        armarTimerEspiada(e);
+        armarTimerCaracol(e);
+      }
+    };
+  }
+  function atualizarEspiadasBonus() {
+    var e = ui.inicioEspiadas;
+    if (!e || !e.ativo) return;
+    if (ui.bonusExtraCriar) { retomarEspiadasInicio(); return; }
+    e.rodando = false;
+    if (e.timerEspiada) {
+      clearTimeout(e.timerEspiada);
+      e.timerEspiada = null;
+    }
+    if (e.timerCaracol) {
+      clearTimeout(e.timerCaracol);
+      e.timerCaracol = null;
+    }
+    e.restanteEspiada = e.jaEspiou ?
+      4500 + Math.random() * 6500 : 2200;
+    if (e.espiando) {
+      e.espiando = false;
+      var animE = e.animEspiada;
+      e.animEspiada = null;
+      sumirImgEspiada(e, e.imgEspiada, animE, 'sumindoEspiada');
+    }
+    if (e.caracolAndando) {
+      e.caracolAndando = false;
+      var animC = e.animCaracol;
+      e.animCaracol = null;
+      /* proximoCaracol fica vencido: religar recomeça a travessia */
+      sumirImgEspiada(e, e.imgCaracol, animC, 'sumindoCaracol');
     }
   }
   function mostrarEspiadasInicio() {
@@ -5466,18 +5565,20 @@
     var e = ui.inicioEspiadas;
     if (!e) return;
     e.ativo = false;
-    pausarEspiadasInicio();
+    pausarEspiadasInicio(true);
     e.el.classList.add('oculta');
   }
   function espiarInicio() {
     var e = ui.inicioEspiadas;
-    if (!e || !e.ativo || e.espiando) return;
+    if (!e || !e.ativo || e.espiando || e.sumindoEspiada ||
+        !ui.bonusExtraCriar) return;
     if (document.hidden || movimentoReduzido()) {
       e.restanteEspiada = 4500 + Math.random() * 6500;
       e.rodando = false;
       return;
     }
     e.espiando = true;
+    e.jaEspiou = true;
     var idx;
     do {
       idx = ESPIADA_ICONES[Math.floor(Math.random() *
@@ -5531,9 +5632,9 @@
   }
   function caracolInicio() {
     var e = ui.inicioEspiadas;
-    if (!e || !e.ativo || e.caracolAndando) return;
+    if (!e || !e.ativo || e.caracolAndando || e.sumindoCaracol ||
+        !ui.bonusExtraCriar) return;
     if (document.hidden || movimentoReduzido()) {
-      e.restanteCaracol = 20000;
       e.rodando = false;
       return;
     }
@@ -5544,7 +5645,7 @@
       img.style.visibility = 'hidden';
       e.caracolAndando = false;
       e.animCaracol = null;
-      e.restanteCaracol = 20000;
+      e.proximoCaracol = tempoInicialAtual(e) + 20000;
       if (e.rodando) armarTimerCaracol(e);
     }
     if (!img.animate) { fimCaracol(); return; }
@@ -5568,7 +5669,7 @@
   document.addEventListener('visibilitychange', function () {
     var e = ui.inicioEspiadas;
     if (!e || !e.ativo) return;
-    if (document.hidden) pausarEspiadasInicio();
+    if (document.hidden) pausarEspiadasInicio(true);
     else retomarEspiadasInicio();
   });
 
@@ -15749,6 +15850,8 @@
           opcaoBonus.setAttribute('aria-checked',
             ui.bonusExtraCriar ? 'true' : 'false');
         }
+        /* v153/item 172: espiadas/caracol só com o bônus ligado */
+        atualizarEspiadasBonus();
         break;
       }
       case 'nome-preset-entrar': {
