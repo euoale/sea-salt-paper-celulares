@@ -378,14 +378,15 @@
       cards: [cardId == null ? null : cardId]
     };
   }
-  /* Descarte ainda não finalizado (v96, item 111; v114, item 131):
-     quem comprou 2 e descartou 1 já pôs a carta na pilha no estado,
-     mas ela só aparece na pilha — para TODOS, inclusive quem
-     descartou — quando a jogada termina (contagem de 3s zera,
-     Finalizar, declarar, barco = vez nova). A janela é o próprio
-     lastDraw da compra: ele vive até o fim da vez; baixar
-     dupla/efeito o "sela" (sealed: não dá mais para trocar a
-     escolha, mas o descarte segue escondido até finalizar). */
+  /* Descarte ainda não finalizado (v96, item 111; v146, item 165 —
+     reverte o escondido-para-todos da v114): quem comprou 2 e
+     descartou 1 já pôs a carta na pilha no estado e a vê na pilha
+     na hora; para os OUTROS ela só aparece quando a jogada termina
+     (contagem de 3s zera, Finalizar, declarar, barco = vez nova).
+     A janela é o próprio lastDraw da compra: ele vive até o fim da
+     vez; baixar dupla/efeito o "sela" (sealed: não dá mais para
+     trocar a escolha, mas o descarte segue escondido dos outros
+     até finalizar). */
   function pendingDiscard(state) {
     var ld = state.lastDraw;
     if (state.phase !== 'playing' || state.turnPhase !== 'action' || !ld ||
@@ -396,7 +397,7 @@
     return ld;
   }
   /* Baixar dupla/efeito sela a escolha (sem trocar mais), mas não
-     finaliza a jogada: o descarte continua escondido de todos. */
+     finaliza a jogada: o descarte continua escondido dos outros. */
   function sealLastDraw(state) {
     if (state.lastDraw && state.lastDraw.kind === 'deck') {
       state.lastDraw.sealed = true;
@@ -999,7 +1000,7 @@
         if ((t0 === 'tubarao' && t1 === 'nadador') ||
             (t0 === 'nadador' && t1 === 'tubarao')) kind = 'tubarao';
         if (!kind) return err('Essas duas cartas não formam uma dupla.');
-        sealLastDraw(state); // v96: descarte segue escondido até finalizar
+        sealLastDraw(state); // v96/v146: descarte escondido dos outros até finalizar
         clearLastJoinedIf(player, cards); // baixada não fica marcada
         cards.forEach(function (id) {
           player.hand.splice(player.hand.indexOf(id), 1);
@@ -1312,11 +1313,11 @@
     /* salva antiga guardava a carta pega com caranguejos na faixinha;
        ela é escondida e não aparece para ninguém */
     if (/^pegou uma carta do descarte/.test(ra.lines[i])) card = null;
-    /* v96/v114: descarte ainda não finalizado não aparece na
-       faixinha de ninguém (nem miniatura), nem de quem descartou.
+    /* v96/v146: descarte ainda não finalizado só aparece na
+       faixinha de quem descartou; para os outros, sem miniatura.
        Ao finalizar, a mesma entrada passa a mostrar a carta. */
     var pend = pendingDiscard(state);
-    if (pend && card === pend.discardedId) {
+    if (pend && card === pend.discardedId && viewerId !== pend.playerId) {
       card = null;
     }
     return {
@@ -1612,12 +1613,14 @@
     var me = findPlayer(state, playerId);
     var assigned = assignedPlayerColors(state);
     var current = state.players[state.current];
-    /* v96/v114: para todo mundo, inclusive quem descartou, a pilha
-       continua como estava até a jogada terminar (topo anterior, ou
-       vazia se estava vazia, com a contagem correspondente) */
+    /* v96/v146: quem descartou vê a carta na pilha na hora; para os
+       outros, a pilha continua como estava até a jogada terminar
+       (topo anterior, ou vazia se estava vazia, com a contagem
+       correspondente) — vale para topo, contagem, toque longo e
+       painel do caranguejo, que leem desta visão */
     var pendDesc = pendingDiscard(state);
     var discardsView = [state.discards[0].slice(), state.discards[1].slice()];
-    if (pendDesc) {
+    if (pendDesc && playerId !== pendDesc.playerId) {
       var pilhaView = discardsView[pendDesc.pile];
       var idxDesc = pilhaView.lastIndexOf(pendDesc.discardedId);
       if (idxDesc !== -1) pilhaView.splice(idxDesc, 1);
@@ -2038,7 +2041,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 145;
+  var VERSAO_ATUAL = 146;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -8322,9 +8325,8 @@
       var mirar = keepPhase && !compraDescendo &&
         ui.keepChoice == null && !proibida;
       var mirando = mirar && ui.descartarPilha === pile;
-      /* v114: a carta descartada ainda não aparece na pilha (nem
-         para quem descartou); tocar na pilha onde ela vai cair —
-         topo anterior ou vazia — continua reabrindo a escolha */
+      /* v146: quem descartou já vê a carta na pilha; tocar nela
+         continua reabrindo a escolha dentro dos 3s */
       var topoTroca = !!(view.canRedoKeep &&
         view.canRedoKeep.pile === pile);
       html += '<div class="pilha pilha-zona' + (proibida ? ' proibida' : '') +

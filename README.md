@@ -83,7 +83,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **145**; quem estiver numa versão antiga
+   é a **146**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -350,19 +350,19 @@ cifrado. Precisa de **internet nos dispositivos**.
   Abrir/fechar o painel ou cancelar uma seleção conta como ação e
   reinicia a espera (no painel, o texto vira “Toque ou arraste a
   carta para a sua mão”); escolher a carta encerra os lembretes.
-- **O descarte só aparece quando a jogada termina** (versão 96;
-  desde a 114, nem para quem descartou): enquanto a contagem de
-  3 segundos corre — e na espera dos 7+ ou de um efeito — a pilha
-  na tela de todo mundo, inclusive de quem descartou, continua
-  como estava (topo anterior, ou vazia se estava vazia, com a
-  contagem correspondente) e a faixinha não mostra a carta
-  descartada para ninguém. Desfazer/trocar a escolha nessa janela
-  continua possível (toque na tela, botão “Trocar a escolha” ou
-  toque na pilha onde ela vai cair) sem mostrar nada para ninguém;
-  segurar a pilha amplia só o topo anterior. Ao finalizar
-  (contagem zera, “Continuar a rodada”, encerrar/pedir mais uma vez
-  de cada ou vez nova dos barcos), a carta aparece na pilha para
-  todos.
+- **O descarte aparece na hora só para quem descartou** (versão 96;
+  a 114 escondia de todos e a 146 voltou atrás): enquanto a contagem
+  de 3 segundos corre — e na espera dos 7+ ou de um efeito — quem
+  descartou já vê a carta na pilha (e a miniatura na faixinha), mas
+  na tela dos outros a pilha continua como estava (topo anterior, ou
+  vazia se estava vazia, com a contagem correspondente) e a faixinha
+  não mostra a carta descartada. Desfazer/trocar a escolha nessa
+  janela continua possível (toque na tela, botão “Trocar a escolha”
+  ou toque na pilha onde ela caiu) sem mostrar nada para os outros;
+  segurar a pilha amplia, para os outros, só o topo anterior. Ao
+  finalizar (contagem zera, “Continuar a rodada”, encerrar/pedir mais
+  uma vez de cada ou vez nova dos barcos), a carta aparece na pilha
+  para todos.
 - **Fim de rodada com som e borda piscando** (versão 97): quando a
   rodada termina — encerrada na hora, aposta resolvida, 4 sereias ou
   baralho acabado — toca um som próprio de fim de rodada (três
