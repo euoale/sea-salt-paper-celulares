@@ -341,6 +341,7 @@
       ultimaChance: null, // {bettorId, remaining:[playerIds]}
       log: [], history: [], roundResult: null,
       recentActions: null, // {playerId, lines:[última ação], cards:[carta pública dela]}
+      recentPublicActions: null, // última ação já fechada, a que os outros veem na faixinha
       winnerId: null, tie: false,
       rngState: palavras[0], rngExtra: [palavras[1], palavras[2], palavras[3]]
     };
@@ -364,9 +365,15 @@
   /* Faixinha da última ação: uma única entrada, sempre substituída pela
      ação mais recente do último jogador a agir. Não acumula ações da mesma
      vez — ao refazer a escolha da compra, por exemplo, o descarte anterior
-     sai da faixinha em vez de ficar ao lado do novo. Fica visível enquanto
-     o próximo joga e troca quando ele faz a primeira ação.
-     Linha curta e pública: nunca revela carta comprada/roubada.
+     sai da faixinha em vez de ficar ao lado do novo.
+     v148/item 167: enquanto a jogada não fecha (contagem de 3s, espera
+     de decisão/dupla, efeito pendente), só quem jogou vê a própria ação
+     na faixinha; os outros continuam vendo a última ação já fechada
+     (recentPublicActions) — nada da jogada em andamento vaza, nem texto
+     nem miniatura, e desfazer/trocar nunca aparece para eles. Ao fechar
+     (contagem zera/finaliza, declarar, vez nova dos barcos, fim de
+     rodada/partida), publishRecent torna a ação a visível para todos.
+     Linha curta: nunca revela carta comprada/roubada.
      cards[0] guarda o(s) id(s) da carta pública dessa ação (descarte
      visível, topo pego da pilha, dupla baixada) para a miniatura na
      faixinha; carta escondida (comprada e mantida, roubada, pega com
@@ -376,6 +383,19 @@
       playerId: player.id,
       lines: [line],
       cards: [cardId == null ? null : cardId]
+    };
+  }
+  /* A jogada fechou: a ação mais recente passa a ser a que todos veem
+     na faixinha (cópia, para a próxima ação não mexer nela). */
+  function publishRecent(state) {
+    var ra = state.recentActions;
+    if (!ra) return;
+    state.recentPublicActions = {
+      playerId: ra.playerId,
+      lines: (ra.lines || []).slice(),
+      cards: (ra.cards || []).map(function (c) {
+        return Array.isArray(c) ? c.slice() : c;
+      })
     };
   }
   /* Descarte ainda não finalizado (v96, item 111; v146, item 165 —
@@ -464,6 +484,7 @@
     state.deck = ids;
     state.current = firstIndex;
     state.recentActions = null;
+    state.recentPublicActions = null;
     state.ultimaChance = null;
     state.roundResult = null;
     state.phase = 'playing';
@@ -550,6 +571,7 @@
     state.pendingEffect = null;
     state.pendingDraw = [];
     state.lastDraw = null;
+    publishRecent(state); // rodada fechou: a ação aparece p/ todos
     var reached = state.players.some(function (p) { return p.total >= state.target; });
     if (reached) {
       var vencedor = vencedorPorPlacar(state);
@@ -582,6 +604,7 @@
       betWon: null, bettorId: null
     };
     recent(state, player, 'juntou as 4 sereias e venceu!');
+    publishRecent(state);
     log(state, player.name + ' juntou as 4 sereias e venceu a partida na hora!');
     return true;
   }
@@ -633,6 +656,7 @@
     if (player.extraTurns > 0) {
       player.extraTurns--;
       recent(state, player, 'joga de novo (barcos)');
+      publishRecent(state);
       log(state, player.name + ' joga de novo (dupla de barcos).');
       startTurn(state);
       return;
@@ -645,10 +669,12 @@
         resolveUltimaChance(state);
         return;
       }
+      publishRecent(state);
       state.current = playerIndex(state, state.ultimaChance.remaining[0]);
       startTurn(state);
       return;
     }
+    publishRecent(state);
     state.current = (state.current + 1) % state.players.length;
     startTurn(state);
   }
@@ -811,6 +837,7 @@
         state.tie = vencedorFim.tie;
         state.winnerId = state.tie ? null : vencedorFim.best.id;
         recent(state, player, 'encerrou a partida no placar');
+        publishRecent(state);
         log(state, player.name + ' encerrou a partida no placar. ' +
           (state.tie ? 'Empate!'
             : findPlayer(state, vencedorFim.best.id).name + ' venceu!'));
@@ -828,6 +855,7 @@
         state.lastDraw = null;
         state.history = []; state.roundResult = null; state.round = 1;
         state.recentActions = null;
+        state.recentPublicActions = null;
         state.winnerId = null; state.tie = false; state.phase = 'lobby';
         log(state, 'Nova partida: todos de volta à sala.');
         return OK;
@@ -1014,6 +1042,7 @@
              ele só sai dela quando finalizar essa vez extra. */
           recent(state, player, 'baixou dupla de barcos e joga de novo',
             cards.slice());
+          publishRecent(state); // vez nova: a jogada anterior fechou
           log(state, player.name + ' baixou dupla de barcos e joga de novo.');
           startTurn(state);
         } else if (kind === 'peixe') {
@@ -1209,6 +1238,7 @@
           state.ultimaChance = { bettorId: player.id, remaining: order };
           recent(state, player, 'pediu mais uma vez de cada com ' + pts +
             ' pontos!');
+          publishRecent(state);
           log(state, player.name + ' pediu mais uma vez de cada com ' + pts +
             ' pontos! Cada outro jogador tem uma última vez.');
           state.current = playerIndex(state, order[0]);
@@ -1306,7 +1336,15 @@
      de versão anterior pode trazer várias ações acumuladas; as antigas são
      resíduo e não aparecem (nem a miniatura delas). */
   function latestRecent(state, assigned, viewerId) {
-    var ra = state.recentActions;
+    /* v148/item 167: quem jogou vê a própria ação na hora; quem não é
+       o ator continua vendo a última ação já fechada até a jogada
+       fechar. Estado antigo sem o campo (não sanitizado) cai no
+       comportamento anterior; salva/snapshot passa por sanitizeState,
+       que cria o campo sem vazar jogada em andamento. */
+    var atual = state.recentActions;
+    var publica = ('recentPublicActions' in state)
+      ? state.recentPublicActions : atual;
+    var ra = (atual && atual.playerId === viewerId) ? atual : publica;
     if (!ra || !Array.isArray(ra.lines) || !ra.lines.length) return null;
     var i = ra.lines.length - 1;
     var card = Array.isArray(ra.cards) ? ra.cards[i] : null;
@@ -1314,7 +1352,8 @@
        ela é escondida e não aparece para ninguém */
     if (/^pegou uma carta do descarte/.test(ra.lines[i])) card = null;
     /* v96/v146: descarte ainda não finalizado só aparece na
-       faixinha de quem descartou; para os outros, sem miniatura.
+       faixinha de quem descartou; para os outros, sem miniatura
+       (desde a v148 eles nem veem a linha: veem a ação anterior).
        Ao finalizar, a mesma entrada passa a mostrar a carta. */
     var pend = pendingDiscard(state);
     if (pend && card === pend.discardedId && viewerId !== pend.playerId) {
@@ -2041,27 +2080,38 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 147;
+  var VERSAO_ATUAL = 148;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
     var copy = cloneJson(state);
     if (typeof copy.seq !== 'number') copy.seq = 0;
     if (!Array.isArray(copy.history)) copy.history = [];
-    if (copy.recentActions &&
-        (!Array.isArray(copy.recentActions.lines) ||
-         !copy.recentActions.lines.length)) {
-      copy.recentActions = null;
-    } else if (copy.recentActions) {
-      /* salva/snapshot antigo pode ter ações acumuladas na faixinha:
-         fica só a última, com a carta pública dela (se houver) */
-      var ultima = copy.recentActions.lines.length - 1;
-      var cartaUltima = Array.isArray(copy.recentActions.cards)
-        ? copy.recentActions.cards[ultima] : null;
-      if (/^pegou uma carta do descarte/.test(
-          copy.recentActions.lines[ultima])) cartaUltima = null;
-      copy.recentActions.lines = [copy.recentActions.lines[ultima]];
-      copy.recentActions.cards = [cartaUltima == null ? null : cartaUltima];
+    /* salva/snapshot antigo pode ter ações acumuladas na faixinha:
+       fica só a última, com a carta pública dela (se houver) */
+    var normalizarRecente = function (ra) {
+      if (!ra || !Array.isArray(ra.lines) || !ra.lines.length) return null;
+      var ultima = ra.lines.length - 1;
+      var cartaUltima = Array.isArray(ra.cards) ? ra.cards[ultima] : null;
+      if (/^pegou uma carta do descarte/.test(ra.lines[ultima])) {
+        cartaUltima = null;
+      }
+      ra.lines = [ra.lines[ultima]];
+      ra.cards = [cartaUltima == null ? null : cartaUltima];
+      return ra;
+    };
+    var tinhaPublica = Object.prototype.hasOwnProperty.call(
+      copy, 'recentPublicActions');
+    copy.recentActions = normalizarRecente(copy.recentActions);
+    copy.recentPublicActions = normalizarRecente(copy.recentPublicActions);
+    if (!tinhaPublica && copy.recentActions && !copy.pendingEffect &&
+        (copy.phase !== 'playing' || !copy.players[copy.current] ||
+         copy.recentActions.playerId !== copy.players[copy.current].id)) {
+      /* salva anterior à v148 com a jogada já fechada (rodada/partida
+         encerrada ou vez já passada): a ação dela é a pública. No meio
+         de uma jogada, fica null — os outros não veem nada dela até
+         fechar, em vez de vazar a ação em andamento. */
+      copy.recentPublicActions = cloneJson(copy.recentActions);
     }
     copy.players.forEach(function (p) {
       delete p.isHost; delete p.connected; delete p.guestToken;

@@ -83,7 +83,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **147**; quem estiver numa versão antiga
+   é a **148**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -356,7 +356,8 @@ cifrado. Precisa de **internet nos dispositivos**.
   descartou já vê a carta na pilha (e a miniatura na faixinha), mas
   na tela dos outros a pilha continua como estava (topo anterior, ou
   vazia se estava vazia, com a contagem correspondente) e a faixinha
-  não mostra a carta descartada. Desfazer/trocar a escolha nessa
+  continua mostrando a ação anterior (versão 148: a ação do
+  adversário só entra na faixinha depois que a jogada dele fecha). Desfazer/trocar a escolha nessa
   janela continua possível (toque na tela, botão “Trocar a escolha”
   ou toque na pilha onde ela caiu) sem mostrar nada para os outros;
   segurar a pilha amplia, para os outros, só o topo anterior. Ao
@@ -482,13 +483,16 @@ cifrado. Precisa de **internet nos dispositivos**.
   mesa.
 - **Última ação:** sem o “Registro” grande — uma faixinha perto do topo
   mostra uma única entrada, referente só à ação mais recente do último
-  jogador (ex.: “Luciane: descartou na pilha 2”), até a próxima ação
-  substituí-la. Quando a carta dessa ação foi pública (descartada, topo
-  pego da pilha, dupla baixada), a **miniatura** dela aparece na faixinha;
-  tocando, ela amplia mostrando qual carta foi e o que aconteceu. Ao
-  trocar a escolha da compra, o descarte anterior sai da faixinha na
-  hora e só o novo descarte aparece. Carta comprada e mantida, roubada
-  ou pega com caranguejos nunca aparece.
+  jogador (ex.: “Luciane: descartou na pilha 2”). Quem jogou vê a
+  própria ação na hora; para os outros, ela só entra na faixinha
+  **depois que a jogada fecha** (contagem de 3 segundos termina,
+  finalizar, declarar, vez nova dos barcos ou fim de rodada/partida)
+  — enquanto isso, eles continuam vendo a ação anterior, e desfazer
+  ou trocar a escolha nunca aparece para eles (versão 148). Quando a
+  carta dessa ação foi pública (descartada, topo pego da pilha, dupla
+  baixada), a **miniatura** dela aparece na faixinha; tocando, ela
+  amplia mostrando qual carta foi e o que aconteceu. Carta comprada
+  e mantida, roubada ou pega com caranguejos nunca aparece.
 - **“Mais uma vez de cada” pedido (versão 134):** um aviso passageiro em
   cima — “NOME decidiu que esta será a última rodada”, com o nome na cor de
   quem apertou, direto sobre o fundo do aviso, sem fundinho atrás dele
