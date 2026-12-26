@@ -83,7 +83,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **146**; quem estiver numa versão antiga
+   é a **147**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -515,8 +515,9 @@ cifrado. Precisa de **internet nos dispositivos**.
   teve bônus não ganha tracejado. O placar abre durante toda a
   partida e no fim dele fica o botão **Encerrar partida** (versão
   118): qualquer jogador encerra mesmo sem atingir a meta e sem
-  outra rodada, com confirmação em dois toques no próprio botão
-  (“Confirmar encerramento?” por 5s); vale o placar das rodadas
+  outra rodada; a confirmação aparece no meio da tela com o fundo
+  borrado atrás (versão 147), com **Encerrar** e **Voltar** (tocar
+  fora também volta, sem encerrar); vale o placar das rodadas
   encerradas (rodada em andamento não pontua) e todos vão ao pódio.
 - **Pódio em tela cheia (versão 123):** ao terminar a partida (meta
   atingida, 4 sereias) ou encerrar pelo botão, o pódio aparece na

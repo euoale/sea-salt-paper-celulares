@@ -2041,7 +2041,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 146;
+  var VERSAO_ATUAL = 147;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -2439,11 +2439,9 @@
     /* placar por rodada escondido por padrão; botão "Placar" mostra/esconde
        (só interface, não replicado nem guardado) */
     placarAberto: false,
-    /* v118/item 136: "Encerrar partida" no placar pede confirmação em
-       dois toques no próprio botão — armado até este instante (só
-       interface); segundo toque dentro do prazo encerra */
-    encerrarPartidaArmadoAte: 0,
-    encerrarPartidaTimer: null,
+    /* v147/item 166: confirmação de "Encerrar partida" aberta no
+       meio da tela, com o fundo borrado (só interface) */
+    confirmarEncerrarAberto: false,
     /* pilha escolhida para consultar no efeito caranguejo (só interface,
        não replicado): só ela abre inteira; a outra continua só com o
        topo visível, como manda a regra */
@@ -3369,6 +3367,12 @@
     $modal.classList.toggle('modal-regras', classeExtra === 'modal-regras');
     /* v124/item 142: vídeo em tela cheia (sem caixa nem respiro) */
     $modal.classList.toggle('modal-video', classeExtra === 'modal-video');
+    /* v147/item 166: confirmação de encerrar com fundo borrado */
+    $modal.classList.toggle('modal-confirmar-encerrar',
+      classeExtra === 'modal-confirmar-encerrar');
+    if (classeExtra !== 'modal-confirmar-encerrar') {
+      ui.confirmarEncerrarAberto = false;
+    }
     $modal.classList.add('aberto');
   }
   function closeModal() {
@@ -3386,6 +3390,8 @@
     $modal.classList.remove('modal-centralizado');
     $modal.classList.remove('modal-regras');
     $modal.classList.remove('modal-video');
+    $modal.classList.remove('modal-confirmar-encerrar');
+    ui.confirmarEncerrarAberto = false;
     clearTimeout(ui.videoFeedbackTimer);
     clearTimeout(ui.videoCapituloTimer);
     clearTimeout(ui.videoToqueTimer);
@@ -3679,13 +3685,24 @@
     if (ui.view) render();
     maybeOpenRoubo();
   }
-  /* v118/item 136: desarma a confirmação de encerrar a partida */
-  function desarmarEncerrarPartida() {
-    ui.encerrarPartidaArmadoAte = 0;
-    if (ui.encerrarPartidaTimer) {
-      clearTimeout(ui.encerrarPartidaTimer);
-      ui.encerrarPartidaTimer = null;
-    }
+  /* v147/item 166: confirmação de encerrar a partida no meio da
+     tela, fundo borrado atrás (como o pódio) — substitui os dois
+     toques no próprio botão do placar (v118). Abrir/fechar não
+     mexe na contagem da vez nem no estado: o modal mora fora do
+     $app e a contagem segue correndo atrás dele. Tocar fora ou em
+     "Voltar" fecha sem encerrar (clique no véu já fecha o modal). */
+  function confirmarEncerrarPartida() {
+    ui.confirmarEncerrarAberto = true;
+    openModal('<div class="confirmar-encerrar">' +
+      '<h2>Encerrar a partida?</h2>' +
+      '<p class="legenda">Vale o placar atual. A rodada em ' +
+      'andamento não pontua.</p>' +
+      '<div class="acoes">' +
+      '<button class="botao secundario" ' +
+      'data-action="fechar-modal">Voltar</button>' +
+      '<button class="botao alerta" ' +
+      'data-action="confirmar-encerrar-partida">Encerrar</button>' +
+      '</div></div>', false, true, 'modal-confirmar-encerrar');
   }
   function doAction(action) {
     if (!ui.peer || !ui.peer.state || !ui.peer.joined) {
@@ -4796,6 +4813,13 @@
   });
 
   function render() {
+    /* v147/item 166: partida acabou por outro caminho com a
+       confirmação aberta — ela sai de cena (o pódio assume) */
+    if (ui.confirmarEncerrarAberto &&
+        (!ui.view || (ui.view.phase !== 'playing' &&
+          ui.view.phase !== 'roundEnd'))) {
+      closeModal();
+    }
     atualizarBolinhaStatus();
     atualizarBotaoConvite();
     atualizarBotaoPlacar();
@@ -8794,17 +8818,14 @@
         (view.history.length
           ? ' Toque numa rodada para rever o resumo de cada jogador.' : '') +
         '</p>' +
-        /* v118/item 136: encerrar a partida aqui mesmo, sem atingir a
-           meta e sem outra rodada — qualquer jogador, com confirmação
-           em dois toques no próprio botão */
+        /* v118/item 136 + v147/item 166: encerrar a partida aqui
+           mesmo, sem atingir a meta e sem outra rodada — qualquer
+           jogador; a confirmação abre no meio da tela, fundo
+           borrado atrás */
         (view.phase === 'playing' || view.phase === 'roundEnd'
           ? '<div class="placar-encerrar">' +
-            (Date.now() < ui.encerrarPartidaArmadoAte
-              ? '<button class="botao alerta confirmando" ' +
-                'data-action="encerrar-partida">Confirmar ' +
-                'encerramento?</button>'
-              : '<button class="botao alerta" ' +
-                'data-action="encerrar-partida">Encerrar partida</button>') +
+            '<button class="botao alerta" ' +
+            'data-action="encerrar-partida">Encerrar partida</button>' +
             '</div>'
           : '') +
         '</section></div>';
@@ -11972,6 +11993,11 @@
         ev.target.closest('.mao-alca, #titulo-botao, #titulo-popup, ' +
           '.jogadores-botao, .jogadores-popup, .roubo-aviso, ' +
           '.video-jogador')) return;
+    /* v147/item 166: com a confirmação de encerrar aberta, tocar
+       nela (botões, cartão ou véu para voltar) não desfaz nem
+       cancela a contagem da vez atrás dela */
+    if (ui.confirmarEncerrarAberto && ev.target.closest &&
+        ev.target.closest('#modal')) return;
     var botaoReal = ev.target.closest
       ? ev.target.closest('button, a, input, select, textarea, ' +
           '[data-action]')
@@ -12399,28 +12425,23 @@
       }
       case 'alternar-placar':
         ui.placarAberto = !ui.placarAberto;
-        if (!ui.placarAberto) desarmarEncerrarPartida();
         render();
         break;
       case 'encerrar-partida': {
-        /* v118/item 136: dois toques no próprio botão — o primeiro
-           arma por 5s ("Confirmar encerramento?"), o segundo encerra
-           para todos (pódio pelo placar atual) */
+        /* v147/item 166: abre a confirmação no meio da tela, fundo
+           borrado — sem tocar na contagem da vez nem no estado */
         if (!ui.view || (ui.view.phase !== 'playing' &&
             ui.view.phase !== 'roundEnd')) break;
-        if (Date.now() < ui.encerrarPartidaArmadoAte) {
-          desarmarEncerrarPartida();
-          doAction({ type: 'endMatch' });
-        } else {
-          ui.encerrarPartidaArmadoAte = Date.now() + 5000;
-          clearTimeout(ui.encerrarPartidaTimer);
-          ui.encerrarPartidaTimer = setTimeout(function () {
-            ui.encerrarPartidaArmadoAte = 0;
-            ui.encerrarPartidaTimer = null;
-            render();
-          }, 5100);
-          render();
-        }
+        confirmarEncerrarPartida();
+        break;
+      }
+      case 'confirmar-encerrar-partida': {
+        /* confirmou: fecha e encerra para todos (revelação/pódio
+           pelo placar atual, como antes) */
+        var podeEncerrar = ui.view &&
+          (ui.view.phase === 'playing' || ui.view.phase === 'roundEnd');
+        closeModal();
+        if (podeEncerrar) doAction({ type: 'endMatch' });
         break;
       }
       case 'ver-rodada':

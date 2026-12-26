@@ -1641,20 +1641,33 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
    linha Total embaixo da tabela), sem parênteses; quem está ganhando
    tem coroa, selo e destaque dourado + a cor dele. */
 /* v118/item 136: encerrar a partida no placar — botão de alerta no
-   fim do cartão; armado (primeiro toque), contorno forte pulsante
-   pedindo o segundo toque de confirmação */
+   fim do cartão */
 .placar-encerrar { margin-top: 0.4rem; }
 .placar-encerrar .botao { width: 100%; margin-top: 0; }
-.placar-encerrar .botao.confirmando {
-  outline: 3px solid var(--alerta); outline-offset: 2px;
-  animation: encerrar-pulsa 0.9s ease-in-out infinite;
+/* v147/item 166: confirmação de encerrar no meio da tela, fundo
+   borrado e escurecido atrás (mesmo véu do pódio, v123); cartão
+   central sucinto entrando suave. Tocar fora volta sem encerrar. */
+.modal.modal-confirmar-encerrar {
+  background: radial-gradient(120% 90% at 50% 42%,
+    rgba(8, 31, 56, 0.25), rgba(3, 14, 26, 0.72));
+  -webkit-backdrop-filter: blur(9px) brightness(0.55) saturate(0.85);
+  backdrop-filter: blur(9px) brightness(0.55) saturate(0.85);
 }
-@keyframes encerrar-pulsa {
-  0%, 100% { filter: brightness(1); }
-  50% { filter: brightness(1.18); }
+.modal-confirmar-encerrar .modal-caixa {
+  max-width: 380px; text-align: center;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+  animation: confirmar-encerrar-entra 0.22s ease-out;
 }
+@keyframes confirmar-encerrar-entra {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+.confirmar-encerrar h2 { margin: 0.2rem 0 0.4rem; }
+.confirmar-encerrar .legenda { margin: 0 0 0.4rem; }
+.confirmar-encerrar .acoes { margin-top: 0.8rem; }
+.confirmar-encerrar .acoes .botao { flex: 1 1 0; }
 @media (prefers-reduced-motion: reduce) {
-  .placar-encerrar .botao.confirmando { animation: none; }
+  .modal-confirmar-encerrar .modal-caixa { animation: none; }
 }
 /* v118/item 135: meta da partida escrita no topo do placar (e no
    resumo da rodada/fim da partida). v122/item 140: cor neutra do
