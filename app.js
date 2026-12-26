@@ -1406,6 +1406,205 @@
     return rows;
   }
 
+  /* Revelação do vencedor antes do pódio (v140/item 159, prévia
+     aprovada): os pontos de todos giram rodada a rodada até o
+     acumulado de cada uma, com a coroinha sobre a última letra de
+     quem lidera; na rodada final o suspense para do último para o
+     primeiro. Estas funções puras montam os dados e o roteiro de
+     tempos a partir da visão (players/history/winnerId/tie), para
+     poder testar sem tela. */
+  function revelacaoDados(view) {
+    var players = (view && view.players) || [];
+    var history = (view && view.history) || [];
+    var reason = view && view.roundResult ? view.roundResult.reason : null;
+    /* rodadas da revelação = rodadas do histórico; 4 sereias encerram
+       a rodada em andamento sem pontuar: ela entra como rodada final
+       com os totais como estão. Sem histórico (encerrar na 1ª rodada
+       ou sereias nela), uma rodada final só, com os totais atuais. */
+    var rodadas = history.map(function (h, i) {
+      return { numero: h.round || i + 1, scores: h.scores || [] };
+    });
+    if (reason === 'sereias' || !rodadas.length) {
+      rodadas.push({
+        numero: (view && view.round) ||
+          (rodadas.length ? rodadas[rodadas.length - 1].numero + 1 : 1),
+        scores: players.map(function (p) {
+          return { playerId: p.id, total: p.total || 0 };
+        })
+      });
+    }
+    var rows = podioPartida(view);
+    var porId = {};
+    rows.forEach(function (r) { porId[r.id] = r; });
+    var jogadores = players.map(function (p) {
+      var acumulados = [], ultimo = 0;
+      rodadas.forEach(function (r) {
+        var sc = r.scores.filter(function (x) {
+          return x.playerId === p.id;
+        })[0];
+        if (sc && typeof sc.total === 'number') ultimo = sc.total;
+        acumulados.push(ultimo);
+      });
+      var row = porId[p.id] || {};
+      return { id: p.id, name: p.name, color: p.color,
+        acumulados: acumulados, total: acumulados[acumulados.length - 1],
+        posicao: row.posicao || null, slot: row.slot || 'linha' };
+    });
+    /* na tela, ordem alfabética (a chegada é de baixo para cima) */
+    jogadores.sort(function (a, b) {
+      return String(a.name).localeCompare(String(b.name), 'pt-BR');
+    });
+    /* líder de cada rodada para a coroinha: maior acumulado; no
+       empate, a coroa fica com quem já a tinha (se estiver entre os
+       empatados) ou nasce no primeiro empatado em ordem alfabética */
+    var lideres = [], liderAnterior = null;
+    rodadas.forEach(function (r, i) {
+      var maior = null;
+      jogadores.forEach(function (j) {
+        if (maior === null || j.acumulados[i] > maior) {
+          maior = j.acumulados[i];
+        }
+      });
+      var empatados = jogadores.filter(function (j) {
+        return j.acumulados[i] === maior;
+      });
+      var lider = empatados.filter(function (j) {
+        return j.id === liderAnterior;
+      })[0] || empatados[0];
+      liderAnterior = lider ? lider.id : null;
+      lideres.push(liderAnterior);
+    });
+    var campeoes = jogadores.filter(function (j) {
+      return j.posicao === 1;
+    });
+    var quarto = jogadores.filter(function (j) {
+      return jogadores.length === 4 && j.posicao === 4;
+    })[0] || null;
+    return {
+      jogadores: jogadores,
+      numerosRodadas: rodadas.map(function (r) { return r.numero; }),
+      totalRodadas: rodadas.length,
+      lideres: lideres,
+      campeoes: campeoes.map(function (j) { return j.id; }),
+      quartoId: quarto ? quarto.id : null,
+      winnerId: (view && view.winnerId) || null,
+      tie: !!(view && view.tie)
+    };
+  }
+
+  /* Roteiro de tempos da rodada final (prévia aprovada): para do
+     último para o primeiro; quem para apaga e desce. Fora do duelo,
+     o último para aos 2,4s e o seguinte aos 4,2s. Sobrando 1º×2º,
+     cada ponto leva MEIO SEGUNDO para os dois; o campeão gira
+     devagar só até passar o 2º por 1 ponto e dali acelera rápido
+     ao total (vencedor já declarado). Empate no topo: os campeões
+     param juntos por último. Vencedor pelas sereias com total
+     menor: para por último do mesmo jeito, sem virada. Devolve,
+     por jogador, os trechos [ms, valor, tipo] do giro e o instante
+     em que para. */
+  function revelacaoRoteiroFinal(dados) {
+    var indice = dados.totalRodadas - 1;
+    var anterior = function (j) {
+      return indice > 0 ? j.acumulados[indice - 1] : 0;
+    };
+    var grupos = [];
+    dados.jogadores.slice()
+      .sort(function (a, b) { return b.posicao - a.posicao; })
+      .forEach(function (j) {
+        var g = grupos[grupos.length - 1];
+        if (g && g.posicao === j.posicao) g.jogadores.push(j);
+        else grupos.push({ posicao: j.posicao, jogadores: [j] });
+      });
+    /* duelo: campeão + 2º colocado. Empate no topo: o duelo é
+       entre os campeões empatados e os demais param antes,
+       apagando em ordem */
+    var empatadosTopo = grupos[grupos.length - 1].jogadores.length > 1;
+    var duelo = empatadosTopo ? grupos.slice(-1) : grupos.slice(-2);
+    var foraDuelo = grupos.slice(0, grupos.length - duelo.length);
+    var trechos = {}, paradas = {};
+    foraDuelo.forEach(function (g, i) {
+      var para = 2400 + i * 1800;
+      g.jogadores.forEach(function (j) {
+        trechos[j.id] = [[para, j.total, 'suspense']];
+        paradas[j.id] = para;
+      });
+    });
+    /* o duelo começa quando o último fora dele para (4,2s na
+       prévia de 4 jogadores); com 2 jogadores, aos 1,6s */
+    var inicioDuelo = foraDuelo.length
+      ? 2400 + (foraDuelo.length - 1) * 1800 : 1600;
+    var campeoes = duelo[duelo.length - 1].jogadores;
+    var segundos = duelo.length > 1 ? duelo[0].jogadores : [];
+    var totalSegundo = segundos.length
+      ? Math.max.apply(null, segundos.map(function (j) { return j.total; }))
+      : null;
+    var virada = null;
+    if (campeoes.length === 1 && totalSegundo !== null &&
+        campeoes[0].total > totalSegundo + 1) {
+      virada = totalSegundo + 1;
+    }
+    /* valor com que cada um entra no duelo: faltando 5,5 pontos
+       para o alvo do duelo (total do 2º / virada do campeão), sem
+       voltar atrás do acumulado da rodada anterior */
+    var entradaDuelo = function (j, alvo) {
+      return Math.max(Math.min(anterior(j), alvo), alvo - 5.5);
+    };
+    var pontosDuelo = 0;
+    segundos.forEach(function (j) {
+      pontosDuelo = Math.max(pontosDuelo,
+        j.total - entradaDuelo(j, j.total));
+    });
+    campeoes.forEach(function (j) {
+      var alvo = virada !== null ? virada : j.total;
+      pontosDuelo = Math.max(pontosDuelo, alvo - entradaDuelo(j, alvo));
+    });
+    var fimDuelo = inicioDuelo + Math.round(pontosDuelo * 500);
+    segundos.forEach(function (j) {
+      trechos[j.id] = [
+        [inicioDuelo, entradaDuelo(j, j.total), 'suspense'],
+        [fimDuelo, j.total, 'linear']
+      ];
+      paradas[j.id] = fimDuelo;
+    });
+    campeoes.forEach(function (j) {
+      if (virada !== null) {
+        trechos[j.id] = [
+          [inicioDuelo, entradaDuelo(j, virada), 'suspense'],
+          [fimDuelo, virada, 'linear'],
+          [fimDuelo + 450, j.total, 'rapido']
+        ];
+        paradas[j.id] = fimDuelo + 450;
+      } else {
+        trechos[j.id] = [
+          [inicioDuelo, entradaDuelo(j, j.total), 'suspense'],
+          [fimDuelo, j.total, 'linear']
+        ];
+        paradas[j.id] = fimDuelo;
+      }
+    });
+    return { trechos: trechos, paradas: paradas, virada: virada,
+      inicioDuelo: inicioDuelo, fimDuelo: fimDuelo };
+  }
+
+  /* valor de um giro por trechos num instante (mesma conta da tela):
+     'suspense' começa devagar, 'linear' ritmo constante (0,5s por
+     ponto no duelo), 'rapido' freia no alvo */
+  function revelacaoValorEm(trechos, de, ms) {
+    var t0 = 0, v0 = de;
+    for (var i = 0; i < trechos.length; i++) {
+      if (ms <= trechos[i][0]) {
+        var t = trechos[i][0] === t0 ? 1 :
+          (ms - t0) / (trechos[i][0] - t0);
+        var f = trechos[i][2] === 'linear' ? t :
+          trechos[i][2] === 'rapido' ? 1 - Math.pow(1 - t, 3) :
+          Math.pow(t, 1.6);
+        return v0 + (trechos[i][1] - v0) * f;
+      }
+      t0 = trechos[i][0]; v0 = trechos[i][1];
+    }
+    return v0;
+  }
+
   /* Visão de um jogador para a tela: só a própria mão aparece (o estado
      completo está no aparelho, mas a tela não mostra mãos alheias, exceto
      na revelação de fim de rodada/partida). presence: mapa id->bool local. */
@@ -1839,7 +2038,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 139;
+  var VERSAO_ATUAL = 140;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -2150,6 +2349,9 @@
     scoreCards: scoreCards, colorBonus: colorBonus,
     createGame: createGame, applyAction: applyAction, viewFor: viewFor,
     duplasDescidas: duplasDescidas, podioPartida: podioPartida,
+    revelacaoDados: revelacaoDados,
+    revelacaoRoteiroFinal: revelacaoRoteiroFinal,
+    revelacaoValorEm: revelacaoValorEm,
     nextRoundFirstIndex: nextRoundFirstIndex,
     vencedorPorPlacar: vencedorPorPlacar,
     markConnected: markConnected, allCardCount: allCardCount,
@@ -2312,12 +2514,11 @@
        reanima (o HTML é refeito a cada desenho) e reconectar com a
        partida já encerrada mostra o pódio parado, sem fanfarra. */
     podioAnimado: null,
-    /* v123/item 141: pódio em tela cheia — apresentação protegida
-       como as pílulas (v121): { key, inicio, fechado, saiuEm,
-       geracao, fanfarraPendente } ou null. O relógio da subida
-       mora aqui, fora do desenho: redesenho simultâneo continua
-       a animação pelo atraso negativo, sem reiniciar nem apagar;
-       tocar na tela fecha (fechado) e revela o resultado atrás. */
+    /* v140/item 159: revelação do vencedor + pódio em tela cheia
+       — véu persistente fora do $app, relógios e nós da animação
+       morando aqui, fora do desenho: redesenho simultâneo não
+       reinicia nem apaga a apresentação no meio; tocar no pódio
+       final fecha (fechado) e revela o resultado atrás. */
     podioTela: null,
     /* toque em área livre do bloco da mão durante a contagem (v59):
        espera para saber se é toque (cancela a contagem) ou arrasto
@@ -7877,8 +8078,10 @@
       ui.sharkAutoKey = null;
     }
 
-    var html = finalizandoHtml() + decisaoMeioHtml(view, myTurn) +
-      podioOverlayHtml(view);
+    /* v140/item 159: a revelação do vencedor + pódio é um véu
+       persistente fora do $app (atualizarPodioTela) — redesenho
+       da mesa não reinicia nem apaga a apresentação no meio */
+    var html = finalizandoHtml() + decisaoMeioHtml(view, myTurn);
 
     /* v134/item 152: aviso passageiro do "Mais uma vez de cada"
        (~3s e some) + borda em volta da tela enquanto durar a
@@ -8485,9 +8688,6 @@
 
     $app.innerHTML = html;
     posicionarDecisao();
-    /* v123: com o pódio em tela cheia no desenho, agenda a
-       confirmação do quadro pintado que ancora a subida */
-    if (podioTelaAberto(view)) agendarQuadroPodio(ui.podioTela);
 
     /* espaço para a mão fixa não cobrir o fim da página */
     atualizarAlcaMao();
@@ -8621,86 +8821,868 @@
     }).join('');
   }
 
-  /* Pódio de fim de partida em tela cheia (v115/item 132 +
-     v123/item 141, prévia aprovada): ao terminar a partida (meta,
-     4 sereias) ou encerrar pelo botão do placar (v118), o pódio
-     aparece na hora para todos ocupando a tela, no MEIO, com o
-     fundo (cabeçalho/mesa/mão/resultado) embaçado e escurecido
-     atrás do véu — não mais lá em cima no cartão de resultado.
-     1º na frente, no alto e maior, coroa balançando; 2º abaixo à
-     esquerda (prata); 3º abaixo à direita e um pouco abaixo do 2º
-     (bronze) — escadinha com o 1º por cima na sobreposição; 4º em
-     linha discreta; empate no topo lado a lado. Sobem um por vez
-     (3º, 2º, 1º por último) com confetes nas cores das cartas e
-     fanfarra uma vez. Tocar na tela fecha e revela o resultado
-     detalhado/placar/Nova partida que ficam atrás; não fecha
-     sozinho. Reconectar com a partida já encerrada mostra o pódio
-     parado, sem fanfarra. Movimento reduzido: estático, sem
-     subida/confetes/coroa.
-     Proteção como as pílulas (v121): a apresentação nasce
-     "aguardando quadro" e o relógio só ancora no primeiro quadro
-     realmente pintado (rAF duplo) — aparelho ocupado não come a
-     subida, em iPhone e Android; redesenho simultâneo redesenha
-     com animation-delay NEGATIVO pelo já decorrido e a animação
-     continua do ponto em que estava; empate/snapshot que desfaz
-     e reaplica o fim de partida reapresenta completo se a subida
-     não tinha terminado, e flicker curto depois de fechado não
-     reabre à toa. Uma vez por fim de partida. */
-  var PODIO_SUBIDA_ATRASOS_MS = { direita: 0, esquerda: 180,
-    centro: 380, 'topo-esq': 380, 'topo-meio': 380, 'topo-dir': 380 };
-  var PODIO_APRESENTACAO_MS = 380 + 700;
-  var PODIO_CONFETE_MS = 2300 + 2800;
-  var PODIO_FLICKER_MS = 3000;
-  var PODIO_QUADRO_TETO_MS = 4000;
-  function reiniciarApresentacaoPodio(pt) {
-    pt.inicio = movimentoReduzido()
-      ? Date.now() - PODIO_CONFETE_MS : null;
-    pt.geracao = (pt.geracao || 0) + 1;
-    pt.quadroAgendado = false;
+  /* Revelação do vencedor + pódio em tela cheia (v140/item 159,
+     prévia aprovada; substitui a apresentação direta do pódio das
+     v115/v123): ao terminar a partida, antes do pódio, os nomes
+     chegam um a um (ordem alfabética na tela, aparecendo primeiro
+     o de baixo) e os pontos de todos giram rodada a rodada até o
+     acumulado de cada uma, com a coroinha sobre a última letra de
+     quem lidera — voando em arco quando a liderança troca. Os
+     rótulos das rodadas se empurram da esquerda para a direita
+     (o novo vem rápido, o antigo resiste tremendo e é empurrado);
+     "Rodada final N", vermelho luminoso, vem de cima e amassa o
+     rótulo anterior levantando poeira macia dos cantinhos do R e
+     do número, subindo e se dispersando, letras com elasticidade
+     no impacto. A rodada final gira devagar, com suspense: para
+     do último para o primeiro, quem para apaga e desce, os acesos
+     sobem e o vencedor termina no topo; no duelo 1º×2º cada ponto
+     leva meio segundo, e o campeão só acelera depois de passar o
+     2º por 1 ponto. Com 4 jogadores, o 4º desce lá para baixo,
+     escurece, fica apagado durante o suspense, explode virando pó
+     quando o pódio aparece, fica ~3s fora e volta em fade suave,
+     apagado. Aí a cena do vencedor: fade para "🏆 Fim da partida"
+     e "Parabéns, NOME!", nomes compactados em ordem de colocação
+     embaixo, pódio de três níveis entrando no vão com confete e
+     fanfarra, sem repetir os pontos; permanece até tocar, que
+     revela o resultado detalhado atrás.
+     O véu é um nó persistente fora do $app: redesenho simultâneo
+     (presença, snapshot) não reinicia nem apaga a revelação no
+     meio. Flicker curto de fase não repete (mid-revelação
+     reapresenta completa ao voltar; já no pódio final, continua
+     como estava); reconectar/entrar com a partida já encerrada
+     mostra o estado final parado, sem fanfarra. Movimento
+     reduzido: estado final parado direto (fanfarra continua).
+     Tocar durante a revelação não fecha — só no pódio final,
+     como na prévia. */
+  var REVELACAO_FLICKER_MS = 3000;
+  var REVELACAO_QUADRO_TETO_MS = 4000;
+
+  function revelacaoDepois(pt, ms, fn) {
+    var geracao = pt.geracao;
+    pt.timers.push(setTimeout(function () {
+      if (ui.podioTela === pt && pt.geracao === geracao && !pt.fechado) fn();
+    }, ms));
+  }
+  function revelacaoLimpar(pt) {
+    pt.timers.forEach(clearTimeout); pt.timers = [];
+    pt.quadros.forEach(cancelAnimationFrame); pt.quadros = [];
+    pt.anims.forEach(function (a) { try { a.cancel(); } catch (e) {} });
+    pt.anims = [];
     if (pt.tetoTimer) clearTimeout(pt.tetoTimer);
     pt.tetoTimer = null;
-    if (pt.fimTimer) clearTimeout(pt.fimTimer);
-    pt.fimTimer = null;
   }
-  function tocarFanfarraPodioSePendente(pt) {
-    if (pt && pt.fanfarraPendente) {
+  function removerRevelacao() {
+    var pt = ui.podioTela;
+    if (pt) {
+      revelacaoLimpar(pt);
+      if (pt.veu && pt.veu.parentNode) pt.veu.parentNode.removeChild(pt.veu);
+      pt.veu = null;
+    }
+    var orfao = document.getElementById('revelacao-veu');
+    if (orfao && orfao.parentNode) orfao.parentNode.removeChild(orfao);
+  }
+
+  function construirRevelacao(pt, view) {
+    removerRevelacao();
+    var dados = pt.dados = revelacaoDados(view);
+    var coresConfete = ['#e04a63', '#f2c230', '#3fa7dd', '#35b57c',
+      '#a98fe0', '#f09a4a', '#ec2f8f', '#f2ecdd'];
+    var confetes = '';
+    for (var i = 0; i < 34; i++) {
+      confetes += '<span class="podio-confete" aria-hidden="true" style="left:' +
+        (2 + (i * 2.9) % 96) + '%;background:' +
+        coresConfete[i % coresConfete.length] +
+        ';animation-delay:' + ((i % 10) * 0.22).toFixed(2) + 's"></span>';
+    }
+    var inicial = function (nome) {
+      var t = String(nome || '?').trim();
+      return esc(t ? t.charAt(0).toUpperCase() : '?');
+    };
+    var lugares = dados.jogadores.filter(function (j) {
+      return j.slot !== 'linha';
+    }).map(function (j) {
+      return '<div class="podio-lugar slot-' + j.slot + ' pos-' +
+        Math.min(j.posicao, 4) + '">' +
+        (j.posicao === 1
+          ? '<div class="podio-coroa" aria-hidden="true">👑</div>' : '') +
+        '<div class="podio-avatar" style="background-color:' +
+        playerColorInfo(j.color).hex + '" aria-hidden="true">' +
+        inicial(j.name) + '</div>' +
+        '<div class="podio-nome">' + nomeCorHtml(j.name, j.color) +
+        '</div>' +
+        '<div class="podio-base">' + j.posicao + 'º</div></div>';
+    }).join('');
+    var linhas = dados.jogadores.map(function (j) {
+      return '<div class="rev-linha" data-jogador="' + esc(j.id) + '">' +
+        '<span class="rev-nome" style="color:' +
+        playerColorInfo(j.color).texto + '">' + esc(j.name) + '</span>' +
+        '<span class="rev-pontos"><span class="rev-numero">0</span> ' +
+        '<small>pts</small></span></div>';
+    }).join('');
+    var veu = document.createElement('div');
+    veu.id = 'revelacao-veu';
+    veu.className = 'podio-veu revelacao-veu';
+    veu.setAttribute('role', 'dialog');
+    veu.setAttribute('aria-label', 'Fim da partida: ' +
+      dados.jogadores.slice().sort(function (a, b) {
+        return a.posicao - b.posicao;
+      }).map(function (j) {
+        return j.posicao + 'º ' + j.name + ', ' + j.total + ' pontos';
+      }).join('; ') + '. Toque para ver o resultado');
+    veu.innerHTML =
+      '<div class="rev-palco">' +
+      '<div class="rev-titulo-empurrada"><h2 class="rev-titulo"></h2></div>' +
+      '<p class="rev-subtitulo"></p>' +
+      '<div class="rev-podio-vao"><div class="podio rev-podio">' +
+      '<div class="podio-palco">' + confetes + lugares + '</div></div></div>' +
+      '<div class="rev-linhas">' + linhas + '</div>' +
+      '<span class="rev-coroa" aria-hidden="true">👑</span>' +
+      '</div>' +
+      '<p class="podio-dica rev-dica">Toque para ver o resultado</p>';
+    document.body.appendChild(veu);
+    pt.veu = veu;
+    pt.palco = veu.querySelector('.rev-palco');
+    pt.tituloEmpurrada = veu.querySelector('.rev-titulo-empurrada');
+    pt.titulo = veu.querySelector('.rev-titulo');
+    pt.subtitulo = veu.querySelector('.rev-subtitulo');
+    pt.podio = veu.querySelector('.rev-podio');
+    pt.linhasEl = veu.querySelector('.rev-linhas');
+    pt.coroa = veu.querySelector('.rev-coroa');
+    pt.dica = veu.querySelector('.rev-dica');
+    pt.jogadores = dados.jogadores.map(function (j) {
+      var linha = veu.querySelector(
+        '[data-jogador="' + j.id + '"]');
+      return { dados: j, linha: linha,
+        numero: linha.querySelector('.rev-numero'),
+        nomeEl: linha.querySelector('.rev-nome'),
+        atual: 0, explodiu: false, foraDoRanking: false };
+    });
+    pt.liderAtual = null;
+    pt.coroaPos = null;
+    veu.addEventListener('click', function () {
+      /* tocar só fecha quando o vencedor já está na tela (prévia) */
+      if (pt.etapa === 'final' || pt.etapa === 'parado') fecharPodioTela();
+    });
+  }
+
+  /* troca de rótulo: empurrão esquerda→direita entre rodadas
+     comuns, "Rodada final N" caindo de cima e amassando a
+     anterior com poeira nos cantinhos, e fade suave para o
+     título do vencedor — tempos e gestos da prévia aprovada.
+     Devolve quanto a troca leva, para a rodada esperar. */
+  function revelacaoTrocarTitulo(pt, texto, destaqueFinal, aoAssentar, modo) {
+    var titulo = pt.titulo, tituloEmpurrada = pt.tituloEmpurrada;
+    Array.prototype.forEach.call(
+      tituloEmpurrada.querySelectorAll('.rev-titulo-antigo'),
+      function (el) { el.remove(); });
+    var textoAntigo = titulo.textContent;
+    var antigoEraFinal = titulo.classList.contains('final-destaque');
+    titulo.classList.remove('pulsando');
+    titulo.style.transform = '';
+    titulo.style.opacity = '';
+    titulo.textContent = texto;
+    titulo.classList.toggle('final-destaque', !!destaqueFinal);
+    function assentar() {
+      titulo.style.transform = '';
+      titulo.style.opacity = '';
+      if (destaqueFinal && !movimentoReduzido()) {
+        titulo.classList.add('pulsando');
+        revelacaoDepois(pt, 820, function () {
+          titulo.classList.remove('pulsando');
+        });
+      }
+      if (aoAssentar) aoAssentar();
+    }
+    if (movimentoReduzido() || !titulo.animate) { assentar(); return 0; }
+    var larguraPalco = tituloEmpurrada.clientWidth || 360;
+    var larguraNovo = titulo.offsetWidth;
+    var inicio = -(larguraPalco / 2 + larguraNovo / 2 + 36);
+    function tf(x, escalaX, rot) {
+      return 'translate(calc(-50% + ' + x + 'px), -50%) scaleX(' +
+        (escalaX || 1) + ') rotate(' + (rot || 0) + 'deg)';
+    }
+    function animar(el, quadrosChave, duracao, easing, aoFim) {
+      var anim = el.animate(quadrosChave,
+        { duration: duracao, easing: easing, fill: 'forwards' });
+      pt.anims.push(anim);
+      anim.onfinish = function () { if (aoFim) aoFim(anim); };
+      return anim;
+    }
+    if (!textoAntigo && modo !== 'amassa') {
+      /* primeiro rótulo: entra voando da esquerda e derrapa */
+      titulo.style.transform = tf(inicio);
+      animar(titulo, [
+        { transform: tf(inicio), offset: 0 },
+        { transform: tf(16, 1.03), offset: 0.78 },
+        { transform: tf(0), offset: 1 }
+      ], 480, 'cubic-bezier(.15,.75,.25,1)', function (anim) {
+        anim.cancel(); assentar();
+      });
+      return 480;
+    }
+    var antigo = null;
+    if (textoAntigo) {
+      antigo = document.createElement('h2');
+      antigo.className = 'rev-titulo rev-titulo-antigo' +
+        (antigoEraFinal ? ' final-destaque' : '');
+      antigo.setAttribute('aria-hidden', 'true');
+      antigo.textContent = textoAntigo;
+      antigo.style.transform = tf(0);
+      tituloEmpurrada.appendChild(antigo);
+    }
+    if (modo === 'fade') {
+      titulo.style.transform = tf(0);
+      titulo.style.opacity = '0';
+      if (antigo) {
+        animar(antigo, [
+          { transform: tf(0), opacity: 1, offset: 0 },
+          { transform: tf(0), opacity: 0, offset: 1 }
+        ], 550, 'ease-in-out', function (anim) {
+          anim.cancel(); antigo.remove();
+        });
+      }
+      revelacaoDepois(pt, 180, function () {
+        animar(titulo, [
+          { transform: tf(0), opacity: 0, offset: 0 },
+          { transform: tf(0), opacity: 1, offset: 1 }
+        ], 550, 'ease-in-out', function (anim) {
+          anim.cancel(); assentar();
+        });
+      });
+      return 180 + 550;
+    }
+    if (modo === 'amassa') {
+      if (antigo) antigo.style.zIndex = '1';
+      titulo.style.zIndex = '2';
+      function tfY(y, escalaX, escalaY) {
+        return 'translate(-50%, calc(-50% + ' + y + 'px)) scale(' +
+          escalaX + ',' + escalaY + ')';
+      }
+      titulo.style.transform = tfY(-190, 1.04, 1.14);
+      /* queda com elasticidade: estica caindo, no impacto as
+         letras amassam e voltam com balanço elástico, sem sumir */
+      animar(titulo, [
+        { transform: tfY(-190, 1.04, 1.14), offset: 0,
+          easing: 'cubic-bezier(.6,0,.9,.45)' },
+        { transform: tfY(0, 1.02, 0.98), offset: 0.46,
+          easing: 'cubic-bezier(.2,.7,.3,1)' },
+        { transform: tfY(6, 1.16, 0.7), offset: 0.56,
+          easing: 'cubic-bezier(.2,.8,.3,1)' },
+        { transform: tfY(-7, 0.95, 1.1), offset: 0.7,
+          easing: 'ease-in-out' },
+        { transform: tfY(2, 1.05, 0.94), offset: 0.82,
+          easing: 'ease-in-out' },
+        { transform: tfY(-2, 0.99, 1.03), offset: 0.91,
+          easing: 'ease-in-out' },
+        { transform: tfY(0, 1, 1), offset: 1 }
+      ], 820, 'linear', function (anim) {
+        /* limpar o inline ANTES de cancelar, senão o título volta
+           lá para cima e some durante a pausa da poeira (defeito
+           que ele viu na prévia e foi corrigido lá) */
+        titulo.style.transform = '';
+        anim.cancel();
+        titulo.style.zIndex = '';
+        revelacaoDepois(pt, 700, assentar);
+      });
+      revelacaoDepois(pt, 370, function () {
+        if (antigo) {
+          animar(antigo, [
+            { transform: tfY(0, 1, 1), opacity: 1, offset: 0 },
+            { transform: tfY(10, 1.35, 0.1), opacity: 0.85, offset: 0.55 },
+            { transform: tfY(13, 1.5, 0.04), opacity: 0, offset: 1 }
+          ], 300, 'cubic-bezier(.3,.6,.3,1)', function (anim) {
+            anim.cancel(); antigo.remove();
+          });
+        }
+        /* poeira macia nascendo nos cantinhos do R e do número,
+           subindo e se dispersando suave para cima: 65 grãos,
+           ~0,9–1,34s cada (metade da quantidade e do tempo, como
+           ele ajustou na prévia) */
+        var larguraTexto = titulo.offsetWidth;
+        var alturaTexto = titulo.offsetHeight;
+        var centroX = tituloEmpurrada.clientWidth / 2;
+        var centroY = tituloEmpurrada.clientHeight / 2;
+        var cantosX = [centroX - larguraTexto / 2,
+          centroX + larguraTexto / 2];
+        var baseY = centroY + alturaTexto / 2 - 4;
+        var coresPo = ['242,231,205', '232,220,195', '201,191,168',
+          '214,204,182', '255,246,224'];
+        for (var i = 0; i < 65; i++) {
+          var lado = i % 2 === 0 ? -1 : 1;
+          var grao = document.createElement('span');
+          grao.className = 'rev-poeira';
+          var nuvem = Math.random() < 0.35;
+          var tamanho = nuvem ? 9 + Math.random() * 11
+            : 2 + Math.random() * 4;
+          grao.style.width = tamanho + 'px';
+          grao.style.height = tamanho + 'px';
+          var cantoX = lado < 0 ? cantosX[0] : cantosX[1];
+          grao.style.left = (cantoX + (Math.random() - 0.5) * 12 -
+            tamanho / 2) + 'px';
+          grao.style.top = (baseY + (Math.random() - 0.5) * 8 -
+            tamanho / 2) + 'px';
+          var corPo = coresPo[i % coresPo.length];
+          grao.style.background = 'radial-gradient(circle, rgba(' +
+            corPo + ',0.85) 0%, rgba(' + corPo + ',0.35) 55%, rgba(' +
+            corPo + ',0) 100%)';
+          grao.style.zIndex = '3';
+          grao.style.opacity = '0';
+          tituloEmpurrada.appendChild(grao);
+          var deriva = lado * (16 + Math.random() * 52);
+          var subida = 48 + Math.random() * 72;
+          var pico = nuvem ? 0.16 + Math.random() * 0.14
+            : 0.3 + Math.random() * 0.25;
+          var animPo = grao.animate([
+            { transform: 'translate(0,0) scale(0.8)', opacity: 0, offset: 0 },
+            { transform: 'translate(' + (deriva * 0.3) + 'px,' +
+              (-subida * 0.34) + 'px) scale(1.15)',
+              opacity: pico, offset: 0.28 },
+            { transform: 'translate(' + (deriva * 0.68) + 'px,' +
+              (-subida * 0.68) + 'px) scale(1.6)',
+              opacity: pico * 0.62, offset: 0.62 },
+            { transform: 'translate(' + deriva + 'px,' + (-subida) +
+              'px) scale(2.2)', opacity: 0, offset: 1 }
+          ], { duration: 900 + Math.random() * 435,
+               delay: Math.random() * 215,
+               easing: 'cubic-bezier(.12,.55,.25,1)', fill: 'forwards' });
+          pt.anims.push(animPo);
+          animPo.onfinish = (function (g) {
+            return function () { g.remove(); };
+          })(grao);
+        }
+      });
+      return 820 + 700;
+    }
+    /* empurrão: o novo vem muito rápido da esquerda até encostar,
+       o antigo resiste tremendo/comprimindo e então é empurrado
+       para a direita, saindo de cena */
+    var encosta = -((larguraNovo + antigo.offsetWidth) / 2 + 6);
+    var saida = larguraPalco / 2 + antigo.offsetWidth / 2 + 44;
+    titulo.style.transform = tf(inicio);
+    animar(titulo, [
+      { transform: tf(inicio), offset: 0 },
+      { transform: tf(encosta), offset: 1 }
+    ], 280, 'cubic-bezier(.55,0,.85,.35)', function () {
+      animar(titulo, [
+        { transform: tf(encosta), offset: 0 },
+        { transform: tf(encosta + 15, 0.955), offset: 0.38 },
+        { transform: tf(encosta + 5, 0.99), offset: 0.66 },
+        { transform: tf(encosta + 19, 0.945), offset: 1 }
+      ], 360, 'ease-in-out');
+      animar(antigo, [
+        { transform: tf(0), offset: 0 },
+        { transform: tf(9, 0.935, -1.3), offset: 0.38 },
+        { transform: tf(3, 0.985, 0.7), offset: 0.66 },
+        { transform: tf(15, 0.925, -1.6), offset: 1 }
+      ], 360, 'ease-in-out', function () {
+        animar(titulo, [
+          { transform: tf(encosta + 19, 0.945), offset: 0 },
+          { transform: tf(15, 1.025), offset: 0.76 },
+          { transform: tf(0), offset: 1 }
+        ], 540, 'cubic-bezier(.2,.75,.25,1)', function (anim) {
+          anim.cancel(); assentar();
+        });
+        animar(antigo, [
+          { transform: tf(15, 0.925, -1.6), opacity: 1, offset: 0 },
+          { transform: tf(saida * 0.55, 1, 2), opacity: 1, offset: 0.55 },
+          { transform: tf(saida, 1, 4), opacity: 0, offset: 1 }
+        ], 540, 'cubic-bezier(.3,.6,.3,1)', function (anim) {
+          anim.cancel(); antigo.remove();
+        });
+      });
+    });
+    return 280 + 360 + 540;
+  }
+
+  /* gira o número de um jogador por trechos [ms, valor, tipo],
+     parando exatamente no alvo (rodada com 0/negativo: o número
+     fica ou desce, a conta é a mesma) */
+  function revelacaoGirar(pt, j, trechos, aoParar) {
+    var de = j.atual, inicio = null;
+    var duracao = trechos[trechos.length - 1][0];
+    var para = trechos[trechos.length - 1][1];
+    j.linha.classList.add('girando');
+    function passo(agora) {
+      if (ui.podioTela !== pt || pt.fechado) return;
+      if (inicio === null) inicio = agora;
+      var decorrido = agora - inicio;
+      j.numero.textContent =
+        String(Math.round(revelacaoValorEm(trechos, de, decorrido)));
+      if (decorrido < duracao) {
+        pt.quadros.push(requestAnimationFrame(passo)); return;
+      }
+      j.atual = para;
+      j.numero.textContent = String(para);
+      j.linha.classList.remove('girando');
+      j.linha.classList.remove('parou');
+      void j.linha.offsetWidth;
+      j.linha.classList.add('parou');
+      if (aoParar) aoParar();
+    }
+    pt.quadros.push(requestAnimationFrame(passo));
+  }
+
+  function revelacaoPontoUltimaLetra(pt, j) {
+    var palcoRect = pt.palco.getBoundingClientRect();
+    var nomeRect = j.nomeEl.getBoundingClientRect();
+    return { x: nomeRect.right - palcoRect.left - 4,
+      y: nomeRect.top - palcoRect.top - 6 };
+  }
+  function revelacaoPorCoroa(pt, pos, escala) {
+    pt.coroaPos = pos;
+    pt.coroa.style.transform = 'translate(' + pos.x + 'px,' + pos.y +
+      'px) translate(-50%,-50%) scale(' + (escala || 1) + ')';
+  }
+  function revelacaoVoarCoroa(pt, destino, duracao, aoChegar) {
+    var origem = pt.coroaPos || destino;
+    pt.coroa.classList.add('visivel');
+    pt.coroa.classList.remove('flutuando');
+    if (!pt.coroa.animate) {
+      revelacaoPorCoroa(pt, destino);
+      if (aoChegar) aoChegar();
+      return;
+    }
+    var meio = { x: (origem.x + destino.x) / 2,
+      y: Math.min(origem.y, destino.y) - 46 };
+    function tf(p, s, rot) {
+      return 'translate(' + p.x + 'px,' + p.y + 'px) ' +
+        'translate(-50%,-50%) scale(' + s + ') rotate(' + rot + 'deg)';
+    }
+    var anim = pt.coroa.animate([
+      { transform: tf(origem, 1, 0), offset: 0 },
+      { transform: tf(meio, 1.25, origem.x < destino.x ? 14 : -14),
+        offset: 0.55 },
+      { transform: tf(destino, 1, 0), offset: 1 }
+    ], { duration: duracao, easing: 'cubic-bezier(.3,.7,.3,1)',
+      fill: 'forwards' });
+    pt.anims.push(anim);
+    anim.onfinish = function () {
+      revelacaoPorCoroa(pt, destino);
+      anim.cancel();
+      if (aoChegar) aoChegar();
+    };
+  }
+  function revelacaoCoroar(pt, j, aoChegar) {
+    var destino = revelacaoPontoUltimaLetra(pt, j);
+    if (!pt.coroaPos) { /* primeira coroa: nasce sobre a última letra */
+      pt.coroa.classList.add('visivel');
+      revelacaoPorCoroa(pt, destino, 0.4);
+      revelacaoDepois(pt, 30, function () {
+        if (pt.coroa.animate) {
+          var anim = pt.coroa.animate([
+            { transform: pt.coroa.style.transform },
+            { transform: 'translate(' + destino.x + 'px,' + destino.y +
+              'px) translate(-50%,-50%) scale(1.3)' },
+            { transform: 'translate(' + destino.x + 'px,' + destino.y +
+              'px) translate(-50%,-50%) scale(1)' }
+          ], { duration: 450, easing: 'ease-out', fill: 'forwards' });
+          pt.anims.push(anim);
+          anim.onfinish = function () {
+            revelacaoPorCoroa(pt, destino);
+            anim.cancel();
+            if (aoChegar) aoChegar();
+          };
+        } else {
+          revelacaoPorCoroa(pt, destino);
+          if (aoChegar) aoChegar();
+        }
+      });
+      return;
+    }
+    revelacaoVoarCoroa(pt, destino, 800, aoChegar);
+  }
+
+  /* troca de posições com FLIP: mede, reordena no DOM e desliza
+     cada linha da posição antiga para a nova, sem pular */
+  function revelacaoReordenar(pt, novaOrdem, animar) {
+    var atual = Array.prototype.slice.call(pt.linhasEl.children);
+    if (atual.every(function (el, i) {
+      return el === novaOrdem[i].linha;
+    })) return;
+    var antes = {};
+    pt.jogadores.forEach(function (j) {
+      antes[j.dados.id] = j.linha.getBoundingClientRect().top;
+    });
+    novaOrdem.forEach(function (j) { pt.linhasEl.appendChild(j.linha); });
+    if (!animar || movimentoReduzido()) return;
+    pt.jogadores.forEach(function (j) {
+      if (j.explodiu) return;
+      var delta = antes[j.dados.id] -
+        j.linha.getBoundingClientRect().top;
+      if (Math.abs(delta) < 1 || !j.linha.animate) return;
+      var anim = j.linha.animate([
+        { transform: 'translateY(' + delta + 'px)' },
+        { transform: 'translateY(0)' }
+      ], { duration: 820, easing: 'cubic-bezier(.25,.8,.3,1)' });
+      pt.anims.push(anim);
+      anim.onfinish = function () { anim.cancel(); };
+    });
+  }
+
+  /* na rodada final: quem apagou desce para baixo dos acesos
+     (apagados já em ordem de colocação); quem segue aceso sobe.
+     O 4º, fora do ranking, fica abaixo de todos. Quando só o
+     vencedor resta aceso, ele já está no topo. */
+  function revelacaoOrdemFinal(pt) {
+    return pt.jogadores.slice().sort(function (a, b) {
+      var aFora = !!(a.explodiu || a.foraDoRanking);
+      var bFora = !!(b.explodiu || b.foraDoRanking);
+      if (aFora !== bFora) return aFora ? 1 : -1;
+      var aApagado = a.linha.classList.contains('apagado');
+      var bApagado = b.linha.classList.contains('apagado');
+      if (aApagado !== bApagado) return aApagado ? 1 : -1;
+      if (aApagado && bApagado) {
+        return a.dados.posicao - b.dados.posicao;
+      }
+      return pt.jogadores.indexOf(a) - pt.jogadores.indexOf(b);
+    });
+  }
+
+  /* 4º lugar explode virando pó no momento em que o pódio
+     aparece; a linha se desfaz e colapsa, o pódio fica ~3s só
+     com os três e só então ele volta em fade suave, apagado */
+  function revelacaoExplodir(pt, j, aoTerminar) {
+    j.explodiu = true;
+    var palcoRect = pt.palco.getBoundingClientRect();
+    var r = j.linha.getBoundingClientRect();
+    var info = playerColorInfo(j.dados.color);
+    var coresPo = [info.hex, info.texto, '#ffd9b0', '#c9c9c9', '#8a8a8a'];
+    for (var i = 0; i < 85; i++) {
+      var grao = document.createElement('span');
+      grao.className = 'rev-poeira';
+      var tamanho = 2 + Math.random() * 5;
+      grao.style.width = tamanho + 'px';
+      grao.style.height = tamanho + 'px';
+      grao.style.left = (r.left - palcoRect.left +
+        Math.random() * r.width) + 'px';
+      grao.style.top = (r.top - palcoRect.top +
+        Math.random() * r.height) + 'px';
+      grao.style.background = coresPo[i % coresPo.length];
+      pt.palco.appendChild(grao);
+      if (grao.animate) {
+        var dx = (Math.random() - 0.5) * 200;
+        var dy = -80 + Math.random() * 130;
+        var anim = grao.animate([
+          { transform: 'translate(0,0) scale(1)', opacity: 1 },
+          { transform: 'translate(' + dx + 'px,' + dy +
+            'px) scale(0.25)', opacity: 0 }
+        ], { duration: 850 + Math.random() * 450,
+          easing: 'cubic-bezier(.15,.7,.3,1)', fill: 'forwards' });
+        pt.anims.push(anim);
+        anim.onfinish = (function (g) {
+          return function () { g.remove(); };
+        })(grao);
+      } else {
+        revelacaoDepois(pt, 900, (function (g) {
+          return function () { g.remove(); };
+        })(grao));
+      }
+    }
+    j.linha.classList.add('explodindo');
+    revelacaoDepois(pt, 1050, function () {
+      var altura = j.linha.offsetHeight;
+      j.linha.style.height = altura + 'px';
+      j.linha.style.overflow = 'hidden';
+      var anim = null;
+      var fim = function () {
+        if (anim) anim.cancel();
+        j.linha.style.display = 'none';
+        if (aoTerminar) aoTerminar();
+      };
+      if (j.linha.animate) {
+        anim = j.linha.animate([
+          { height: altura + 'px', paddingTop: '0.3rem',
+            paddingBottom: '0.3rem' },
+          { height: '0px', paddingTop: '0px', paddingBottom: '0px' }
+        ], { duration: 550, easing: 'ease', fill: 'forwards' });
+        pt.anims.push(anim);
+        anim.onfinish = fim;
+      } else { fim(); }
+    });
+  }
+
+  function revelacaoReaparecer(pt, j) {
+    j.explodiu = false;
+    j.linha.classList.remove('explodindo');
+    j.linha.classList.add('apagado');
+    j.linha.style.display = '';
+    j.linha.style.height = '';
+    j.linha.style.paddingTop = '';
+    j.linha.style.paddingBottom = '';
+    j.linha.style.overflow = 'hidden';
+    j.linha.style.visibility = 'hidden';
+    var altura = j.linha.offsetHeight;
+    j.linha.style.height = '0px';
+    j.linha.style.paddingTop = '0px';
+    j.linha.style.paddingBottom = '0px';
+    j.linha.style.visibility = '';
+    var limparInline = function () {
+      j.linha.style.height = '';
+      j.linha.style.paddingTop = '';
+      j.linha.style.paddingBottom = '';
+      j.linha.style.overflow = '';
+    };
+    if (j.linha.animate) {
+      /* primeiro o espacinho abre embaixo (os nomes acima sobem),
+         ainda invisível; depois ele surge em fade suave de ~1s,
+         já apagado como os outros */
+      var anim = j.linha.animate([
+        { height: '0px', paddingTop: '0px', paddingBottom: '0px',
+          opacity: 0, offset: 0 },
+        { height: altura + 'px', paddingTop: '0.3rem',
+          paddingBottom: '0.3rem', opacity: 0, offset: 0.43 },
+        { height: altura + 'px', paddingTop: '0.3rem',
+          paddingBottom: '0.3rem', opacity: 0.32, offset: 1 }
+      ], { duration: 1750, easing: 'ease-in-out', fill: 'forwards' });
+      pt.anims.push(anim);
+      anim.onfinish = function () { anim.cancel(); limparInline(); };
+    } else { limparInline(); }
+  }
+
+  function revelacaoRodadaComum(pt, indice, aoTerminar) {
+    var esperaTitulo = revelacaoTrocarTitulo(pt,
+      'Rodada ' + pt.dados.numerosRodadas[indice]);
+    revelacaoDepois(pt, esperaTitulo + 200, function () {
+      var restantes = pt.jogadores.length;
+      pt.jogadores.forEach(function (j) {
+        revelacaoGirar(pt, j,
+          [[1150, j.dados.acumulados[indice], 'rapido']],
+          function () {
+            if (--restantes === 0) {
+              var liderId = pt.dados.lideres[indice];
+              if (liderId !== pt.liderAtual) {
+                pt.liderAtual = liderId;
+                var lider = pt.jogadores.filter(function (x) {
+                  return x.dados.id === liderId;
+                })[0];
+                revelacaoCoroar(pt, lider, function () {
+                  revelacaoDepois(pt, 650, aoTerminar);
+                });
+              } else {
+                revelacaoDepois(pt, 850, aoTerminar);
+              }
+            }
+          });
+      });
+    });
+  }
+
+  function revelacaoRodadaFinal(pt, aoTerminar) {
+    var dados = pt.dados;
+    var esperaTitulo = revelacaoTrocarTitulo(pt,
+      'Rodada final ' + dados.numerosRodadas[dados.totalRodadas - 1],
+      true, null, 'amassa');
+    /* a coroa sobe e fica flutuando: ainda não tem dono */
+    revelacaoDepois(pt, esperaTitulo + 60, function () {
+      var palcoRect = pt.palco.getBoundingClientRect();
+      var linhasRect = pt.linhasEl.getBoundingClientRect();
+      revelacaoVoarCoroa(pt, {
+        x: palcoRect.width / 2,
+        y: linhasRect.top - palcoRect.top - 34
+      }, 700, function () { pt.coroa.classList.add('flutuando'); });
+    });
+    revelacaoDepois(pt, esperaTitulo + 720, function () {
+      var roteiro = revelacaoRoteiroFinal(dados);
+      var restantes = pt.jogadores.length;
+      pt.jogadores.forEach(function (j) {
+        revelacaoGirar(pt, j, roteiro.trechos[j.dados.id], function () {
+          var campeao = j.dados.posicao === 1;
+          if (dados.quartoId === j.dados.id) {
+            /* 4º lugar: desce lá para baixo, abaixo de todos, fora
+               do ranking — os acesos sobem — e escurece. NÃO
+               explode ainda: fica apagado lá embaixo durante o
+               suspense; a explosão é quando o pódio aparece */
+            j.foraDoRanking = true;
+            revelacaoReordenar(pt, revelacaoOrdemFinal(pt), true);
+            revelacaoDepois(pt, 950, function () {
+              j.linha.classList.add('apagado');
+            });
+          } else {
+            if (!campeao) j.linha.classList.add('apagado');
+            else j.linha.classList.add('campeao');
+            revelacaoReordenar(pt, revelacaoOrdemFinal(pt), true);
+          }
+          if (--restantes === 0) {
+            revelacaoDepois(pt, 350, function () {
+              if (dados.campeoes.length === 1) {
+                var vencedor = pt.jogadores.filter(function (x) {
+                  return x.dados.id === dados.campeoes[0];
+                })[0];
+                pt.liderAtual = vencedor.dados.id;
+                revelacaoCoroar(pt, vencedor, function () {
+                  revelacaoDepois(pt, 900, aoTerminar);
+                });
+              } else {
+                /* empate no topo: a coroa fica flutuando, sem dono */
+                revelacaoDepois(pt, 900, aoTerminar);
+              }
+            });
+          }
+        });
+      });
+    });
+  }
+
+  function revelacaoMostrarVencedor(pt, comExplosao) {
+    var dados = pt.dados;
+    var esperaTitulo = revelacaoTrocarTitulo(pt, '🏆 Fim da partida',
+      false, null, 'fade');
+    revelacaoDepois(pt, esperaTitulo + 120, function () {
+      if (dados.campeoes.length === 1) {
+        var vencedor = dados.jogadores.filter(function (j) {
+          return j.id === dados.campeoes[0];
+        })[0];
+        pt.subtitulo.innerHTML = 'Parabéns, ' +
+          nomeCorHtml(vencedor.name, vencedor.color) + '!';
+      } else {
+        pt.subtitulo.textContent = 'Empate no topo!';
+      }
+      pt.subtitulo.classList.add('visivel');
+      /* nomes (já em ordem de colocação, vencedor no topo) descem
+         e compactam, título sobe, pódio entra no vão sem repetir
+         pontos; a coroa das linhas some, a do pódio já está lá */
+      pt.coroa.classList.remove('visivel', 'flutuando');
+      pt.palco.classList.add('final');
+      pt.etapa = 'final';
+      pt.podio.classList.remove('animando');
+      void pt.podio.offsetWidth;
+      revelacaoDepois(pt, 200, function () {
+        pt.podio.classList.add('animando');
+        if (pt.fanfarraPendente) {
+          pt.fanfarraPendente = false;
+          playVictoryFanfare();
+        }
+        /* o 4º explode virando pó no momento em que o pódio
+           aparece; fica ~3s fora e volta em fade suave, apagado */
+        if (comExplosao && dados.quartoId) {
+          var quarto = pt.jogadores.filter(function (j) {
+            return j.dados.id === dados.quartoId;
+          })[0];
+          revelacaoExplodir(pt, quarto, function () {
+            revelacaoDepois(pt, 3000, function () {
+              revelacaoReaparecer(pt, quarto);
+            });
+          });
+        }
+      });
+      pt.dica.classList.add('visivel');
+    });
+  }
+
+  /* estado final parado: reconectar/entrar já encerrado e
+     movimento reduzido — pódio no vão, nomes em ordem de
+     colocação embaixo (4º apagado embaixo, sem explosão) */
+  function revelacaoEstadoFinal(pt) {
+    var dados = pt.dados;
+    pt.titulo.textContent = '🏆 Fim da partida';
+    if (dados.campeoes.length === 1) {
+      var vencedor = dados.jogadores.filter(function (j) {
+        return j.id === dados.campeoes[0];
+      })[0];
+      pt.subtitulo.innerHTML = 'Parabéns, ' +
+        nomeCorHtml(vencedor.name, vencedor.color) + '!';
+    } else {
+      pt.subtitulo.textContent = 'Empate no topo!';
+    }
+    pt.subtitulo.classList.add('visivel');
+    pt.jogadores.forEach(function (j) {
+      j.linha.classList.add('entrando');
+      j.atual = j.dados.total;
+      j.numero.textContent = String(j.atual);
+      if (j.dados.posicao === 1) j.linha.classList.add('campeao');
+      else j.linha.classList.add('apagado');
+    });
+    revelacaoReordenar(pt, pt.jogadores.slice().sort(function (a, b) {
+      return a.dados.posicao - b.dados.posicao;
+    }), false);
+    pt.palco.classList.add('final');
+    pt.dica.classList.add('visivel');
+    pt.etapa = 'parado';
+    if (pt.fanfarraPendente) {
       pt.fanfarraPendente = false;
       playVictoryFanfare();
     }
   }
-  function confirmarQuadroPodio(pt, geracao) {
-    if (ui.podioTela !== pt || pt.inicio != null ||
-        pt.geracao !== geracao || pt.fechado) return;
-    if (document.hidden) return; /* voltar reapresenta */
-    pt.quadroAgendado = false;
-    if (pt.tetoTimer) clearTimeout(pt.tetoTimer);
-    pt.tetoTimer = null;
-    pt.inicio = Date.now();
-    tocarFanfarraPodioSePendente(pt);
-    render();
-    pt.fimTimer = setTimeout(function () {
-      pt.fimTimer = null;
-      if (ui.podioTela === pt && !pt.fechado) render();
-    }, PODIO_CONFETE_MS + 60);
+
+  function apresentarRevelacao(pt) {
+    pt.etapa = 'revelando';
+    /* todos chegam um de cada vez, pontos em 0: primeiro o de
+       baixo, depois o do meio, depois o de cima */
+    pt.jogadores.slice().reverse().forEach(function (j, i) {
+      revelacaoDepois(pt, 350 + i * 420, function () {
+        j.linha.classList.add('entrando');
+      });
+    });
+    var comeco = 350 + pt.jogadores.length * 420 + 450;
+    revelacaoDepois(pt, comeco, function () {
+      var indice = 0;
+      (function proxima() {
+        if (indice < pt.dados.totalRodadas - 1) {
+          revelacaoRodadaComum(pt, indice++, proxima);
+        } else {
+          revelacaoRodadaFinal(pt, function () {
+            revelacaoMostrarVencedor(pt, true);
+          });
+        }
+      })();
+    });
   }
-  function agendarQuadroPodio(pt) {
-    if (!pt || pt.inicio != null || pt.quadroAgendado || pt.fechado) return;
+
+  /* a apresentação só começa no primeiro quadro realmente
+     pintado (rAF duplo, teto de 4s) — aparelho ocupado não come
+     o começo, como nas pílulas (v121) */
+  function agendarApresentacaoRevelacao(pt) {
+    if (pt.etapa !== 'aguardando' || pt.quadroAgendado) return;
     pt.quadroAgendado = true;
     var geracao = pt.geracao;
+    var comecar = function () {
+      if (ui.podioTela !== pt || pt.geracao !== geracao ||
+          pt.fechado || pt.etapa !== 'aguardando') return;
+      if (document.hidden) {
+        pt.quadroAgendado = false; /* voltar reagenda no redesenho */
+        return;
+      }
+      pt.quadroAgendado = false;
+      if (pt.tetoTimer) clearTimeout(pt.tetoTimer);
+      pt.tetoTimer = null;
+      apresentarRevelacao(pt);
+    };
     if (window.requestAnimationFrame) {
       window.requestAnimationFrame(function () {
-        window.requestAnimationFrame(function () {
-          confirmarQuadroPodio(pt, geracao);
-        });
+        window.requestAnimationFrame(comecar);
       });
     }
-    pt.tetoTimer = setTimeout(function () {
-      confirmarQuadroPodio(pt, geracao);
-    }, PODIO_QUADRO_TETO_MS);
+    pt.tetoTimer = setTimeout(comecar, REVELACAO_QUADRO_TETO_MS);
   }
+
+  function novoPodioTela(view, chave, anunciarAgora) {
+    var pt = ui.podioTela = {
+      key: chave, fechado: false, saiuEm: 0, geracao: 0,
+      etapa: 'aguardando', quadroAgendado: false,
+      fanfarraPendente: anunciarAgora,
+      timers: [], quadros: [], anims: [], tetoTimer: null
+    };
+    construirRevelacao(pt, view);
+    if (anunciarAgora && !movimentoReduzido()) {
+      agendarApresentacaoRevelacao(pt);
+    } else {
+      /* reconectar já encerrado ou movimento reduzido: parado */
+      revelacaoEstadoFinal(pt);
+    }
+    return pt;
+  }
+
+  /* saiu da tela do fim de partida (flicker de fase, sala, tela
+     inicial): o véu some e os relógios param; ao voltar para o
+     mesmo fim, mid-revelação reapresenta completa e pódio final
+     continua como estava (atualizarPodioTela) */
   function marcarPodioForaDeTela() {
     var pt = ui.podioTela;
-    if (pt && !pt.saiuEm) pt.saiuEm = Date.now();
+    if (pt && !pt.saiuEm) {
+      pt.saiuEm = Date.now();
+      revelacaoLimpar(pt);
+      if (pt.veu) pt.veu.style.display = 'none';
+    }
   }
   function atualizarPodioTela(view) {
     if (view.phase !== 'matchEnd') {
@@ -8712,136 +9694,61 @@
     if (anunciarAgora) ui.podioAnimado = null;
     var pt = ui.podioTela;
     if (!pt || pt.key !== chave) {
-      pt = ui.podioTela = { key: chave, inicio: null, fechado: false,
-        saiuEm: 0, geracao: 0, fanfarraPendente: anunciarAgora };
-      if (anunciarAgora) {
-        reiniciarApresentacaoPodio(pt);
-        /* movimento reduzido: apresentação estática, fanfarra já */
-        if (pt.inicio != null) tocarFanfarraPodioSePendente(pt);
-      } else {
-        /* reconectar/entrar já encerrado: pódio parado, sem fanfarra */
-        pt.inicio = Date.now() - PODIO_CONFETE_MS;
-      }
+      novoPodioTela(view, chave, anunciarAgora);
       return;
     }
     if (anunciarAgora) {
       /* fim de partida reaplicado depois de ausência longa
-         (desfez e refez): apresenta completo de novo, com fanfarra */
+         (desfez e refez): apresenta completo de novo */
+      pt.geracao++;
       pt.fechado = false;
       pt.saiuEm = 0;
       pt.fanfarraPendente = true;
-      reiniciarApresentacaoPodio(pt);
-      if (pt.inicio != null) tocarFanfarraPodioSePendente(pt);
+      construirRevelacao(pt, view);
+      pt.etapa = 'aguardando';
+      if (movimentoReduzido()) revelacaoEstadoFinal(pt);
+      else agendarApresentacaoRevelacao(pt);
       return;
     }
     if (pt.saiuEm) {
       var ausencia = Date.now() - pt.saiuEm;
-      var completouAntes = pt.inicio != null &&
-        pt.inicio + PODIO_APRESENTACAO_MS <= pt.saiuEm;
+      var etapaAntes = pt.etapa;
       pt.saiuEm = 0;
-      if (!completouAntes) {
-        /* empate/snapshot no meio da subida: reapresenta completo */
+      if (etapaAntes === 'revelando' || etapaAntes === 'aguardando') {
+        /* empate/snapshot no meio da revelação: reapresenta
+           completa, com fanfarra */
+        pt.geracao++;
         pt.fechado = false;
-        reiniciarApresentacaoPodio(pt);
-        if (pt.inicio != null) tocarFanfarraPodioSePendente(pt);
-      } else if (ausencia >= PODIO_FLICKER_MS) {
-        /* ausência longa e voltou encerrado: mostra de novo, parado */
-        pt.fechado = false;
-        pt.inicio = Date.now() - PODIO_CONFETE_MS;
+        pt.fanfarraPendente = true;
+        construirRevelacao(pt, view);
+        pt.etapa = 'aguardando';
+        if (movimentoReduzido()) revelacaoEstadoFinal(pt);
+        else agendarApresentacaoRevelacao(pt);
+      } else if (ausencia >= REVELACAO_FLICKER_MS && !pt.fechado) {
+        /* ausência longa e voltou encerrado: estado final parado */
+        pt.geracao++;
+        construirRevelacao(pt, view);
+        revelacaoEstadoFinal(pt);
+      } else if (!pt.fechado && pt.veu) {
+        /* flicker curto: fica como estava, aberto no pódio final */
+        pt.veu.style.display = '';
       }
-      /* flicker curto: fica como estava (aberto parado ou fechado) */
+      /* fechado continua fechado no flicker curto */
     }
-  }
-  function podioTelaAberto(view) {
-    var pt = ui.podioTela;
-    return !!(view && view.phase === 'matchEnd' && pt && !pt.fechado &&
-      pt.key === chaveFimRodada(view));
+    /* aguardando quadro e a aba voltou: agenda a apresentação */
+    if (pt.etapa === 'aguardando' && !pt.fechado) {
+      agendarApresentacaoRevelacao(pt);
+    }
   }
   function fecharPodioTela() {
     var pt = ui.podioTela;
     if (!pt || pt.fechado) return;
     pt.fechado = true;
-    pt.geracao = (pt.geracao || 0) + 1;
-    if (pt.tetoTimer) clearTimeout(pt.tetoTimer);
-    pt.tetoTimer = null;
-    if (pt.fimTimer) clearTimeout(pt.fimTimer);
-    pt.fimTimer = null;
-    render();
+    pt.geracao++;
+    revelacaoLimpar(pt);
+    if (pt.veu && pt.veu.parentNode) pt.veu.parentNode.removeChild(pt.veu);
+    pt.veu = null;
   }
-  function podioOverlayHtml(view) {
-    if (!podioTelaAberto(view)) return '';
-    var rows = podioPartida(view);
-    if (!rows.length) return '';
-    var pt = ui.podioTela;
-    var aguardando = pt.inicio == null;
-    var decorrido = aguardando ? 0 : Date.now() - pt.inicio;
-    var animando = !aguardando && decorrido < PODIO_CONFETE_MS;
-    var atraso = function (baseMs) {
-      if (!animando) return '';
-      /* negativo pelo já decorrido: redesenho no meio continua a
-         subida/confetes, não recomeça nem apaga */
-      return ' style="animation-delay:' + (baseMs - decorrido) + 'ms"';
-    };
-    var coresConfete = ['#f2c230', '#e04a63', '#1f74b5', '#1e9e6a',
-      '#7a56c4', '#e07b2a', '#e56b9a', '#3fa7dd'];
-    var confetes = '';
-    for (var i = 0; i < 34; i++) {
-      confetes += '<span class="podio-confete" aria-hidden="true" style="' +
-        'left:' + ((i * 37) % 96 + 2) + '%;background:' +
-        coresConfete[i % coresConfete.length] +
-        (animando
-          ? ';animation-delay:' + (((i * 13) % 24) * 100 - decorrido) + 'ms'
-          : '') + '"></span>';
-    }
-    var inicial = function (nome) {
-      var t = String(nome || '?').trim();
-      return esc(t ? t.charAt(0).toUpperCase() : '?');
-    };
-    var lugarHtml = function (r) {
-      var primeiro = r.posicao === 1;
-      return '<div class="podio-lugar slot-' + r.slot +
-        ' pos-' + Math.min(r.posicao, 4) + '"' +
-        atraso(PODIO_SUBIDA_ATRASOS_MS[r.slot] || 0) + '>' +
-        (primeiro
-          ? '<div class="podio-coroa" aria-hidden="true">👑</div>' : '') +
-        '<div class="podio-avatar" style="background-color:' +
-        playerColorInfo(r.color).hex + '" aria-hidden="true">' +
-        inicial(r.name) + '</div>' +
-        '<div class="podio-nome">' + nomeCorHtml(r.name, r.color) +
-        '</div>' +
-        '<div class="podio-pontos">' + r.total + ' pts</div>' +
-        '<div class="podio-base">' + r.posicao + 'º</div></div>';
-    };
-    var noPodio = rows.filter(function (r) { return r.slot !== 'linha'; });
-    var naLinha = rows.filter(function (r) { return r.slot === 'linha'; });
-    var subtitulo = view.tie
-      ? 'Empate no topo!'
-      : nomeIdHtml(view, view.winnerId) + ' venceu!';
-    return '<div class="podio-veu" data-action="fechar-podio" ' +
-      'role="dialog" aria-label="Pódio: ' +
-      esc(rows.map(function (r) {
-        return r.posicao + 'º ' + r.name + ', ' + r.total + ' pontos';
-      }).join('; ')) + '. Toque para ver o resultado">' +
-      '<div class="podio' + (animando ? ' animando' : '') +
-      (aguardando ? ' aguardando-quadro' : '') +
-      (rows.length === 2 ? ' dois-jogadores' : '') +
-      (rows.filter(function (r) { return r.posicao === 1; }).length >= 3
-        ? ' empate-topo-3' : '') + '">' +
-      '<h2 class="podio-titulo">🏆 Fim da partida</h2>' +
-      '<p class="podio-subtitulo">' + subtitulo + '</p>' +
-      '<div class="podio-palco">' + confetes +
-      noPodio.map(lugarHtml).join('') + '</div>' +
-      naLinha.map(function (r) {
-        return '<p class="podio-quarto">' +
-          '<span class="cor-bolinha mini" style="background-color:' +
-          playerColorInfo(r.color).hex + '"></span> ' + r.posicao +
-          'º ' + nomeCorHtml(r.name, r.color) + ' · ' + r.total +
-          ' pts</p>';
-      }).join('') +
-      '</div>' +
-      '<p class="podio-dica">Toque para ver o resultado</p></div>';
-  }
-
   function roundResultHtml(view) {
     var r = view.roundResult;
     if (!r) return '';
@@ -8854,7 +9761,7 @@
       ? '<button class="botao grande" data-action="proxima-rodada">Próxima rodada</button>'
       : '<button class="botao grande" data-action="nova-partida">Nova partida</button>';
     /* v123/item 141: o pódio saiu daqui e ocupa a tela no meio,
-       com o fundo embaçado (podioOverlayHtml); atrás dele fica o
+       com o fundo embaçado (véu da revelação); atrás dele fica o
        resultado detalhado e o botão, revelados ao tocar na tela
        (placar por rodada continua no botão Placar do cabeçalho) */
     return '<section class="cartao destaque resultado-cartao">' +
@@ -9146,6 +10053,11 @@
       '(40 pontos com 2 jogadores, 35 com 3, 30 com 4) ao fim de uma ' +
       'rodada. Juntar as <strong>4 sereias</strong> vence a partida na ' +
       'hora.</p>' +
+      '<p><strong>No fim da partida</strong>, os pontos de todos giram ' +
+      'rodada a rodada até o acumulado de cada uma, com a coroinha em ' +
+      'quem lidera; na rodada final o suspense para do último para o ' +
+      'primeiro, e aí aparece o pódio. Toque na tela para ver o ' +
+      'resultado detalhado.</p>' +
       '<p><strong>Na sua vez:</strong> pegue a carta de cima de um dos ' +
       'dois descartes <em>ou</em> compre 2 do baralho, fique com 1 e ' +
       'descarte a outra numa pilha — se uma pilha estiver vazia, o ' +
@@ -11118,7 +12030,7 @@
     /* v97: voltar ao início zera a detecção de fim de rodada —
        reentrar numa rodada já encerrada não anuncia de novo */
     ui.fimRodadaFaseAnterior = null; ui.fimRodadaAnunciada = null;
-    ui.podioAnimado = null; ui.podioTela = null;
+    ui.podioAnimado = null; removerRevelacao(); ui.podioTela = null;
     if (ui.topoTimer) clearTimeout(ui.topoTimer);
     ui.topoTimer = null; ui.topoChave = null; ui.topoExpandido = false;
     limparHashConvite();

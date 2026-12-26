@@ -78,7 +78,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **139**; quem estiver numa versão antiga
+   é a **140**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -674,7 +674,25 @@ explica o motivo e espera o “Agora não”; baixando a dupla na mão,
 um aviso só de quem baixou explica e segura a contagem até ser
 lido. A rodada nunca encerra atrás de uma ação que não aconteceu;
 com alvo/descarte/baralho, o efeito resolve inteiro e só depois a
-vez/rodada encerra. A faixa embaixo
+vez/rodada encerra. **Revelação do vencedor** (versão 140, prévia
+aprovada): antes do pódio, os nomes chegam um a um (ordem
+alfabética, aparecendo primeiro o de baixo) e os pontos de todos
+giram rodada a rodada até o acumulado de cada uma, com a
+coroinha sobre a última letra de quem lidera, voando quando a
+liderança troca; os rótulos das rodadas se empurram da esquerda
+para a direita e o “Rodada final N”, vermelho luminoso, cai de
+cima amassando o anterior com poeira macia subindo dos cantinhos
+do R e do número. A rodada final gira devagar, com suspense:
+para do último para o primeiro, quem para apaga e desce, os
+acesos sobem e o vencedor termina no topo; no duelo 1º×2º cada
+ponto leva meio segundo, e o campeão só acelera depois de passar
+o 2º por 1 ponto. Com 4 jogadores, o 4º desce lá para baixo,
+escurece, explode virando pó quando o pódio aparece, fica ~3s
+fora e volta em fade suave, apagado. Aí vem a cena do vencedor —
+“Parabéns, NOME!”, pódio de três níveis no vão com confete e
+fanfarra, sem repetir os pontos — e fica até tocar. Reconectar
+com a partida já encerrada mostra o estado final parado; com
+movimento reduzido, idem. A faixa embaixo
 do cabeçalho é um degradê suave dessas cores, deslizando devagar.
 
 Cada jogador tem a **própria cor**, escolhida **antes de entrar**: na
