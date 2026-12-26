@@ -677,11 +677,18 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 }
 /* "Agora não" como botão de verdade, bem visível sobre o fundo da
    faixa nos dois temas; o "Usar" continua o destaque. */
-.sugestao-agora-nao {
-  background: var(--cartao); color: var(--texto);
-  border: 1.5px solid var(--sugestao-borda); font-weight: 600;
+/* v143/item 162: cores da foto aprovada — "Usar" pílula verde cheia
+   com texto branco; "Agora não" só contorno verde vivo, fundo
+   transparente e texto azul-claro. */
+.botao.sugestao-usar {
+  background: #1e7a4f; color: #fff; border-radius: 999px;
 }
-.sugestao-agora-nao:active { background: var(--superficie); }
+.botao.sugestao-usar:active { background: #17613e; }
+.botao.sugestao-agora-nao {
+  background: transparent; color: #a8d8f0;
+  border: 2px solid var(--verde); border-radius: 999px; font-weight: 600;
+}
+.botao.sugestao-agora-nao:active { background: rgba(53, 181, 124, 0.18); }
 /* v132/item 150: borda da pergunta da ação pulsando UMA vez por
    marco (10s/30s/1min, prévia aprovada); depois, silêncio — a
    faixa aguarda a decisão sem prazo. Redesenho no meio do pulso
@@ -1776,6 +1783,22 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 .tela-texto { min-width: 0; }
 .tela-texto h3 { margin: 0 0 0.25rem; font-size: 1rem; color: var(--azul-escuro); }
 .tela-texto p { margin: 0; line-height: 1.45; }
+/* v143/item 162: guia prático — um gesto por linha */
+.tela-texto ul { margin: 0; padding: 0; list-style: none; }
+.tela-texto li {
+  line-height: 1.4; padding: 0.12rem 0 0.12rem 1rem; position: relative;
+}
+.tela-texto li::before {
+  content: "›"; position: absolute; left: 0;
+  color: var(--dourado); font-weight: 800;
+}
+.tela-contagem {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 52px; height: 52px; border-radius: 50%;
+  border: 3px solid var(--dourado); color: var(--dourado);
+  font-weight: 800; font-size: 1.4rem;
+}
+.tela-toque-solto { position: static; }
 .tela-carta { width: 46px; border-radius: 5px; box-shadow: var(--sombra); }
 .tela-carta-grande { width: 62px; }
 .tela-verso.carta-verso { width: 46px; border-radius: 4px; }
@@ -1896,9 +1919,13 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   display: inline-flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;
   justify-content: center;
 }
-.tela-selo-agora {
-  background: var(--cartao); color: var(--azul-escuro);
+.tela-selo-botao.tela-selo-agora {
+  background: transparent; color: #a8d8f0;
   border: 2px solid var(--verde); padding: calc(0.3rem - 2px) 0.7rem;
+}
+.tela-selo-botao.tela-selo-topo {
+  background: var(--cartao); border: 1.5px solid var(--borda);
+  color: var(--texto); padding: calc(0.3rem - 1.5px) 0.85rem;
 }
 .tela-simbolo-num {
   display: inline-flex; align-items: center; gap: 0.3rem;
@@ -1909,7 +1936,7 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   .tela-passo { flex-direction: column; align-items: stretch; }
   .tela-desenho { width: auto; }
 }
-.tela-selo-botao { background: #1c7a4d; }
+.tela-selo-botao { background: #1e7a4f; }
 
 /* --- v119/item 137: Como jogar só com rolagem vertical ---
    Causa do movimento lateral: a marca de toque do desenho do bloco

@@ -2038,7 +2038,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 142;
+  var VERSAO_ATUAL = 144;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -10037,11 +10037,14 @@
       '<circle cx="20" cy="20" r="4.4" fill="currentColor"></circle>' +
       '</svg></span>';
   }
-  function telaPassoHtml(desenho, titulo, texto) {
+  /* v143/item 162: guia prático — um gesto por linha (lista curta),
+     sem regras nem tempos de espera. */
+  function telaPassoHtml(desenho, titulo, gestos) {
     return '<div class="tela-passo"><div class="tela-desenho" ' +
       'aria-hidden="true">' + desenho + '</div>' +
-      '<div class="tela-texto"><h3>' + titulo + '</h3><p>' + texto +
-      '</p></div></div>';
+      '<div class="tela-texto"><h3>' + titulo + '</h3><ul>' +
+      gestos.map(function (g) { return '<li>' + g + '</li>'; }).join('') +
+      '</ul></div></div>';
   }
   function regrasJogoHtml() {
     return '<p><strong>Objetivo:</strong> ser o primeiro a atingir a meta ' +
@@ -10093,400 +10096,124 @@
       'voltaria para ele.</p>';
   }
   function regrasTelaHtml() {
-    var mao = '<span class="tela-mao">' + cardImg(1, 'tela-carta') +
+    var mao3 = '<span class="tela-mao">' + cardImg(1, 'tela-carta') +
       cardImg(10, 'tela-carta') + cardImg(36, 'tela-carta') + '</span>';
-    return telaPassoHtml(
-        cardImg(7, 'tela-carta') + telaArrastoHtml() + mao,
-        'Pegar do descarte',
-        'Arraste a carta de cima de uma pilha para a sua mão, embaixo — ' +
-        'basta <strong>parte dela</strong> entrar na área da mão e ' +
-        'soltar — ou toque nela. Aí aparece, logo abaixo do bloco do ' +
-        'baralho, uma <strong>contagem de 3 ' +
-        'segundos</strong>: sem tocar em nada, a vez passa sozinha; ' +
-        'tocando fora de botões, você desfaz e a carta ' +
-        'volta para a pilha — tocar num botão (<strong>Usar</strong>/ ' +
-        '<strong>Agora não</strong>, por exemplo) executa aquele ' +
-        'botão na hora. Também dá para arrastar a carta de volta ' +
-        'para a pilha, ou tocar em <strong>Devolver à pilha</strong>. ' +
-        'Com dupla para baixar, aparece a faixa ' +
-        '<strong>Usar</strong>/<strong>Agora não</strong> e ela ' +
-        '<strong>espera a sua decisão sem prazo</strong> — a borda ' +
-        'dela pulsa uma vez aos 10 segundos, de novo aos 30 e de ' +
-        'novo a 1 minuto, depois para. Enquanto a ação estiver ' +
-        'pendente, <strong>nada finaliza a vez</strong> e, mesmo ' +
-        'com <strong>7+ pontos</strong>, as pílulas de decisão ' +
-        '<strong>não aparecem ainda</strong>: elas só sobem no ' +
-        '<strong>meio da tela</strong> depois que você resolver a ' +
-        'ação (veja “Encerrar a rodada”). Sem dupla pendente e ' +
-        'com 7+, não há contagem: as pílulas aparecem direto. ' +
-        'Fora desse momento, ' +
-        'não há botão de finalizar: a vez passa pela contagem.') +
-      telaPassoHtml(
-        '<span class="tela-compra-mesa">' +
-        '<span class="tela-compra-mesa-fileira">' +
-        versoCartaHtml('tela-verso') + cardImg(7, 'tela-carta') +
-        cardImg(10, 'tela-carta') + '</span>' +
-        '<span class="tela-compra-mesa-compradas">' +
-        '<span class="tela-vazia tela-inclinada-esq"></span>' +
-        cardImg(41, 'tela-carta tela-inclinada-dir') +
-        '</span></span>',
-        'Comprar do monte',
-        'Toque no baralho (o barquinho) — ele afunda de leve ao ' +
-        'tocar, igual a qualquer carta: as 2 cartas saem de cima do ' +
-        'baralho e descem para a frente das outras cartas, uma ao ' +
-        'lado da outra e ligeiramente inclinadas, com a pontinha ' +
-        'por cima do baralho e das pilhas, sem bloco em ' +
-        'volta. <strong>Durante a descida elas ainda não ' +
-        'aparecem nem dá para tocar nelas</strong> — primeiro o ' +
-        'efeito, depois as cartas aparecem já no lugar para você ' +
-        'decidir. Elas ficam ali até você decidir, e puxar a sua ' +
-        'mão para cima cobre as duas sem elas voltarem ao baralho. ' +
-        '<strong>Arraste uma delas direto para uma pilha</strong> e ' +
-        'pronto: a outra entra na sua mão sozinha, sem precisar ' +
-        'escolher antes — ou toque numa pilha e depois na carta que ' +
-        'quer descartar nela. Também dá para tocar na ' +
-        'que fica com você (ou arrastar ela para a mão, soltando em ' +
-        'qualquer ponto do bloco, inclusive sobre as cartas que já ' +
-        'estão lá): ela já aparece ' +
-        'na sua mão de forma <strong>tracejada</strong>, encaixada na ' +
-        'posição onde você soltou — colocada ali, ' +
-        'mas ainda não decidida de vez — e o lugar dela nas compradas ' +
-        'fica <strong>vazio</strong>. Aí pegue a outra e arraste para ' +
-        'uma pilha, ou toque na pilha: o tracejado sai e a carta fica ' +
-        'firme na mão. Se uma pilha estiver vazia, o descarte vai ' +
-        'obrigatoriamente para ela (a outra fica apagada) e o selo na ' +
-        'carta diz “Arraste para a área de pilha vazia”. Para trocar ' +
-        'a escolha: toque na outra carta, toque na tracejada ou no ' +
-        'lugar vazio, ou — já descartada — toque na ' +
-        'carta que ficou na mão ou no botão <strong>Trocar a ' +
-        'escolha</strong>. <strong>Descartou, começa a contagem de 3 ' +
-        'segundos</strong> e a vez passa sozinha — tocar fora de ' +
-        'botões desfaz e as duas cartas voltam para você ' +
-        'escolher de novo. Com dupla para baixar, a faixa ' +
-        '<strong>Usar</strong>/<strong>Agora não</strong> espera a ' +
-        'sua escolha <strong>sem prazo</strong> (a borda pulsa uma ' +
-        'vez aos 10 segundos, aos 30 e a 1 minuto) — enquanto ela ' +
-        'espera, nada finaliza a vez e, mesmo com <strong>7+ ' +
-        'pontos</strong>, as pílulas de decisão só aparecem no ' +
-        '<strong>meio da tela</strong> depois que você resolver a ' +
-        'ação (veja “Encerrar a rodada”).') +
-      telaPassoHtml(
-        '<span class="tela-dupla">' + cardImg(3, 'tela-carta') +
-        '<span class="tela-dupla-sobre">' + cardImg(4, 'tela-carta') +
-        '</span></span><span class="tela-botoes-dupla">' +
-        '<span class="tela-selo-botao">Usar</span>' +
-        '<span class="tela-selo-botao tela-selo-agora">Agora não</span>' +
-        '</span>',
-        'Baixar uma dupla',
-        'Arraste uma carta sobre o <strong>centro</strong> da outra ' +
-        'na sua mão, ou toque nas ' +
-        'duas — com o par selecionado aparece o botão <strong>Baixar ' +
-        'dupla</strong>. Se você tiver uma dupla, aparece uma faixa ' +
-        'acima da mão, com <strong>Usar</strong> e <strong>Agora ' +
-        'não</strong> lado a lado: toque em Usar e o efeito acontece ' +
-        'na hora (caranguejos abrem uma pilha, peixes compram 1, ' +
-        'tubarão rouba, barcos já começam a outra vez). ' +
-        '<strong>Usou o efeito, a jogada finaliza sozinha</strong>: ' +
-        'peixes compram a carta — um aviso rapidinho acima da sua ' +
-        'mão confirma, só para você —, caranguejos pegam do ' +
-        'descarte e tubarão rouba; feita a ação, não fica botão de ' +
-        'finalizar esperando: entra a <strong>contagem que passa a ' +
-        'vez</strong> (com <strong>7+ pontos</strong>, aparecem no ' +
-        'meio da tela as pílulas <strong>Encerrar a rodada</strong>, ' +
-        '<strong>Mais uma vez de cada</strong> e <strong>Continuar a ' +
-        'rodada</strong>). Se sobrar <strong>outra dupla</strong> ' +
-        'para baixar, a faixa volta a esperar a sua decisão sem ' +
-        'prazo — e as pílulas só aparecem depois que você resolver ' +
-        'essa ação também. ' +
-        '“Agora não” dispensa o aviso e também entra na contagem ' +
-        '(com 7+, faz as pílulas aparecerem). Na ' +
-        'mão só aparecem botões que dá para usar naquele momento.') +
-      telaPassoHtml(
-        '<span class="tela-com-toque">' + cardImg(55, 'tela-carta') +
-        telaToqueHtml() + '</span>' + telaSetaHtml() +
-        cardImg(55, 'tela-carta tela-carta-grande'),
-        'Ampliar uma carta',
-        'Pressione e segure numa carta da pilha, da sua mão ou das ' +
-        'compradas para ver ela grande, com o nome e o que a dupla ' +
-        'dela faz. Na pilha, fora do caranguejo, só a carta do topo ' +
-        'aparece — as de baixo ninguém olha; durante o caranguejo, ' +
-        'tocar na pilha já abre as cartas dela (veja abaixo). Toque ' +
-        'na tela para fechar.') +
-      telaPassoHtml(
-        '<span class="tela-crab">' + cardImg(24, 'tela-carta') +
-        cardImg(18, 'tela-carta tela-crab-escolhida') +
-        cardImg(43, 'tela-carta') + telaToqueHtml() + '</span>',
-        'Caranguejos: pegar do descarte',
-        'Baixou a dupla de caranguejos, uma <strong>legenda ' +
-        'momentânea</strong> no topo lembra o que fazer — “Toque na ' +
-        'pilha para escolher sua carta” — e volta se você ficar ' +
-        'parado. <strong>Toque numa pilha</strong> (segurar também ' +
-        'abre): ela já abre mostrando <strong>todas as ' +
-        'cartas dela juntas</strong>, e a outra pilha fica fechada. ' +
-        '<strong>Toque na carta que você quer ou arraste ela até a ' +
-        'sua mão</strong>, soltando na posição onde ela deve entrar: ' +
-        'forma a <strong>contagem de ' +
-        '3 segundos</strong> — tocando fora, cancela e você escolhe ' +
-        'outra ali mesmo; soltar o arrasto fora da mão não toma a ' +
-        'carta e o painel continua aberto; sem tocar, a carta vai ' +
-        'para a sua mão sem ninguém ver qual foi. Feita a ação, ' +
-        '<strong>entra a ' +
-        'contagem que passa a vez</strong> — sem botão de finalizar ' +
-        'esperando; com <strong>7+ pontos</strong>, aparecem no meio ' +
-        'da tela as pílulas <strong>Encerrar a rodada</strong>, ' +
-        '<strong>Mais uma vez de cada</strong> e <strong>Continuar a ' +
-        'rodada</strong> (veja “Encerrar a rodada”). Com outra dupla ' +
-        'para baixar, a faixa ' +
-        '<strong>Usar</strong>/<strong>Agora não</strong> espera a ' +
-        'sua decisão <strong>sem prazo</strong>, e as pílulas só ' +
-        'aparecem depois que você resolver essa ação.') +
-      telaPassoHtml(
-        '<span class="tela-pontos">7 pts ⓘ</span>' +
-        telaSetaHtml() +
-        '<span class="tela-balao">Dupla +1<br>Pinguins +3<br>' +
-        'Sereia +3</span>',
-        'Ver de onde vêm seus pontos',
-        'Seus pontos aparecem numa <strong>pílula dourada ' +
-        'pequenininha embaixo das cartas da sua mão</strong> — só ' +
-        'quando você já tem ponto; com zero, não aparece nada. Toque ' +
-        'nela: abre um balãozinho logo acima, com o resumo item a ' +
-        'item dos seus pontos atuais. A ' +
-        'última carta que você juntou à mão fica com um <strong>anel ' +
-        'dourado</strong> em volta.') +
-      telaPassoHtml(
-        '<span class="tela-mao-aberta">' +
-        '<span class="tela-mao-alca"></span>' +
-        '<span class="tela-mao-fileiras">' +
-        cardImg(7, 'tela-carta') + cardImg(15, 'tela-carta') +
-        cardImg(24, 'tela-carta') + cardImg(43, 'tela-carta') +
-        cardImg(50, 'tela-carta') + cardImg(52, 'tela-carta') +
-        '</span>' + telaToqueHtml() + '</span>',
-        'Ver todas as suas cartas',
-        'As cartas da sua mão vêm primeiro e as ' +
-        '<strong>duplas já deitadas ficam no final</strong>, ' +
-        'menores. Com muitas cartas, a sua mão rola para o lado. ' +
-        'Para ver todas de uma vez, <strong>arraste para cima</strong> a ' +
-        'alçazinha no topo do bloco <strong>“Sua mão”</strong> (ela ' +
-        'só aparece quando a mão tem <strong>duas linhas ou ' +
-        'mais</strong> de cartas; com uma linha só, não há o que ' +
-        'abrir) — ou ' +
-        'qualquer <strong>área livre do bloco</strong> (fundo, ' +
-        'espaços entre as cartas), desde que não comece numa carta: ' +
-        'o bloco cresce acompanhando o dedo e as cartas se ' +
-        '<strong>realocam em fileiras</strong> no espaço aberto. ' +
-        'Ele só sobe o necessário para as <strong>linhas que têm ' +
-        'carta</strong> — sem linha vazia — e no máximo até logo ' +
-        'abaixo do <strong>cabeçalho do jogo</strong>, sem passar ' +
-        'dele; com cartas demais para esse espaço, as fileiras ' +
-        'rolam por dentro do bloco. ' +
-        'Arraste para baixo para recolher de volta à fileira única — ' +
-        'ou só <strong>toque na alça ou numa área livre</strong> ' +
-        'para abrir e fechar. ' +
-        'Para <strong>mudar uma carta de posição</strong> na sua ' +
-        'mão, arraste a carta e solte onde a <strong>barrinha ' +
-        'dourada</strong> mostrar o encaixe — nas bordas, nos vãos ' +
-        'ou nas pontas; no centro do par, baixa a dupla. Só as ' +
-        'cartas ainda na mão mexem: as <strong>baixadas não</strong>. ' +
-        'Para trocar de posição na fileira recolhida, comece o ' +
-        'arrasto <strong>levemente para cima ou para baixo</strong> ' +
-        'para pegar a carta e aí mova para o lado; arrastar ' +
-        '<strong>bem para o lado</strong> rola a fileira para ' +
-        'espiar as cartas escondidas, sem trocar nada de lugar. ' +
-        'Na mão aberta, arrastar para o lado pega a carta e para ' +
-        'cima/baixo rola as fileiras. A ordem que você deixar é a ' +
-        'que vale se ' +
-        'roubarem de você por posição. ' +
-        'Com a mão para cima, a mesa <strong>não muda de ' +
-        'tamanho</strong>: é o bloco da mão que se sobrepõe a ela, ' +
-        'até o limite das linhas com carta e do cabeçalho. Com ' +
-        'muitas cartas ele pode cobrir o baralho e as pilhas — ' +
-        'arraste para baixo para voltar a eles. ' +
-        'Se o bloco aberto ficar <strong>por cima de outro bloco</strong> ' +
-        'e você ficar <strong>8 segundos sem tocar nem mexer na ' +
-        'tela</strong>, ele <strong>abaixa devagar sozinho</strong> ' +
-        'só até deixar de ficar por cima — pode parar maior que o ' +
-        'tamanho original. Se não estiver por cima de bloco nenhum, ' +
-        'ele <strong>fica do tamanho que você deixou</strong>. Com o ' +
-        'dedo encostado na tela, mesmo parado, ele não abaixa — os 8 ' +
-        'segundos contam a partir de soltar o dedo. Tocar durante a ' +
-        'descida interrompe.') +
-      telaPassoHtml(
-        '<span class="tela-roubo-tela"><span class="tela-versos">' +
-        '<span class="tela-verso-num">' + versoCartaHtml('tela-verso') +
-        '<b>1</b></span>' +
-        '<span class="tela-verso-num tela-verso-tocado">' +
-        versoCartaHtml('tela-verso') + '<b>2</b>' + telaToqueHtml() +
-        '</span>' +
-        '<span class="tela-verso-num">' + versoCartaHtml('tela-verso') +
-        '<b>3</b></span></span></span>',
-        'Roubar com tubarão + nadador',
-        'Escolha o oponente vendo quantas cartas cada um tem (quem ' +
-        'pediu mais uma vez de cada está protegido e não entra na ' +
-        'lista). ' +
-        'Com <strong>um oponente só</strong> — partida de 2, ou os ' +
-        'outros protegidos/sem cartas — não há escolha: vai ' +
-        '<strong>direto para ele embaralhar</strong>. ' +
-        'Se <strong>não houver ninguém para roubar</strong> (na sua ' +
-        'última vez do mais uma vez de cada, por exemplo, o único ' +
-        'outro pode ser quem pediu, protegido), a faixa avisa o ' +
-        'motivo em vez de oferecer o <strong>Usar</strong> — a ' +
-        'rodada não encerra atrás de uma ação que não aconteceu. ' +
-        'Ele recebe o aviso <strong>com som e vibração</strong> e ' +
-        'embaralha <strong>na própria mão</strong>, sem tela ' +
-        'separada: arrastando as cartas de posição, tocando em duas ' +
-        'cartas para trocar ou no botão <strong>🔀 Embaralhar</strong> ' +
-        'no bloco da mão dele — e confirma em ' +
-        '“Pronto, pode pegar”. Aí as cartas dele aparecem viradas ' +
-        '<strong>ocupando a tela toda</strong>, bem grandes, com o ' +
-        'número da posição pequeno embaixo de cada uma, nas ' +
-        'posições exatas que ele deixou — a mesa some ' +
-        'nesse momento, é só escolher: toque numa posição e você ' +
-        'pega aquela carta de verdade. Escolhido o oponente, não dá ' +
-        'para cancelar o roubo. Ao pegar, um aviso só seu mostra ' +
-        'qual carta você adquiriu (some sozinho em alguns segundos ' +
-        'ou tocando nele); se roubarem de você, um aviso só seu ' +
-        'mostra qual carta foi tirada e por quem — os outros não ' +
-        'veem.') +
-      telaPassoHtml(
-        '<span class="tela-encerrar"><span class="tela-botao-stop">' +
-        'Encerrar a rodada</span><span class="tela-botao-uc">Mais uma ' +
-        'vez de cada</span><span class="tela-botao-continuar">' +
-        'Continuar a rodada</span></span>',
-        'Encerrar a rodada',
-        'Terminando a jogada com <strong>7+ pontos</strong> e ' +
-        '<strong>sem ação pendente</strong>, ' +
-        '<strong>não há contagem</strong>: a vez espera a sua decisão ' +
-        'e três pílulas sobem no <strong>meio da tela</strong>, entre ' +
-        'a mesa e a sua mão — <strong>Encerrar a rodada</strong> ' +
-        '(rosa-coral: a rodada termina na hora), <strong>Mais uma ' +
-        'vez de cada</strong> (roxo: cada outro joga só mais uma vez ' +
-        'e a rodada para) e <strong>Continuar a rodada</strong> ' +
-        '(verde: só passa a vez, a rodada segue). A pílula ' +
-        '<strong>Continuar a rodada pisca duas vezes</strong> depois ' +
-        'de 10 segundos esperando, de novo depois de mais 20 e de ' +
-        'novo depois de mais 30; segue <strong>1 minuto sem mostrar ' +
-        'nada</strong> e só então vem a <strong>contagem padrão de 3 ' +
-        'segundos</strong>, que finaliza por você e passa a vez. ' +
-        'Tocar nesses 3 segundos volta à decisão e recomeça essa ' +
-        'espera inteira. Isso vale também depois de usar o ' +
-        'efeito de uma ' +
-        'dupla: feita a ação, não fica botão de finalizar ' +
-        'esperando — a jogada segue esse caminho comum. Se você ' +
-        'tiver uma <strong>dupla para baixar</strong>, a faixa ' +
-        '<strong>Usar</strong>/<strong>Agora não</strong> vem ' +
-        '<strong>antes</strong>: enquanto ela espera a sua decisão ' +
-        '— sem prazo, a borda pulsando uma vez aos 10 segundos, ' +
-        'aos 30 e a 1 minuto — as três pílulas <strong>não ' +
-        'aparecem</strong> e nada finaliza a vez; resolveu a ação, ' +
-        'aí sim as pílulas sobem e essa espera começa. ' +
-        'Fora desses momentos, não há botão de finalizar: a vez ' +
-        'passa pela contagem. Enquanto a jogada não termina, a ' +
-        'carta que você descartou <strong>só aparece na pilha ' +
-        'quando os 3 segundos acabarem e a vez passar</strong> — ' +
-        'nem você vê ela na pilha antes disso; desfazer ' +
-        'nessa janela não mostra nada para ninguém. Se ' +
-        'alguém pedir <strong>mais uma vez de cada</strong>, o aviso ' +
-        'fica fixo na tela com o nome de quem pediu, com uma borda em ' +
-        'volta da tela enquanto durar, e cada outro joga uma última ' +
-        'vez. Quando a rodada termina — encerrada na hora, aposta ' +
-        'resolvida, 4 sereias ou baralho acabado — <strong>toca um ' +
-        'som de fim de rodada e a borda da tela pisca</strong> na ' +
-        'cor do desfecho, para todo mundo perceber. Como pontua ' +
-        'cada um está na aba “Regras do jogo”.') +
-      telaPassoHtml(
-        '<span class="tela-convite"><span class="tela-codigo">KXP' +
-        '<span class="tela-codigo-seta">↻</span></span>' +
-        '<span class="tela-qr" aria-hidden="true"></span>' +
-        '<span class="tela-selo-botao">Placar</span></span>',
-        'Convite, código e placar',
-        'O botão <strong>Convite</strong>, no topo, mostra o código da ' +
-        'sala (3 letras) e quem já entrou; o QR Code só ' +
-        'aparece ao tocar em “Mostrar QR Code”. Quem entra pela câmera ' +
-        'do celular cai direto na tela do nome; pelo código, toca em ' +
-        '“Entrar numa sala” na tela inicial e digita as 3 letras, ou ' +
-        'toca em “Ler QR Code” e aponta a câmera. Sem o nome ' +
-        'preenchido, o botão <strong>Entrar</strong> fica desativado ' +
-        'e o jogo avisa para preencher o nome. ' +
-        'Se o código não funcionar, quem está na sala toca na setinha ' +
-        '<strong>↻</strong> ao lado dele e gera um código novo para a ' +
-        'mesma sala, sem derrubar ninguém. Qualquer um na sala pode ' +
-        'convidar e começar a partida (com 2 ou mais). O botão ' +
-        '<strong>Placar</strong> mostra os pontos por rodada e a ' +
-        'meta; com ele aberto, o botão vira <strong>Esconder ' +
-        'placar</strong> para voltar. A <strong>meta</strong> é ' +
-        'quantos pontos tem que ' +
-        'atingir, conforme a quantidade de jogadores) — toque ' +
-        'numa rodada para rever o resumo dela; número circulado com ' +
-        'tracejado dourado é rodada com bônus de cor. ' +
-        'No placar também dá para <strong>encerrar a partida</strong> ' +
-        'antes da meta, sem outra rodada: toque em “Encerrar ' +
-        'partida” e confirme no mesmo botão.') +
-      telaPassoHtml(
-        '<span class="tela-topo-desenho">' +
-        '<span class="tela-topo-linha">Rodada 1 · Sua vez ' +
-        '<span class="tela-topo-seta">▾</span> ' +
-        '<span class="tela-jogadores">Jogadores</span></span>' +
-        '<span class="tela-topo-detalhe">Luciane: descartou ' +
-        cardImg(7, 'tela-carta-mini') + '</span></span>' +
-        telaToqueHtml(),
-        'O bloco da vez abre e recolhe',
-        'O bloco fininho em cima da mesa mostra a rodada e de quem é ' +
-        'a vez — na sua vez, o <strong>Sua vez</strong> fica piscando ' +
-        'em vermelho luminoso. Quando a vez muda ou alguém joga, ele <strong>se ' +
-        'expande por cima do baralho e das pilhas</strong>, sem empurrar ' +
-        'a mesa para baixo, mostrando a última ação — com a miniatura ' +
-        'da carta quando ela é pública; carta secreta nunca aparece — ' +
-        'e depois <strong>se recolhe sozinho</strong> no mesmo lugar. ' +
-        'Toque nele para abrir ou fechar na mão. ' +
-        'Os <strong>jogadores ficam escondidos</strong>: toque na ' +
-        'palavra apagada <strong>Jogadores</strong> nesse bloco para ' +
-        'abrir a janelinha resumida — cor, nome, quantas cartas cada ' +
-        'um tem, de quem é a vez e quem está desconectado (com o ' +
-        'botão <strong>Reconectar</strong>). Toque na ' +
-        '<strong>quantidade de cartas</strong> de um jogador para ' +
-        'ver as <strong>duplas que ele já desceu</strong>; toque ' +
-        'numa dupla para ver as duas um pouco maiores, e toque de ' +
-        'novo para voltar. Ela <strong>some ' +
-        'sozinha depois de alguns segundos</strong> — toque fora ' +
-        'para fechar antes, ou em <strong>Jogadores</strong> de ' +
-        'novo para ver outra vez.') +
+    var codigoQr = '<span class="tela-codigo">KXP</span>' +
+      '<span class="tela-qr"></span>';
+    return telaPassoHtml(codigoQr, 'Entrar na sala', [
+        'Toque em <strong>Entrar numa sala</strong> e digite o código ' +
+          'de 3 letras.',
+        'Ou toque em <strong>Ler QR Code</strong> e aponte a câmera.',
+        'Preencha seu nome antes — sem nome, não entra.']) +
       telaPassoHtml(
         versoCartaHtml('tela-verso') + telaSetaHtml() +
-        '<span class="tela-simbolo-num">' + cartasSimboloHtml() +
-        '<strong>12</strong></span>',
-        'O verso e o lequezinho de cartas',
-        'O monte é o verso azul-marinho do barquinho. Acima do monte e ' +
-        'de cada pilha, e ao lado do nome de cada jogador, o ' +
-        '<strong>lequezinho de três cartas com um número</strong> diz ' +
-        'quantas cartas tem ali — no monte, na pilha ou na mão da ' +
-        'pessoa.') +
+          '<span class="tela-duas">' + cardImg(7, 'tela-carta') +
+          cardImg(10, 'tela-carta') + '</span>',
+        'Comprar do baralho', [
+        'Na sua vez, toque no <strong>baralho</strong>.',
+        'Descem 2 cartas: uma fica com você, a outra vai pra pilha.']) +
       telaPassoHtml(
-        '<span class="tela-cores">' +
-        '<span class="cor-bolinha tela-bolinha" ' +
-        'style="background-color:#008cf0"></span>' +
-        '<span class="cor-bolinha tela-bolinha" ' +
-        'style="background-color:#fa1478"></span>' +
-        '<span class="cor-bolinha tela-bolinha" ' +
-        'style="background-color:#14c86e"></span>' +
-        '<span class="tela-tela-brilho"></span></span>',
-        'Sua cor e a sua vez',
-        'O círculo ao lado do seu nome, já na tela inicial, abre a ' +
-        'fileira de cores e escolhe a sua antes de entrar; na sala e ' +
-        'na janelinha ' +
-        '<strong>Jogadores</strong>, toque nela para ' +
-        'trocar — se escolher a cor de outra pessoa, vocês trocam, e ' +
-        'nunca ficam duas iguais. Quando a ' +
-        'borda da tela brilhar duas vezes (com som e vibração), é a sua ' +
-        'vez — usar a ação de uma dupla na sua vez não repete o aviso. ' +
-        'Sua mão fica sempre visível embaixo, e o botão ' +
-        '<strong>Sair</strong> volta à tela inicial sem derrubar os ' +
-        'outros: quem voltar pelo código recupera mão, pontos e vez. ' +
-        'Durante o jogo, tocar no nome <strong>Sea Salt &amp; Paper</strong> ' +
-        'lá em cima abre o <strong>Como jogar</strong> e o ' +
-        '<strong>Ver o vídeo</strong> — o vídeo de como jogar em ' +
-        '<strong>tela cheia</strong>: as setas nas laterais trocam ' +
-        'de capítulo e <strong>dois toques</strong> de um lado ' +
-        'voltam ou avançam 10 segundos.');
+        '<span class="tela-duas">' + cardImg(7, 'tela-carta') +
+          cardImg(10, 'tela-carta') + '</span>' + telaArrastoHtml() +
+          '<span class="tela-mao">' + cardImg(1, 'tela-carta') +
+          cardImg(36, 'tela-carta') + '</span>',
+        'Escolher a carta', [
+        'Arraste a que você quer pra <strong>sua mão</strong>, embaixo.',
+        'Ou só toque nela.']) +
+      telaPassoHtml(
+        cardImg(10, 'tela-carta') + telaArrastoHtml() +
+          '<span class="tela-duas">' + versoCartaHtml('tela-verso') +
+          cardImg(15, 'tela-carta') + '</span>',
+        'Descartar a outra', [
+        'Arraste a outra pra uma <strong>pilha</strong>.',
+        'Ou toque na pilha e depois na carta.',
+        'Pilha vazia? O descarte vai pra ela.']) +
+      telaPassoHtml(
+        cardImg(7, 'tela-carta') + telaArrastoHtml() + mao3,
+        'Pegar do descarte', [
+        'Em vez de comprar: arraste a carta de cima da pilha pra ' +
+          'sua mão.',
+        'Ou só toque nela.']) +
+      telaPassoHtml(
+        '<span class="tela-dupla">' + cardImg(3, 'tela-carta') +
+          '<span class="tela-dupla-sobre">' + cardImg(4, 'tela-carta') +
+          '</span></span><span class="tela-botoes-dupla">' +
+          '<span class="tela-selo-botao">Usar</span>' +
+          '<span class="tela-selo-botao tela-selo-agora">Agora não</span>' +
+          '</span>',
+        'Usar uma dupla', [
+        'Apareceu <strong>Usar / Agora não</strong>? Toque em ' +
+          '<strong>Usar</strong>.',
+        'Ou arraste uma carta sobre o par dela na mão.']) +
+      telaPassoHtml(
+        '<span class="tela-crab">' + cardImg(24, 'tela-carta') +
+          cardImg(18, 'tela-carta tela-crab-escolhida') +
+          cardImg(43, 'tela-carta') + telaToqueHtml() + '</span>',
+        'Caranguejos', [
+        'Toque numa pilha: ela abre <strong>todas as cartas</strong> dela.',
+        'Toque na que você quer — ou arraste pra mão.']) +
+      telaPassoHtml(
+        '<span class="tela-roubo-tela"><span class="tela-versos">' +
+          '<span class="tela-verso-num">' + versoCartaHtml('tela-verso') +
+          '<b>1</b></span>' +
+          '<span class="tela-verso-num tela-verso-tocado">' +
+          versoCartaHtml('tela-verso') + '<b>2</b></span>' +
+          '<span class="tela-verso-num">' + versoCartaHtml('tela-verso') +
+          '<b>3</b></span></span></span>',
+        'Roubar — tubarão + nadador', [
+        'Toque em <strong>quem</strong> você quer roubar.',
+        'Depois toque numa <strong>carta virada</strong> dele.']) +
+      telaPassoHtml(
+        '<span class="tela-mao">' + cardImg(7, 'tela-carta') +
+          cardImg(15, 'tela-carta') + cardImg(24, 'tela-carta') +
+          '</span><span class="tela-selo-botao">🔀 Embaralhar</span>',
+        'Roubaram de você', [
+        'Embaralhe sua mão arrastando as cartas — ou toque em ' +
+          '<strong>🔀</strong>.',
+        'Toque em <strong>Pronto, pode pegar</strong>.']) +
+      telaPassoHtml(
+        '<span class="tela-encerrar">' +
+          '<span class="tela-botao-stop">Encerrar a rodada</span>' +
+          '<span class="tela-botao-uc">Mais uma vez de cada</span>' +
+          '<span class="tela-botao-continuar">Continuar a rodada</span>' +
+          '</span>',
+        'Encerrar a rodada', [
+        'Com <strong>7+ pontos</strong>, três botões sobem no meio ' +
+          'da tela.',
+        'Toque no que você quer.']) +
+      telaPassoHtml(
+        '<span class="tela-contagem">3</span>' +
+          telaToqueHtml().replace('tela-toque', 'tela-toque tela-toque-solto'),
+        'Desfazer', [
+        'Jogou e se arrependeu? <strong>Toque na tela</strong> antes ' +
+          'da contagem acabar.',
+        'A carta volta e você joga de novo.']) +
+      telaPassoHtml(
+        '<span class="tela-pontos">7 pts ⓘ</span>' + telaSetaHtml() +
+          '<span class="tela-balao">Dupla +1<br>Pinguins +3</span>',
+        'Ver seus pontos', [
+        'Toque na <strong>pílula dourada</strong> embaixo da sua mão.']) +
+      telaPassoHtml(
+        '<span class="tela-selo-botao tela-selo-topo">Placar</span>' +
+          '<span class="tela-selo-botao tela-selo-topo">Jogadores</span>',
+        'Placar e jogadores', [
+        'Toque em <strong>Placar</strong> pra ver os pontos de todos.',
+        'Toque em <strong>Jogadores</strong> pra ver quantas cartas ' +
+          'cada um tem.']) +
+      telaPassoHtml(codigoQr, 'Convite', [
+        'Toque em <strong>Convite</strong> pra ver o código da sala.',
+        'Toque em <strong>Mostrar QR Code</strong> pra exibir o QR.']) +
+      telaPassoHtml(
+        '<span class="tela-mao-aberta"><span class="tela-mao-alca">' +
+          '</span><span class="tela-mao-fileiras">' +
+          cardImg(7, 'tela-carta') + cardImg(15, 'tela-carta') +
+          cardImg(24, 'tela-carta') + cardImg(43, 'tela-carta') +
+          cardImg(50, 'tela-carta') + cardImg(52, 'tela-carta') +
+          '</span></span>',
+        'Sua mão', [
+        'Arraste a mão <strong>pra cima</strong> pra ver todas as cartas.',
+        'Arraste uma carta <strong>pro lado</strong> pra mudar a ordem.',
+        '<strong>Segure</strong> numa carta pra ver ela grande.']);
   }
 
   /* ---------- v88: vídeo "como jogar" dentro do jogo ----------
@@ -10500,17 +10227,17 @@
      perde estado da partida; o som só existe com o vídeo aberto. */
   var VIDEO_CAPITULOS = [
     { titulo: 'Abertura', tempo: 0 },
-    { titulo: 'O objetivo', tempo: 6.74 },
-    { titulo: 'Sua vez', tempo: 21.61 },
-    { titulo: 'Duplas e poderes', tempo: 38.72 },
-    { titulo: 'Roubaram de você', tempo: 59.50 },
-    { titulo: 'Coleções e sereias', tempo: 78.85 },
-    { titulo: 'STOP ou ÚLTIMA CHANCE', tempo: 101.05 },
-    { titulo: 'Mexendo na tela', tempo: 126.85 },
-    { titulo: 'A contagem', tempo: 147.95 },
-    { titulo: 'Jogar junto', tempo: 172.58 }
+    { titulo: 'O objetivo', tempo: 6.63 },
+    { titulo: 'Sua vez', tempo: 20.0 },
+    { titulo: 'Duplas e poderes', tempo: 36.49 },
+    { titulo: 'Roubaram de você', tempo: 58.77 },
+    { titulo: 'Coleções e sereias', tempo: 78.63 },
+    { titulo: 'STOP ou ÚLTIMA CHANCE', tempo: 99.88 },
+    { titulo: 'Mexendo na tela', tempo: 122.74 },
+    { titulo: 'A contagem', tempo: 142.31 },
+    { titulo: 'Jogar junto', tempo: 165.91 }
   ];
-  var VIDEO_DURACAO = 191.6;
+  var VIDEO_DURACAO = 184.41;
   function videoTempoTexto(segundos) {
     var total = Math.max(0, Math.floor(segundos || 0));
     var min = Math.floor(total / 60);
@@ -10715,7 +10442,7 @@
   var VIDEO_PARTES_BYTES = [1174510, 1174510, 1174510, 1174510,
     1174510, 1174510, 1174510, 1174506];
   function baixarVideoParte(indice, aoFracao) {
-    return fetch('video-parte-' + (indice + 1) + '.js?v=88')
+    return fetch('video-parte-' + (indice + 1) + '.js?v=144')
       .then(function (resp) {
         if (!resp.ok) {
           throw new Error('video-parte-' + (indice + 1) + ' ' + resp.status);
