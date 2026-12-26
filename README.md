@@ -44,7 +44,10 @@ cifrado. Precisa de **internet nos dispositivos**.
    aparece; desligar no meio faz sumir o que estiver aparecendo
    (o caracolzinho desaparece onde está, no meio do caminho) e
    religar traz de volta — se os 20 segundos já passaram, o
-   caracolzinho começa a atravessar ao religar.
+   caracolzinho começa a atravessar ao religar. No sorteio dos
+   dois critérios do Bônus extra (versão 154), critério zerado
+   pra todo mundo fica fora e outro entra no lugar; empate
+   acima de zero continua dando +1 a todos os empatados.
    Uma pessoa abre o
    jogo, escreve o nome e toca em
    **“Criar uma sala”**. Sem o nome preenchido (versão 117), os
@@ -95,7 +98,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **153**; quem estiver numa versão antiga
+   é a **154**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 

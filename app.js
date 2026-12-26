@@ -563,8 +563,10 @@
   }
   /* Fim da partida com bônus extra: sorteia DOIS critérios dos 14
      (rand do estado replicado: mesmo sorteio em todos os
-     aparelhos), quem tem o maior contador de cada um soma +1 no
-     total (empate: todos os empatados), e o vencedor é
+     aparelhos) — critério zerado pra todo mundo fica fora do
+     sorteio (v154/item 173, decisão de Alexandre: troca por
+     outro); quem tem o maior contador de cada um soma +1 no
+     total (empate acima de zero: todos os empatados), e o vencedor é
      recalculado pelo total já com bônus — a coroa pode trocar.
      Pelas 4 sereias quem juntou continua o vencedor (vence na
      hora); os bônus só somam pontos. O resultado fica guardado
@@ -575,7 +577,12 @@
   function finalizarBonusExtra(state, motivo) {
     if (!state.bonusExtra || state.bonusResult) return;
     var preWinnerId = state.winnerId, preTie = state.tie;
-    var ordem = BONUS_EXTRA_CRITERIOS.map(function (c) { return c.id; });
+    var ordem = BONUS_EXTRA_CRITERIOS.map(function (c) { return c.id; })
+      .filter(function (id) {
+        return state.players.some(function (p) {
+          return (bonusStatsDe(state, p.id)[id] || 0) > 0;
+        });
+      });
     shuffle(state, ordem);
     var sorteados = ordem.slice(0, 2).map(function (id) {
       var contagens = {}, maior = 0;
@@ -605,6 +612,10 @@
       var vencedor = vencedorPorPlacar(state);
       state.tie = vencedor.tie;
       state.winnerId = state.tie ? null : vencedor.best.id;
+    }
+    if (!sorteados.length) {
+      log(state, 'Bônus extra: nenhum critério pontuou, sem bônus.');
+      return;
     }
     log(state, 'Bônus extra: ' + sorteados.map(function (srt) {
       return bonusCriterio(srt.id).frase.toLowerCase() + ' — ' +
@@ -2339,7 +2350,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 153;
+  var VERSAO_ATUAL = 154;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -13887,7 +13898,8 @@
       'sorteados — quem comprou mais sereia, quem roubou mais, quem ' +
       'usou mais o caranguejo e outros. Quem ganhou cada critério ' +
       'soma <strong>+1 ponto</strong>; empate, todos os empatados ' +
-      'somam. Só depois dos bônus o vencedor é declarado.</p>' +
+      'somam. Critério zerado pra todo mundo fica fora do sorteio. ' +
+      'Só depois dos bônus o vencedor é declarado.</p>' +
       '<p><strong>Próxima rodada:</strong> continua a ordem da mesa — ' +
       'começa quem iria jogar em seguida. Encerrando na hora, é o ' +
       'jogador seguinte a quem encerrou; no <strong>mais uma vez de ' +
