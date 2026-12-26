@@ -2038,7 +2038,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 141;
+  var VERSAO_ATUAL = 142;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -10048,11 +10048,6 @@
       '(40 pontos com 2 jogadores, 35 com 3, 30 com 4) ao fim de uma ' +
       'rodada. Juntar as <strong>4 sereias</strong> vence a partida na ' +
       'hora.</p>' +
-      '<p><strong>No fim da partida</strong>, os pontos de todos giram ' +
-      'rodada a rodada até o acumulado de cada uma, com a coroinha em ' +
-      'quem lidera; na rodada final o suspense para do último para o ' +
-      'primeiro, e aí aparece o pódio. Toque na tela para ver o ' +
-      'resultado detalhado.</p>' +
       '<p><strong>Na sua vez:</strong> pegue a carta de cima de um dos ' +
       'dois descartes <em>ou</em> compre 2 do baralho, fique com 1 e ' +
       'descarte a outra numa pilha — se uma pilha estiver vazia, o ' +
