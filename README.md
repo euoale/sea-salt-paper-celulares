@@ -33,7 +33,13 @@ cifrado. Precisa de **internet nos dispositivos**.
    frentes flutuam de leve e trocam sem parar** (versão 145): uma
    frente sai deslizando pela direita, totalmente visível, e
    outra diferente entra pela esquerda, surgindo da borda,
-   enquanto a pessoa estiver na tela inicial. Uma pessoa abre o
+   enquanto a pessoa estiver na tela inicial. Também só na
+   inicial (versão 151), os ícones da **sereia, do tubarão, do
+   caranguejo, do barquinho e do peixe espiam de canto** de vez
+   em quando — um de cada vez, só um pedaço na borda, meio
+   segundo e voltam — e quem fica **20 segundos** na tela vê o
+   **caracolzinho atravessando lá embaixo bem devagarzinho**.
+   Uma pessoa abre o
    jogo, escreve o nome e toca em
    **“Criar uma sala”**. Sem o nome preenchido (versão 117), os
    botões **“Criar uma sala”**, **“Entrar”** (código) e **“Ler
@@ -83,7 +89,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **150**; quem estiver numa versão antiga
+   é a **151**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 

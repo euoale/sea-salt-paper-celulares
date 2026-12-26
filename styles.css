@@ -1636,6 +1636,37 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   .inicio-carta-slot { transition: none; }
 }
 
+/* v151/item 170: espiadas de canto + caracolzinho na tela
+   inicial (prévia aprovada) — ícones parcialmente fora da tela,
+   sem capturar toque, abaixo do cabeçalho (18) e dos modais
+   (20); o nó mora fora do .app (persistente) e some inteiro
+   fora da inicial. */
+.inicio-espiadas {
+  position: fixed; inset: 0; z-index: 17;
+  pointer-events: none; overflow: clip;
+}
+.inicio-espiadas.oculta .inicio-espiada,
+.inicio-espiadas.oculta .inicio-caracol {
+  visibility: hidden !important;
+}
+.inicio-espiada {
+  position: absolute; width: 118px; height: 118px;
+  object-fit: contain; pointer-events: none;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+  will-change: transform; visibility: hidden;
+}
+.inicio-caracol {
+  position: absolute; left: 0;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  width: 74px; height: 74px;
+  object-fit: contain; pointer-events: none;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+  will-change: transform; visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .inicio-espiadas { display: none; }
+}
+
 /* --- v30: placar com total separado e líder evidente ---
    A somatória é um número grande e separado (bloco de totais em cima,
    linha Total embaixo da tabela), sem parênteses; quem está ganhando

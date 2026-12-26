@@ -2339,7 +2339,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 150;
+  var VERSAO_ATUAL = 151;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -2951,7 +2951,14 @@
        inicial — nó persistente fora do $app + relógio da troca
        morando aqui: redesenho da inicial não reinicia a animação
        nem troca as cartas de repente (ver mostrarCartasInicio) */
-    inicioCartas: null
+    inicioCartas: null,
+    /* v151/item 170: espiadas de canto + caracolzinho na tela
+       inicial — nós persistentes e relógios morando aqui, fora
+       do desenho: redesenho da inicial (digitar o nome, expandir
+       botão, trocar a cor) não reinicia os tempos nem faz a
+       espiada pular; fora da inicial ou com a aba oculta, pausa
+       e retoma de onde parou (ver mostrarEspiadasInicio) */
+    inicioEspiadas: null
   };
   try {
     /* cor guardada da paleta antiga (azul claro/cinza) migra para a
@@ -5300,8 +5307,10 @@
     c.el.classList.remove('oculta');
     c.el.classList.toggle('pausada', document.hidden);
     agendarTrocaCartasInicio();
+    mostrarEspiadasInicio();
   }
   function esconderCartasInicio() {
+    esconderEspiadasInicio();
     if (!ui.inicioCartas) return;
     pararTrocaCartasInicio();
     ui.inicioCartas.el.classList.add('oculta');
@@ -5316,6 +5325,251 @@
       c.el.classList.remove('pausada');
       agendarTrocaCartasInicio();
     }
+  });
+
+  /* v151/item 170: espiadas na tela inicial (prévia aprovada
+     preview-inicial-espiada.html). Só na inicial: os ícones dele
+     sereia, tubarão (o de máscara de ladrão, critério "roubou"),
+     caranguejo, barquinho e peixe espiam de canto, um de cada
+     vez, só um pedaço na borda (nunca o ícone todo), inclinados,
+     com a gracinha de avançar um pouquinho, meio segundo e
+     voltam para fora. Primeira aos ~2,2s da chegada; as
+     seguintes em intervalos aleatórios de 4,5–11s, lado e altura
+     variando, sem repetir o mesmo ícone em seguida. Quem fica
+     20s na inicial (clicar não reinicia a conta) vê o
+     caracolzinho (critério "último") entrar lá embaixo e
+     atravessar bem devagarzinho, da esquerda para a direita
+     (~42s), e depois de um tempo ele passa de novo. Os ícones
+     são os mesmos já embutidos do bônus extra (v150), sem peso
+     novo. Nós persistentes fora do $app e relógios em
+     ui.inicioEspiadas: redesenho da inicial não reinicia os
+     tempos nem faz a espiada pular; fora da inicial ou com a aba
+     oculta, os relógios e as animações pausam e retomam de onde
+     pararam. Não recebe toque (pointer-events: none), fica
+     abaixo do cabeçalho e dos modais; movimento reduzido, sem
+     espiadas nem caracol. Só interface. */
+  var ESPIADA_ICONES = [0, 1, 4, 5, 6]; /* sereia, tubarão,
+    caranguejo, barco, peixe — índices em BONUS_EXTRA_CRITERIOS */
+  var CARACOL_ICONE = 10; /* mais vezes em último */
+  function criarEspiadasInicio() {
+    var caixa = document.createElement('div');
+    caixa.className = 'inicio-espiadas oculta';
+    caixa.setAttribute('aria-hidden', 'true');
+    var imgEspiada = document.createElement('img');
+    imgEspiada.className = 'inicio-espiada';
+    imgEspiada.draggable = false;
+    imgEspiada.alt = '';
+    var imgCaracol = document.createElement('img');
+    imgCaracol.className = 'inicio-caracol';
+    imgCaracol.draggable = false;
+    imgCaracol.alt = '';
+    caixa.appendChild(imgEspiada);
+    caixa.appendChild(imgCaracol);
+    document.body.appendChild(caixa);
+    ui.inicioEspiadas = {
+      el: caixa, imgEspiada: imgEspiada, imgCaracol: imgCaracol,
+      ativo: false, rodando: false,
+      ultimoIcone: -1, ultimoLado: null,
+      espiando: false, animEspiada: null,
+      restanteEspiada: 2200, timerEspiada: null, armadoEspiadaEm: 0,
+      caracolAndando: false, animCaracol: null,
+      restanteCaracol: 20000, timerCaracol: null, armadoCaracolEm: 0
+    };
+    return ui.inicioEspiadas;
+  }
+  function armarTimerEspiada(e) {
+    if (e.timerEspiada || e.espiando) return;
+    e.armadoEspiadaEm = Date.now();
+    e.timerEspiada = setTimeout(function () {
+      e.timerEspiada = null;
+      espiarInicio();
+    }, Math.max(0, e.restanteEspiada));
+  }
+  function armarTimerCaracol(e) {
+    if (e.timerCaracol || e.caracolAndando) return;
+    e.armadoCaracolEm = Date.now();
+    e.timerCaracol = setTimeout(function () {
+      e.timerCaracol = null;
+      caracolInicio();
+    }, Math.max(0, e.restanteCaracol));
+  }
+  /* pausa relógios e animações no meio, guardando quanto falta
+     de cada espera — retomar continua de onde parou */
+  function pausarEspiadasInicio() {
+    var e = ui.inicioEspiadas;
+    if (!e || !e.rodando) return;
+    e.rodando = false;
+    var agora = Date.now();
+    if (e.timerEspiada) {
+      clearTimeout(e.timerEspiada);
+      e.timerEspiada = null;
+      e.restanteEspiada = Math.max(0,
+        e.restanteEspiada - (agora - e.armadoEspiadaEm));
+    }
+    if (e.timerCaracol) {
+      clearTimeout(e.timerCaracol);
+      e.timerCaracol = null;
+      e.restanteCaracol = Math.max(0,
+        e.restanteCaracol - (agora - e.armadoCaracolEm));
+    }
+    if (e.animEspiada && e.animEspiada.pause) e.animEspiada.pause();
+    if (e.animCaracol && e.animCaracol.pause) e.animCaracol.pause();
+  }
+  function retomarEspiadasInicio() {
+    var e = ui.inicioEspiadas;
+    if (!e || !e.ativo || e.rodando || document.hidden) return;
+    if (movimentoReduzido()) { cancelarEspiadasInicio(); return; }
+    e.rodando = true;
+    if (e.animEspiada && e.espiando && e.animEspiada.play) {
+      e.animEspiada.play();
+    }
+    if (e.animCaracol && e.caracolAndando && e.animCaracol.play) {
+      e.animCaracol.play();
+    }
+    armarTimerEspiada(e);
+    armarTimerCaracol(e);
+  }
+  /* movimento reduzido ligado no meio: some tudo e as esperas
+     recomeçam do próximo intervalo quando ele desligar */
+  function cancelarEspiadasInicio() {
+    var e = ui.inicioEspiadas;
+    if (!e) return;
+    pausarEspiadasInicio();
+    if (e.animEspiada) {
+      e.animEspiada.onfinish = null;
+      if (e.animEspiada.cancel) e.animEspiada.cancel();
+      e.animEspiada = null;
+    }
+    if (e.animCaracol) {
+      e.animCaracol.onfinish = null;
+      if (e.animCaracol.cancel) e.animCaracol.cancel();
+      e.animCaracol = null;
+    }
+    if (e.espiando) {
+      e.espiando = false;
+      e.imgEspiada.style.visibility = 'hidden';
+      e.restanteEspiada = 4500 + Math.random() * 6500;
+    }
+    if (e.caracolAndando) {
+      e.caracolAndando = false;
+      e.imgCaracol.style.visibility = 'hidden';
+      e.restanteCaracol = 20000;
+    }
+  }
+  function mostrarEspiadasInicio() {
+    var e = ui.inicioEspiadas || criarEspiadasInicio();
+    e.ativo = true;
+    e.el.classList.remove('oculta');
+    retomarEspiadasInicio();
+  }
+  function esconderEspiadasInicio() {
+    var e = ui.inicioEspiadas;
+    if (!e) return;
+    e.ativo = false;
+    pausarEspiadasInicio();
+    e.el.classList.add('oculta');
+  }
+  function espiarInicio() {
+    var e = ui.inicioEspiadas;
+    if (!e || !e.ativo || e.espiando) return;
+    if (document.hidden || movimentoReduzido()) {
+      e.restanteEspiada = 4500 + Math.random() * 6500;
+      e.rodando = false;
+      return;
+    }
+    e.espiando = true;
+    var idx;
+    do {
+      idx = ESPIADA_ICONES[Math.floor(Math.random() *
+        ESPIADA_ICONES.length)];
+    } while (idx === e.ultimoIcone);
+    e.ultimoIcone = idx;
+    var lado = Math.random() < 0.5 ? 'esq' : 'dir';
+    if (lado === e.ultimoLado && Math.random() < 0.75) {
+      lado = lado === 'esq' ? 'dir' : 'esq';
+    }
+    e.ultimoLado = lado;
+    var altura = 16 + Math.random() * 52; /* % da tela, varia */
+    var mostra = 34 + Math.random() * 22; /* % do ícone: nunca todo */
+    var inclinacao = (lado === 'esq' ? 1 : -1) *
+      (8 + Math.random() * 14);
+    var img = e.imgEspiada;
+    img.src = BONUS_EXTRA_ICONES[idx];
+    img.style.top = altura + 'vh';
+    img.style.left = lado === 'esq' ? '0' : 'auto';
+    img.style.right = lado === 'dir' ? '0' : 'auto';
+    var fora = lado === 'esq' ? -102 : 102;
+    var dentro = lado === 'esq' ? -(100 - mostra) : (100 - mostra);
+    var virar = lado === 'dir' ? ' scaleX(-1)' : '';
+    function fimEspiada() {
+      img.style.visibility = 'hidden';
+      e.espiando = false;
+      e.animEspiada = null;
+      e.restanteEspiada = 4500 + Math.random() * 6500;
+      if (e.rodando) armarTimerEspiada(e);
+    }
+    if (!img.animate) { fimEspiada(); return; }
+    img.style.visibility = 'visible';
+    e.animEspiada = img.animate([
+      { transform: 'translateX(' + fora + '%) rotate(' +
+          inclinacao + 'deg)' + virar, offset: 0 },
+      { transform: 'translateX(' + dentro + '%) rotate(' +
+          inclinacao + 'deg)' + virar, offset: 0.32,
+        easing: 'cubic-bezier(.3,1.4,.5,1)' },
+      { transform: 'translateX(' +
+          (dentro + (lado === 'esq' ? 4 : -4)) + '%) rotate(' +
+          (inclinacao * 0.4) + 'deg)' + virar, offset: 0.48 },
+      { transform: 'translateX(' + dentro + '%) rotate(' +
+          inclinacao + 'deg)' + virar, offset: 0.62 },
+      { transform: 'translateX(' + dentro + '%) rotate(' +
+          inclinacao + 'deg)' + virar, offset: 0.74 },
+      { transform: 'translateX(' + fora + '%) rotate(' +
+          inclinacao + 'deg)' + virar, offset: 1,
+        easing: 'cubic-bezier(.5,0,.8,.4)' }
+    ], { duration: 1900, fill: 'forwards' });
+    e.animEspiada.onfinish = fimEspiada;
+  }
+  function caracolInicio() {
+    var e = ui.inicioEspiadas;
+    if (!e || !e.ativo || e.caracolAndando) return;
+    if (document.hidden || movimentoReduzido()) {
+      e.restanteCaracol = 20000;
+      e.rodando = false;
+      return;
+    }
+    e.caracolAndando = true;
+    var img = e.imgCaracol;
+    img.src = BONUS_EXTRA_ICONES[CARACOL_ICONE];
+    function fimCaracol() {
+      img.style.visibility = 'hidden';
+      e.caracolAndando = false;
+      e.animCaracol = null;
+      e.restanteCaracol = 20000;
+      if (e.rodando) armarTimerCaracol(e);
+    }
+    if (!img.animate) { fimCaracol(); return; }
+    img.style.visibility = 'visible';
+    var largura = window.innerWidth;
+    var passos = [];
+    var n = 28;
+    for (var i = 0; i <= n; i++) {
+      var p = i / n;
+      passos.push({
+        transform: 'translateX(' + (-80 + p * (largura + 160)) +
+          'px) translateY(' + (i % 2 ? -2.5 : 0) + 'px) rotate(' +
+          (i % 2 ? 2.2 : -2.2) + 'deg)',
+        offset: p
+      });
+    }
+    e.animCaracol = img.animate(passos,
+      { duration: 42000, easing: 'linear', fill: 'forwards' });
+    e.animCaracol.onfinish = fimCaracol;
+  }
+  document.addEventListener('visibilitychange', function () {
+    var e = ui.inicioEspiadas;
+    if (!e || !e.ativo) return;
+    if (document.hidden) pausarEspiadasInicio();
+    else retomarEspiadasInicio();
   });
 
   /* v107/item 123: "Como jogar" e "Ver o vídeo" nas telas de antes
