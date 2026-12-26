@@ -83,7 +83,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **148**; quem estiver numa versão antiga
+   é a **149**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -364,6 +364,13 @@ cifrado. Precisa de **internet nos dispositivos**.
   finalizar (contagem zera, “Continuar a rodada”, encerrar/pedir mais
   uma vez de cada ou vez nova dos barcos), a carta aparece na pilha
   para todos.
+- **Quem encerrou, declarado no resumo da rodada** (versão 149):
+  assim que a rodada encerrada aparece — tela de fim de rodada e
+  revisão ao tocar na linha do placar — a primeira linha diz quem
+  encerrou, com o nome na cor do jogador: “NOME encerrou a rodada”
+  ou “NOME pediu mais uma vez de cada e ganhou/perdeu a aposta”.
+  Baralho acabado e 4 sereias mostram só o motivo, sem encerrador
+  inventado.
 - **Fim de rodada com som e borda piscando** (versão 97): quando a
   rodada termina — encerrada na hora, aposta resolvida, 4 sereias ou
   baralho acabado — toca um som próprio de fim de rodada (três

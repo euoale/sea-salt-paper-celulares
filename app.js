@@ -552,10 +552,16 @@
     var entries = revealEntries(state, gainedById, extraById);
     var betWon = extraById && extraById._betWon != null ? extraById._betWon : null;
     var bettorId = state.ultimaChance ? state.ultimaChance.bettorId : null;
+    /* v149/item 168: quem encerrou a rodada fica declarado no
+       resumo dela (tela de fim de rodada e revisão no placar).
+       Baralho acabado não tem encerrador: só o motivo. */
+    var enderId = reason === 'stop' ? state.lastEnderId
+      : reason === 'ultima-chance' ? bettorId : null;
     /* o resumo completo fica guardado na rodada, para rever depois no
        placar por rodada do jeito que foi mostrado ao fim dela */
     state.history.push({
       round: state.round, reason: reason, betWon: betWon, bettorId: bettorId,
+      enderId: enderId,
       scores: state.players.map(function (p) {
         return { playerId: p.id, name: p.name, gained: gainedById[p.id] || 0, total: p.total };
       }),
@@ -565,7 +571,8 @@
       reason: reason,
       entries: entries,
       betWon: betWon,
-      bettorId: bettorId
+      bettorId: bettorId,
+      enderId: enderId
     };
     state.ultimaChance = null;
     state.pendingEffect = null;
@@ -601,7 +608,7 @@
     state.players.forEach(function (p) { gained[p.id] = 0; });
     state.roundResult = {
       reason: 'sereias', entries: revealEntries(state, gained, null),
-      betWon: null, bettorId: null
+      betWon: null, bettorId: null, enderId: null
     };
     recent(state, player, 'juntou as 4 sereias e venceu!');
     publishRecent(state);
@@ -1736,8 +1743,17 @@
       recentActions: latestRecent(state, assigned, playerId),
       log: state.log.slice(-60),
       history: state.history,
+      /* salva antiga sem enderId (antes da v149): no fim da rodada
+         atual, quem encerrou ainda está em lastEnderId/bettorId */
       roundResult: (state.phase === 'roundEnd' || state.phase === 'matchEnd')
-        ? state.roundResult : null,
+        ? (state.roundResult && !state.roundResult.enderId &&
+            (state.roundResult.reason === 'stop' ||
+             state.roundResult.reason === 'ultima-chance')
+            ? Object.assign({}, state.roundResult, {
+                enderId: state.roundResult.bettorId || state.lastEnderId
+              })
+            : state.roundResult)
+        : null,
       winnerId: state.winnerId,
       tie: state.tie
     };
@@ -2080,7 +2096,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 148;
+  var VERSAO_ATUAL = 149;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -8927,7 +8943,12 @@
       ' pts</strong></p>';
   }
 
-  function roundReasonText(reason, betWon, encerrada) {
+  /* v149/item 168: nomeHtml (na cor do jogador) declara quem
+     encerrou a rodada logo na primeira linha do resumo dela —
+     na tela de fim de rodada e na revisão pelo placar. Sem nome
+     (rodada antiga sem o dado, baralho acabado, sereias), fica
+     só o motivo, como antes. */
+  function roundReasonText(reason, betWon, encerrada, nomeHtml) {
     return reason === 'encerrada'
       ? 'Partida encerrada no placar' +
         (encerrada && encerrada.nome ? ' por ' + encerrada.nome : '') +
@@ -8937,13 +8958,23 @@
             'rodadas encerradas.'
           : 'Vale o placar como está, sem outra rodada.')
       : reason === 'stop'
-      ? 'Encerrada na hora: cada um pontuou as próprias cartas.'
+      ? (nomeHtml
+          ? nomeHtml + ' encerrou a rodada. ' +
+            'Cada um pontuou as próprias cartas.'
+          : 'Encerrada na hora: cada um pontuou as próprias cartas.')
       : reason === 'ultima-chance'
-        ? (betWon
-          ? 'A aposta foi ganha: quem apostou somou as cartas e o ' +
-            'bônus de cor dele; os outros ficaram só com o bônus de cor deles.'
-          : 'A aposta foi perdida: quem apostou ficou só com o ' +
-            'bônus de cor dele; os outros pontuaram as cartas.')
+        ? (nomeHtml
+          ? nomeHtml + ' pediu mais uma vez de cada e ' +
+            (betWon
+              ? 'ganhou a aposta: somou as cartas e o bônus de cor; ' +
+                'os outros ficaram só com o bônus de cor deles.'
+              : 'perdeu a aposta: ficou só com o bônus de cor; ' +
+                'os outros pontuaram as cartas.')
+          : (betWon
+            ? 'A aposta foi ganha: quem apostou somou as cartas e o ' +
+              'bônus de cor dele; os outros ficaram só com o bônus de cor deles.'
+            : 'A aposta foi perdida: quem apostou ficou só com o ' +
+              'bônus de cor dele; os outros pontuaram as cartas.'))
       : reason === 'sereias' ? 'As 4 sereias encerraram a partida na hora.'
       : 'O baralho acabou: ninguém pontuou nesta rodada.';
   }
@@ -9952,6 +9983,18 @@
     if (pt.veu && pt.veu.parentNode) pt.veu.parentNode.removeChild(pt.veu);
     pt.veu = null;
   }
+  /* nome de quem encerrou (cor do jogador) para o resumo da rodada;
+     null quando não há encerrador declarado */
+  function encerradorNomeHtml(view, ctx) {
+    if (!ctx) return null;
+    var id = ctx.enderId ||
+      (ctx.reason === 'ultima-chance' ? ctx.bettorId : null);
+    if (!id || !view.players.some(function (p) { return p.id === id; })) {
+      return null;
+    }
+    return nomeIdHtml(view, id);
+  }
+
   function roundResultHtml(view) {
     var r = view.roundResult;
     if (!r) return '';
@@ -9973,7 +10016,8 @@
         r.reason === 'encerrada'
           ? { nome: nomeIdHtml(view, r.endedById),
               rodadaEmAndamento: !!r.rodadaEmAndamento }
-          : null) + '</p>' +
+          : null,
+        encerradorNomeHtml(view, r)) + '</p>' +
       metaPlacarHtml(view) +
       roundEntriesHtml(r.entries, r) + controls + '</section>';
   }
@@ -9987,7 +10031,8 @@
     var corpo;
     if (Array.isArray(h.entries) && h.entries.length) {
       corpo = '<p class="legenda">' +
-        roundReasonText(h.reason, h.betWon) + '</p>' +
+        roundReasonText(h.reason, h.betWon, null,
+          encerradorNomeHtml(view, h)) + '</p>' +
         roundEntriesHtml(h.entries, h);
     } else {
       corpo = '<p class="legenda">Esta rodada é de uma versão anterior e ' +
