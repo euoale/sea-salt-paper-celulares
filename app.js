@@ -2339,7 +2339,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 151;
+  var VERSAO_ATUAL = 152;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -5701,17 +5701,24 @@
       avisoNomeHtml('aviso-nome-inicio', nomeSalvo) +
       coresFileiraHtml(nomeSalvo) +
       '<div class="inicio-opcoes">' + salvaHtml +
+      /* v152/item 171: "Bônus extra" (opção A da prévia aprovada) —
+         faixinha baixa e discreta grudada embaixo do botão Criar
+         uma sala, texto e chave juntos no meio; ligado, o texto
+         acende dourado e a chave desliza. A chave continua
+         tocável mesmo sem nome (só o Criar fica cinza). */
+      '<div class="criar-unidade">' +
       '<button class="botao grande inicio-opcao opcao-criar" ' +
       'data-action="criar-sala"' +
       attrsExigeNome('aviso-nome-inicio', nomeSalvo) +
       '>Criar uma sala</button>' +
       '<button type="button" class="bonus-extra-opcao' +
       (ui.bonusExtraCriar ? ' ligada' : '') +
-      '" data-action="alternar-bonus-extra" role="checkbox" ' +
-      'aria-checked="' + (ui.bonusExtraCriar ? 'true' : 'false') + '">' +
-      '<span class="bonus-extra-caixa" aria-hidden="true">' +
-      (ui.bonusExtraCriar ? '✓' : '') + '</span>' +
-      '<span>Bônus extra no fim da partida</span></button>' +
+      '" data-action="alternar-bonus-extra" role="switch" ' +
+      'aria-checked="' + (ui.bonusExtraCriar ? 'true' : 'false') +
+      '" aria-label="Bônus extra">' +
+      '<span>Bônus extra</span>' +
+      '<span class="bonus-extra-interruptor" aria-hidden="true">' +
+      '</span></button></div>' +
       '<button class="botao grande inicio-opcao opcao-entrar" ' +
       'data-action="alternar-inicio" data-id="entrar" ' +
       'data-inicio-botao="entrar" aria-expanded="' +
@@ -15741,10 +15748,6 @@
           opcaoBonus.classList.toggle('ligada', ui.bonusExtraCriar);
           opcaoBonus.setAttribute('aria-checked',
             ui.bonusExtraCriar ? 'true' : 'false');
-          var caixaBonus = opcaoBonus.querySelector('.bonus-extra-caixa');
-          if (caixaBonus) {
-            caixaBonus.textContent = ui.bonusExtraCriar ? '✓' : '';
-          }
         }
         break;
       }

@@ -89,7 +89,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **151**; quem estiver numa versão antiga
+   é a **152**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -370,9 +370,12 @@ cifrado. Precisa de **internet nos dispositivos**.
   finalizar (contagem zera, “Continuar a rodada”, encerrar/pedir mais
   uma vez de cada ou vez nova dos barcos), a carta aparece na pilha
   para todos.
-- **Bônus extra** (versão 150, opção ticável ao criar a sala; quem
-  entra vê "★ Bônus extra ligado" na sala/convite): com a opção
-  ligada, o jogo conta escondido 14 critérios durante a partida
+- **Bônus extra** (versão 150; desde a versão 152 é a faixinha
+  baixa e discreta grudada embaixo do botão "Criar uma sala", só
+  "Bônus extra" com a chave colada no texto, os dois juntos no
+  meio — ligado, o texto acende dourado e a chave desliza; a
+  escolha fica guardada no aparelho e quem entra vê "★ Bônus
+  extra ligado" na sala/convite): com a opção ligada, o jogo conta escondido 14 critérios durante a partida
   (mais sereia, roubou mais, foi mais roubado, coleções e
   multiplicadores, caranguejo/barco/peixe, aposta ganha, encerrou
   mais rodadas, maior rodada, mais vezes em último, comprou do
@@ -386,7 +389,7 @@ cifrado. Precisa de **internet nos dispositivos**.
   só então o pódio declara o vencedor já com os bônus. Vale em
   qualquer fim de partida (meta, encerrar no placar e 4 sereias —
   pelas sereias quem juntou continua o vencedor). Sem a opção
-  ticada, o jogo é idêntico ao de antes.
+  ligada, o jogo é idêntico ao de antes.
 - **Quem encerrou, declarado no resumo da rodada** (versão 149):
   assim que a rodada encerrada aparece — tela de fim de rodada e
   revisão ao tocar na linha do placar — a primeira linha diz quem
