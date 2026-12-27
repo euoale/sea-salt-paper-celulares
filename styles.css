@@ -3179,3 +3179,61 @@ button.dupla-descida:focus-visible {
   .rev-bonus-mais-um { animation: none; }
   .rev-bonus-icone { transition: none; }
 }
+
+/* v155/item 174: aviso de virar o celular de volta (prévia
+   aprovada, mesmo aviso do Pipoca nas cores do Sea Salt, só
+   escuro). Celular deitado: tela cheia bloqueando o jogo;
+   atrás, cabeçalho e coluna contidos na largura de retrato.
+   iPad/tablet deitado não vê nada disso. */
+body.celular-paisagem { overflow: hidden; }
+body.celular-paisagem .cabecalho {
+  width: min(480px, 100vw); margin-left: auto; margin-right: auto;
+}
+body.celular-paisagem .app {
+  width: min(480px, 100vw); max-width: min(480px, 100vw);
+}
+.aviso-retrato {
+  position: fixed; inset: 0; z-index: 200;
+  display: flex; align-items: center; justify-content: center;
+  padding: calc(1rem + env(safe-area-inset-top))
+    calc(1rem + env(safe-area-inset-right))
+    calc(1rem + env(safe-area-inset-bottom))
+    calc(1rem + env(safe-area-inset-left));
+  background: rgba(4, 22, 38, .94);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  touch-action: none; overscroll-behavior: none;
+}
+.aviso-retrato.oculta { display: none; }
+.aviso-retrato-caixa {
+  width: min(420px, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem); overflow: hidden;
+  text-align: center; color: #f4f8fc;
+  background: linear-gradient(180deg, #0d3a5c, #08263f);
+  border: 2px solid #f5c400; border-radius: 26px;
+  padding: 1.2rem 1.3rem 1.3rem;
+  box-shadow: 0 18px 44px rgba(0,0,0,.45);
+}
+.aviso-retrato-caixa h2 {
+  margin: .85rem 0 .35rem; color: #f5c400;
+  font-size: clamp(1.35rem, 6vw, 1.8rem); line-height: 1.15;
+}
+.aviso-retrato-caixa p {
+  margin: 0; color: #c9dcea; line-height: 1.45; font-weight: 650;
+}
+.aviso-retrato-icone {
+  position: relative; width: 52px; height: 84px; margin: 0 auto;
+  border: 5px solid #f5c400; border-radius: 14px;
+  animation: aviso-retrato-gira 1.9s ease-in-out infinite;
+}
+.aviso-retrato-icone::after {
+  content: ''; position: absolute; left: 50%; bottom: 6px;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #f5c400; transform: translateX(-50%);
+}
+@keyframes aviso-retrato-gira {
+  0%, 28% { transform: rotate(90deg); }
+  58%, 100% { transform: rotate(0deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aviso-retrato-icone { animation: none; }
+}

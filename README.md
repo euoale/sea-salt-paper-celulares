@@ -48,7 +48,10 @@ cifrado. Precisa de **internet nos dispositivos**.
    dois critérios do Bônus extra (versão 154), critério zerado
    pra todo mundo fica fora e outro entra no lugar; empate
    acima de zero continua dando +1 a todos os empatados.
-   Uma pessoa abre o
+   No **celular**, o jogo é só com a **tela em pé** (versão 155,
+   mesmo aviso do Pipoca): deitar mostra “Vire o celular de
+   volta” em tela cheia até voltar pro retrato; no **iPad ou
+   tablet, deitado pode**. Uma pessoa abre o
    jogo, escreve o nome e toca em
    **“Criar uma sala”**. Sem o nome preenchido (versão 117), os
    botões **“Criar uma sala”**, **“Entrar”** (código) e **“Ler

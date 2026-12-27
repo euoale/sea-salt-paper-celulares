@@ -2350,7 +2350,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 154;
+  var VERSAO_ATUAL = 155;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -2690,6 +2690,20 @@
     return peer;
   }
 
+  /* v155/item 174: celular é tela em pé; iPad/tablet pode deitar.
+     Menor lado da tela < 600px = celular (iPad mini tem 744);
+     iPad que se apresenta como computador também conta tablet;
+     sem toque e tela grande (computador) nunca é celular.
+     Mesma regra do Pipoca. Pura, testável fora do navegador. */
+  function aparelhoCelular(menorLadoTela, temToque, agente) {
+    var menor = Number(menorLadoTela) || 0;
+    if (menor >= 600) return false;
+    var ua = String(agente || '');
+    if (/iPad|Tablet/i.test(ua)) return false;
+    if (/Android/i.test(ua) && !/Mobile/i.test(ua)) return false;
+    if (/iPhone|iPod/i.test(ua)) return true;
+    return !!temToque && menor > 0;
+  }
   var api = {
     TYPE_NAMES: TYPE_NAMES, COLOR_NAMES: COLOR_NAMES, PRESET_NAMES: PRESET_NAMES,
     TARGETS: TARGETS, cardType: cardType, cardColor: cardColor, cardLabel: cardLabel,
@@ -2725,6 +2739,7 @@
     assignedPlayerColors: assignedPlayerColors,
     ensurePlayerColors: ensurePlayerColors,
     sanitizeState: sanitizeState, convertLegacyState: convertLegacyState,
+    aparelhoCelular: aparelhoCelular, VERSAO_ATUAL: VERSAO_ATUAL,
     rand: rand, shuffle: shuffle
   };
   global.SSP = api;
@@ -2740,6 +2755,95 @@
   var $app = document.getElementById('app');
   var $modal = document.getElementById('modal');
   var $toast = document.getElementById('toast');
+
+  /* v155/item 174: no CELULAR o jogo é só em pé (retrato), igual
+     ao Pipoca; paisagem só no iPad/tablet. Onde o navegador
+     deixa, trava em retrato (screen.orientation.lock, Android
+     instalado/tela cheia); no Safari do iPhone não há trava numa
+     página, então deitar o celular mostra o aviso em tela cheia
+     da prévia aprovada ("Vire o celular de volta") bloqueando o
+     jogo até voltar pro retrato — atrás, a coluna fica contida.
+     Tablet não entra em nada disso: deitado continua jogando.
+     Só interface: nada replicado, contagem/vez seguem correndo. */
+  var $avisoRetrato = document.getElementById('aviso-retrato');
+  function ehCelularAtual() {
+    var tela = window.screen || {};
+    var larguraTela = tela.width || window.innerWidth;
+    var alturaTela = tela.height || window.innerHeight;
+    var temToque = (navigator.maxTouchPoints || 0) > 0 ||
+      (window.matchMedia &&
+        window.matchMedia('(pointer: coarse)').matches);
+    return aparelhoCelular(Math.min(larguraTela, alturaTela),
+      temToque, navigator.userAgent);
+  }
+  function tentarTravarRetratoCelular() {
+    if (!ehCelularAtual()) return;
+    var orientacao = window.screen && window.screen.orientation;
+    if (!orientacao || typeof orientacao.lock !== 'function') return;
+    try {
+      var resultado = orientacao.lock('portrait');
+      if (resultado && resultado.catch) {
+        resultado.catch(function () { /* sem trava aqui: aviso cobre */ });
+      }
+    } catch (e) { /* idem */ }
+  }
+  var celularDeitadoAnterior = false;
+  function atualizarAvisoRetrato() {
+    var vv = window.visualViewport;
+    var largura = vv ? vv.width : window.innerWidth;
+    var altura = vv ? vv.height : window.innerHeight;
+    var deitado = ehCelularAtual() && largura > altura;
+    document.body.classList.toggle('celular-paisagem', deitado);
+    if ($avisoRetrato) {
+      $avisoRetrato.classList.toggle('oculta', !deitado);
+      $avisoRetrato.setAttribute('aria-hidden',
+        deitado ? 'false' : 'true');
+    }
+    if (deitado && !celularDeitadoAnterior) {
+      tentarTravarRetratoCelular();
+    }
+    celularDeitadoAnterior = deitado;
+    return deitado;
+  }
+  /* girar dispara antes de o Safari assentar as medidas novas:
+     reconfere no quadro seguinte e depois de assentar */
+  var avisoRetratoTimers = [];
+  function agendarAvisoRetrato() {
+    atualizarAvisoRetrato();
+    avisoRetratoTimers.forEach(clearTimeout);
+    avisoRetratoTimers = [];
+    if (window.requestAnimationFrame) {
+      requestAnimationFrame(atualizarAvisoRetrato);
+    }
+    [60, 180, 400, 800].forEach(function (ms) {
+      avisoRetratoTimers.push(setTimeout(atualizarAvisoRetrato, ms));
+    });
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize',
+      agendarAvisoRetrato);
+  }
+  window.addEventListener('orientationchange', agendarAvisoRetrato);
+  window.addEventListener('resize', agendarAvisoRetrato);
+  if (window.screen && window.screen.orientation &&
+      window.screen.orientation.addEventListener) {
+    window.screen.orientation.addEventListener('change',
+      agendarAvisoRetrato);
+  }
+  if (window.matchMedia) {
+    var retratoMq = window.matchMedia('(orientation: portrait)');
+    if (retratoMq.addEventListener) {
+      retratoMq.addEventListener('change', agendarAvisoRetrato);
+    } else if (retratoMq.addListener) {
+      retratoMq.addListener(agendarAvisoRetrato);
+    }
+  }
+  atualizarAvisoRetrato();
+  tentarTravarRetratoCelular();
+  document.addEventListener('pointerdown',
+    tentarTravarRetratoCelular, { passive: true });
+  document.addEventListener('fullscreenchange',
+    tentarTravarRetratoCelular);
 
   var ui = {
     role: null,          // 'peer' quando está numa sala
@@ -14025,7 +14129,12 @@
         'Sua mão', [
         'Arraste a mão <strong>pra cima</strong> pra ver todas as cartas.',
         'Arraste uma carta <strong>pro lado</strong> pra mudar a ordem.',
-        '<strong>Segure</strong> numa carta pra ver ela grande.']);
+        '<strong>Segure</strong> numa carta pra ver ela grande.']) +
+      telaPassoHtml(
+        '<span class="tela-selo-botao">Vire o celular de volta</span>',
+        'Tela em pé', [
+        'No <strong>celular</strong>, jogue com a tela <strong>em pé</strong>.',
+        'No <strong>iPad ou tablet</strong>, deitado pode.']);
   }
 
   /* ---------- v88: vídeo "como jogar" dentro do jogo ----------
