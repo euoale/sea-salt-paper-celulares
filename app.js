@@ -2350,7 +2350,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 160;
+  var VERSAO_ATUAL = 161;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -2704,6 +2704,21 @@
     if (/iPhone|iPod/i.test(ua)) return true;
     return !!temToque && menor > 0;
   }
+  /* v161: celular deitado pela orientação REAL do aparelho,
+     não pela proporção da área visível, igual ao Pipoca v75.
+     No Android, abrir o teclado encolhe a altura visível para
+     menos que a largura e a conta largura>altura fingia
+     paisagem, mostrando "Vire o celular de volta" ao digitar
+     nome/código. screen.orientation.type não muda com o
+     teclado: manda nele quando existe; sem ele, campo focado
+     (teclado aberto) nunca conta como deitado. */
+  function celularDeitado(largura, altura, tipoOrientacao, digitando) {
+    var tipo = String(tipoOrientacao || '');
+    if (tipo.indexOf('landscape') === 0) return true;
+    if (tipo.indexOf('portrait') === 0) return false;
+    if (digitando) return false;
+    return Number(largura) > Number(altura);
+  }
   var api = {
     TYPE_NAMES: TYPE_NAMES, COLOR_NAMES: COLOR_NAMES, PRESET_NAMES: PRESET_NAMES,
     TARGETS: TARGETS, cardType: cardType, cardColor: cardColor, cardLabel: cardLabel,
@@ -2739,7 +2754,8 @@
     assignedPlayerColors: assignedPlayerColors,
     ensurePlayerColors: ensurePlayerColors,
     sanitizeState: sanitizeState, convertLegacyState: convertLegacyState,
-    aparelhoCelular: aparelhoCelular, VERSAO_ATUAL: VERSAO_ATUAL,
+    aparelhoCelular: aparelhoCelular, celularDeitado: celularDeitado,
+    VERSAO_ATUAL: VERSAO_ATUAL,
     rand: rand, shuffle: shuffle
   };
   global.SSP = api;
@@ -2806,7 +2822,14 @@
   }
   var celularDeitadoAnterior = false;
   function atualizarAvisoRetrato(medida) {
-    var deitado = ehCelularAtual() && medida.largura > medida.altura;
+    var focado = document.activeElement;
+    var digitando = !!(focado && focado.matches &&
+      focado.matches('input, textarea')) ||
+      document.body.classList.contains('teclado-aberto');
+    var tipoOrientacao = window.screen && window.screen.orientation &&
+      window.screen.orientation.type;
+    var deitado = ehCelularAtual() && celularDeitado(
+      medida.largura, medida.altura, tipoOrientacao, digitando);
     document.body.classList.toggle('celular-paisagem', deitado);
     if ($avisoRetrato) {
       $avisoRetrato.classList.toggle('oculta', !deitado);
@@ -2985,6 +3008,7 @@
       if (tecladoFechaTimer) clearTimeout(tecladoFechaTimer);
       tecladoFechaTimer = null;
       document.body.classList.add('teclado-aberto');
+      ajustarTelaVisivel();
     }
   });
   document.addEventListener('focusout', function (ev) {
@@ -2997,6 +3021,7 @@
         if (!focado || !focado.matches ||
             !focado.matches('input, textarea')) {
           document.body.classList.remove('teclado-aberto');
+          ajustarTelaVisivel();
         }
       }, 60);
     }
