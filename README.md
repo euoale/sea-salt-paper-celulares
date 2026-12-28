@@ -29,7 +29,9 @@ cifrado. Precisa de **internet nos dispositivos**.
    numa sala”** (roxo; expande o campo do código de 3 letras e o
    botão “Ler QR Code” — entrar é só pelo código ou pelo QR Code, versão 127). **Um expande por vez** —
    abrir um recolhe o outro, inclusive a fileira de cores — com
-   animação suave. Antes do bloco, o **verso da carta e três
+   animação suave. Acima de tudo, o **nome oficial do jogo nas
+   letras dobradas da caixa** (versão 158, prévia aprovada),
+   grande, e logo abaixo dele o **verso da carta e três
    frentes flutuam de leve e trocam sem parar** (versão 145): uma
    frente sai deslizando pela direita, totalmente visível, e
    outra diferente entra pela esquerda, surgindo da borda,
@@ -101,7 +103,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **157**; quem estiver numa versão antiga
+   é a **158**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -792,4 +794,5 @@ cor (inclusive trocando com outra pessoa) muda o nome na hora.
 Sem CDNs: a página só fala com o servidor MQTT público (mensagens
 criptografadas) e com mais nada.
 
+- **Nome oficial na tela inicial** (versão 158): SEA SALT & PAPER nas letras dobradas da caixa (recortado da imagem que o Alexandre enviou, fundo removido), grande acima das cartas flutuantes, como na prévia aprovada `preview-nome-oficial.html`. A arte (WebP 550×250) vai embutida em `app.js` como data URL, no mesmo padrão do verso da carta e dos ícones do bônus — não há `assets-src/` neste repositório; a fonte da arte é a própria prévia, guardada aqui. O tamanho acompanha a largura (78%, teto 320px) e também a altura visível da tela, para a inicial continuar cabendo sem rolar no iPhone e no iPad, sem empurrar os botões para fora. Só na tela inicial; sala, mesa e convite não mudam.
 - **Menu do jogo** (versão 157): tocar em "Sea Salt & Paper" no topo abre a janela igual à do Pipoca — título, selo "★ Bônus extra ligado" quando ligado na sala, Como jogar, Ver o vídeo, Sair da sala (só dentro de uma sala) e Fechar; tocar fora fecha.

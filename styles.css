@@ -1548,6 +1548,38 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   border-radius: 10px;
 }
 
+/* v158/item 177: nome oficial na tela inicial (prévia aprovada
+   preview-nome-oficial.html) — SEA SALT & PAPER nas letras
+   dobradas da caixa, grande acima das cartas flutuantes, com a
+   sombra da prévia. Largura da prévia (78%, teto 320px), mas
+   também limitada pela altura visível (34svh): em tela baixa ou
+   com a barra do navegador o nome encolhe proporcionalmente em
+   vez de empurrar botões/ícones/rodapé para fora — a inicial
+   continua cabendo sem rolar no iPhone e no iPad (em pé ou
+   deitado). Não cobre as cartas (fica acima, no fluxo) nem
+   recebe toque; sem animação. */
+.inicio-nome-oficial {
+  max-width: 640px; margin: 14px auto 0; padding: 0;
+  text-align: center; pointer-events: none;
+}
+.inicio-nome-oficial.oculta { display: none; }
+.inicio-nome-oficial img {
+  display: block; margin: 0 auto; height: auto;
+  width: min(78%, 320px);
+  width: min(78%, 320px, 34svh);
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+}
+/* nome visível: as cartas encostam nele (respiro de 2px, como na
+   prévia), sem somar a margem de cima de sempre */
+.inicio-nome-oficial:not(.oculta) + .inicio-cartas { margin-top: 2px; }
+@media (max-height: 700px) {
+  .inicio-nome-oficial { margin-top: 8px; }
+  .inicio-nome-oficial img { width: min(68%, 260px, 30svh); }
+}
+@media (max-height: 600px) {
+  .inicio-nome-oficial img { width: min(58%, 220px, 26svh); }
+}
+
 /* v145/item 164: imagem do jogo antes do bloco na tela inicial
    (opção 3 da prévia aprovada) — o verso dele + 3 frentes como
    mãozinha, flutuando de leve e trocando sem parar: uma frente
@@ -1565,7 +1597,10 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   pointer-events: none;
 }
 .inicio-cartas.oculta { display: none; }
-.inicio-cartas:not(.oculta) + .app { padding-top: 0.55rem; }
+.inicio-cartas:not(.oculta) + .app {
+  padding-top: 0.55rem;
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+}
 .inicio-maozinha {
   position: relative; width: 292px; height: 158px; flex: none;
 }
