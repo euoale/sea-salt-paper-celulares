@@ -2350,7 +2350,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 156;
+  var VERSAO_ATUAL = 157;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -3742,22 +3742,35 @@
     if (document.visibilityState === 'visible' && ui.role) requestWakeLock();
   });
 
-  /* Pop-upzinho do título (v56): tocar em "Sea Salt & Paper" no
-     cabeçalho abre só o "Como jogar"; fecha tocando fora, no título de
-     novo ou com Esc. Sucinto: nada mais dentro dele. */
+  /* Menu do logo (v157, igual ao Pipoca, prévia aprovada):
+     tocar em "Sea Salt & Paper" no cabeçalho abre a janela do
+     jogo — título, selo do Bônus extra quando ligado na sala,
+     Como jogar, Ver o vídeo, Sair da sala (só dentro de uma
+     sala; fora dela o botão nem aparece) e Fechar. Fecha
+     tocando fora ou em Fechar. Substitui o pop-upzinho da v56. */
   function fecharPopupTitulo() {
-    var popup = document.getElementById('titulo-popup');
     var botao = document.getElementById('titulo-botao');
-    if (popup) popup.classList.add('oculta');
     if (botao) botao.setAttribute('aria-expanded', 'false');
   }
-  function alternarPopupTitulo() {
-    var popup = document.getElementById('titulo-popup');
+  function abrirMenuLogo() {
+    var naSala = !!(ui.role && ui.view);
+    var selo = naSala && ui.view.bonusExtra
+      ? '<div class="menu-logo-selo">★ Bônus extra ligado</div>' : '';
+    openModal('<div class="menu-logo">' +
+      '<h2>Sea Salt &amp; Paper</h2>' + selo +
+      '<button class="menu-logo-botao" data-action="regras">' +
+      'Como jogar</button>' +
+      '<button class="menu-logo-botao" data-action="ver-video">' +
+      'Ver o vídeo</button>' +
+      (naSala
+        ? '<button class="menu-logo-fantasma" data-action="sair">' +
+          'Sair da sala</button>'
+        : '') +
+      '<button class="menu-logo-fantasma" data-action="fechar-modal">' +
+      'Fechar</button></div>', false, true, 'modal-menu-logo');
+    ui.menuLogoAberto = true;
     var botao = document.getElementById('titulo-botao');
-    if (!popup) return;
-    var abrir = popup.classList.contains('oculta');
-    popup.classList.toggle('oculta', !abrir);
-    if (botao) botao.setAttribute('aria-expanded', String(abrir));
+    if (botao) botao.setAttribute('aria-expanded', 'true');
   }
 
   /* janelinha dos jogadores some sozinha (v63): ~4s e sai suave */
@@ -3833,6 +3846,10 @@
     /* v147/item 166: confirmação de encerrar com fundo borrado */
     $modal.classList.toggle('modal-confirmar-encerrar',
       classeExtra === 'modal-confirmar-encerrar');
+    /* v157: menu do logo (janela igual à do Pipoca) */
+    $modal.classList.toggle('modal-menu-logo',
+      classeExtra === 'modal-menu-logo');
+    ui.menuLogoAberto = false;
     if (classeExtra !== 'modal-confirmar-encerrar') {
       ui.confirmarEncerrarAberto = false;
     }
@@ -3854,6 +3871,9 @@
     $modal.classList.remove('modal-regras');
     $modal.classList.remove('modal-video');
     $modal.classList.remove('modal-confirmar-encerrar');
+    $modal.classList.remove('modal-menu-logo');
+    ui.menuLogoAberto = false;
+    fecharPopupTitulo();
     ui.confirmarEncerrarAberto = false;
     clearTimeout(ui.videoFeedbackTimer);
     clearTimeout(ui.videoCapituloTimer);
@@ -14143,6 +14163,13 @@
         'Toque em <strong>Convite</strong> pra ver o código da sala.',
         'Toque em <strong>Mostrar QR Code</strong> pra exibir o QR.']) +
       telaPassoHtml(
+        '<span class="tela-selo-botao tela-selo-topo">' +
+          'Sea Salt &amp; Paper</span>',
+        'Menu do jogo', [
+        'Toque no <strong>nome do jogo</strong>, lá em cima.',
+        'Abre <strong>Como jogar</strong>, <strong>Ver o vídeo</strong> ' +
+          'e <strong>Sair da sala</strong>.']) +
+      telaPassoHtml(
         '<span class="tela-mao-aberta"><span class="tela-mao-alca">' +
           '</span><span class="tela-mao-fileiras">' +
           cardImg(7, 'tela-carta') + cardImg(15, 'tela-carta') +
@@ -15776,14 +15803,14 @@
        "Como jogar" (v56) e espiar os jogadores (v60) não cancelam
        a contagem */
     if (ev.target.closest &&
-        ev.target.closest('.mao-alca, #titulo-botao, #titulo-popup, ' +
+        ev.target.closest('.mao-alca, #titulo-botao, ' +
           '.jogadores-botao, .jogadores-popup, .roubo-aviso, ' +
           '.video-jogador')) return;
     /* v147/item 166: com a confirmação de encerrar aberta, tocar
        nela (botões, cartão ou véu para voltar) não desfaz nem
        cancela a contagem da vez atrás dela */
-    if (ui.confirmarEncerrarAberto && ev.target.closest &&
-        ev.target.closest('#modal')) return;
+    if ((ui.confirmarEncerrarAberto || ui.menuLogoAberto) &&
+        ev.target.closest && ev.target.closest('#modal')) return;
     var botaoReal = ev.target.closest
       ? ev.target.closest('button, a, input, select, textarea, ' +
           '[data-action]')
@@ -15880,7 +15907,7 @@
     }
     if (Date.now() < ui.suppressClickUntil) return;
     if (ev.target.closest &&
-        !ev.target.closest('#titulo-botao, #titulo-popup')) {
+        !ev.target.closest('#titulo-botao')) {
       fecharPopupTitulo();
     }
     if (ui.pontosAberto && ev.target.closest &&
@@ -16146,9 +16173,9 @@
       case 'voltar-inicio':
         voltarAoInicio();
         break;
-      case 'abrir-menu-titulo': alternarPopupTitulo(); break;
-      case 'regras': fecharPopupTitulo(); openRules(); break;
-      case 'ver-video': fecharPopupTitulo(); openVideo(); break;
+      case 'abrir-menu-titulo': abrirMenuLogo(); break;
+      case 'regras': openRules(); break;
+      case 'ver-video': openVideo(); break;
       case 'video-tentar-de-novo': openVideo(true); break;
       case 'regras-aba':
         ui.regrasAba = el.getAttribute('data-aba') === 'tela' ? 'tela' : 'regras';

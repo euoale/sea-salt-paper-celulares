@@ -101,7 +101,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **156**; quem estiver numa versão antiga
+   é a **157**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -791,3 +791,5 @@ cor (inclusive trocando com outra pessoa) muda o nome na hora.
 
 Sem CDNs: a página só fala com o servidor MQTT público (mensagens
 criptografadas) e com mais nada.
+
+- **Menu do jogo** (versão 157): tocar em "Sea Salt & Paper" no topo abre a janela igual à do Pipoca — título, selo "★ Bônus extra ligado" quando ligado na sala, Como jogar, Ver o vídeo, Sair da sala (só dentro de uma sala) e Fechar; tocar fora fecha.
