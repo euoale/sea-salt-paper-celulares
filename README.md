@@ -53,7 +53,14 @@ cifrado. Precisa de **internet nos dispositivos**.
    No **celular**, o jogo é só com a **tela em pé** (versão 155,
    mesmo aviso do Pipoca): deitar mostra “Vire o celular de
    volta” em tela cheia até voltar pro retrato; no **iPad ou
-   tablet, deitado pode**. Uma pessoa abre o
+   tablet, deitado pode**. Em **nenhuma tela** (inicial, convite,
+   sala ou mesa) arrastar pra cima ou pra baixo move a página
+   (versão 159, igual à correção do Pipoca): ela ocupa exatamente
+   a área visível do aparelho, sem rolar nem quicar; só rolam por
+   dentro os painéis intencionais — Como jogar, janelas, placar,
+   resultado, quem já entrou, painel do caranguejo e a mão
+   expandida. Com o teclado aberto, a inicial compacta (nome
+   menor, cartas e atalhos escondidos) pra continuar cabendo. Uma pessoa abre o
    jogo, escreve o nome e toca em
    **“Criar uma sala”**. Sem o nome preenchido (versão 117), os
    botões **“Criar uma sala”**, **“Entrar”** (código) e **“Ler
@@ -103,7 +110,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **158**; quem estiver numa versão antiga
+   é a **159**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -794,5 +801,6 @@ cor (inclusive trocando com outra pessoa) muda o nome na hora.
 Sem CDNs: a página só fala com o servidor MQTT público (mensagens
 criptografadas) e com mais nada.
 
+- **Tela fixa, sem rolar nem quicar** (versão 159): igual à correção do Pipoca v70 — a página ocupa exatamente a área visível do aparelho (`visualViewport`, com `100dvh` de reserva) e arrastar pra cima/baixo não move nenhuma tela (inicial, convite, sala ou mesa). Só rolam por dentro, com overscroll contido, os painéis intencionais: Como jogar e demais janelas/modais, placar por rodada, resultado da rodada, lista de quem já entrou na sala, chips do convite, janelinha dos jogadores, grade do caranguejo, balão de pontos, mão expandida e tabela do placar de lado. A inicial continua cabendo sem rolar (nome oficial e cartas compactam em tela baixa; com painel expandido e/ou teclado aberto, nome menor e cartas/atalhos escondidos, sem cortar campo nem botão e sem fechar o teclado ao focar). Arrastar cartas/duplas/pilhas, subir/descer a mão, cabeçalho na frente, iPad proporcional e aviso de virar o celular intactos. Só interface, PROTO 25 inalterado.
 - **Nome oficial na tela inicial** (versão 158): SEA SALT & PAPER nas letras dobradas da caixa (recortado da imagem que o Alexandre enviou, fundo removido), grande acima das cartas flutuantes, como na prévia aprovada `preview-nome-oficial.html`. A arte (WebP 550×250) vai embutida em `app.js` como data URL, no mesmo padrão do verso da carta e dos ícones do bônus — não há `assets-src/` neste repositório; a fonte da arte é a própria prévia, guardada aqui. O tamanho acompanha a largura (78%, teto 320px) e também a altura visível da tela, para a inicial continuar cabendo sem rolar no iPhone e no iPad, sem empurrar os botões para fora. Só na tela inicial; sala, mesa e convite não mudam.
 - **Menu do jogo** (versão 157): tocar em "Sea Salt & Paper" no topo abre a janela igual à do Pipoca — título, selo "★ Bônus extra ligado" quando ligado na sala, Como jogar, Ver o vídeo, Sair da sala (só dentro de uma sala) e Fechar; tocar fora fecha.

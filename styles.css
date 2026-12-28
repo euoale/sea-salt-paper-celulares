@@ -43,23 +43,40 @@
   --sombra: 0 2px 10px rgba(0, 0, 0, 0.45);
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; overflow-x: clip; }
+/* v159/item 178: a página ocupa exatamente a área visível do
+   aparelho (celular, iPad ou tablet) e nunca rola nem quica ao
+   arrastar pra cima/baixo, em nenhuma tela (inicial, convite,
+   sala ou mesa) — igual à correção do Pipoca v70. A altura real
+   vem do visualViewport (--altura-visivel, gravada no app.js;
+   100dvh é o reserva). Só rolam por dentro os painéis/listas
+   intencionais (Como jogar, janelas/modais, placar, resultado,
+   quem já entrou, caranguejo, mão expandida, balão de pontos),
+   com overscroll contido; a guarda de toque no app.js segura o
+   resto. */
+html, body { margin: 0; padding: 0; width: 100%;
+  height: var(--altura-visivel, 100dvh);
+  max-height: var(--altura-visivel, 100dvh);
+  overflow: hidden; overscroll-behavior: none;
+  background: var(--fundo); }
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background: var(--fundo);
   color: var(--texto);
   -webkit-tap-highlight-color: transparent;
+  min-height: 0; position: relative; display: flex;
+  flex-direction: column; touch-action: none;
 }
 .cabecalho {
   background: var(--cabecalho-fundo);
   color: #fff;
   padding: calc(0.7rem + env(safe-area-inset-top)) 1rem 0.7rem;
   display: flex; align-items: baseline; gap: 0.5rem;
-  /* v68: cabeçalho sempre na frente — grudado no topo e acima de
-     todos os blocos ao rolar (rodada 9, contagem 16, mão 10);
-     só os modais de verdade (20) ficam acima dele. Fundo opaco
-     (degradê fechado) para o texto de trás não vazar. */
-  position: sticky; top: 0; z-index: 18;
+  /* v68: cabeçalho sempre na frente, acima de todos os blocos
+     (rodada 9, contagem 16, mão 10); só os modais de verdade
+     (20) ficam acima dele. Fundo opaco (degradê fechado) para o
+     texto de trás não vazar. v159: a página não rola mais, então
+     ele é só o primeiro bloco da coluna (flex none), sem sticky. */
+  position: relative; flex: none; z-index: 18;
 }
 .cabecalho-titulo {
   font-weight: 700; font-size: 1.15rem;
@@ -77,10 +94,16 @@ body {
 }
 .cabecalho-botao:active { background: rgba(255, 255, 255, 0.32); }
 .app {
-  max-width: 640px; margin: 0 auto;
-  padding: 0.8rem 0.8rem calc(2rem + env(safe-area-inset-bottom));
+  flex: 1 1 auto; min-height: 0; width: 100%;
+  max-width: 640px; margin: 0 auto; align-self: center;
+  padding: 0.8rem 0.8rem calc(0.8rem + env(safe-area-inset-bottom));
   display: flex; flex-direction: column; gap: 0.8rem;
+  overflow: hidden;
 }
+/* v159: dentro da tela fixa, bloco comum não encolhe nem some;
+   quem cede altura (e rola por dentro) são só os painéis
+   intencionais marcados abaixo e no fim deste arquivo. */
+.app > * { flex: none; min-width: 0; }
 .cartao {
   background: var(--cartao);
   border: 1px solid var(--borda);
@@ -215,18 +238,23 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 .resultado-jogador { border-top: 1px solid var(--borda); padding: 0.7rem 0; }
 .resultado-jogador:first-of-type { border-top: none; }
 
-.tabela-wrap { overflow-x: auto; }
+.tabela-wrap { overflow-x: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; }
 .placar { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
 .placar th, .placar td { padding: 0.4rem 0.5rem; text-align: center; border-bottom: 1px solid var(--borda); }
 .placar th { color: var(--azul-escuro); }
 .placar .total { color: var(--texto-suave); }
-.registro { margin: 0; padding-left: 1.1rem; line-height: 1.5; color: var(--texto-suave); max-height: 260px; overflow-y: auto; }
+.registro { margin: 0; padding-left: 1.1rem; line-height: 1.5; color: var(--texto-suave); max-height: 260px; overflow-y: auto;
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  touch-action: pan-y; }
 .regras p { line-height: 1.55; }
 
 .modal {
   display: none; position: fixed; inset: 0; z-index: 20;
   background: var(--modal-veu);
-  overflow-y: auto; padding: 1rem 0.8rem calc(1rem + env(safe-area-inset-bottom));
+  overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch; touch-action: pan-y;
+  padding: 1rem 0.8rem calc(1rem + env(safe-area-inset-bottom));
 }
 .modal.aberto { display: block; }
 /* v59: pop-up centralizado na página (painel do caranguejo) */
@@ -237,7 +265,9 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   width: 100%; margin: auto;
   max-height: calc(100vh - 2rem);
   max-height: calc(100dvh - 2rem);
-  overflow-y: auto;
+  max-height: calc(var(--altura-visivel, 100dvh) - 2rem);
+  overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch; touch-action: pan-y;
 }
 .modal-caixa {
   background: var(--cartao); color: var(--texto); border-radius: 18px; padding: 1.1rem;
@@ -545,6 +575,8 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   bottom: calc(100% + 10px); z-index: 30;
   width: max-content; max-width: min(320px, calc(100vw - 1.6rem));
   max-height: min(42vh, 340px); overflow-y: auto;
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   background: var(--cartao); color: var(--texto);
   border: 1.5px solid var(--dourado); border-radius: 14px;
   box-shadow: 0 10px 28px rgba(13, 42, 64, 0.35);
@@ -636,6 +668,8 @@ h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
   overflow-x: hidden; overflow-y: auto;
   max-height: calc(100vh - 4.5rem);
   max-height: calc(100dvh - 4.5rem);
+  max-height: calc(var(--altura-visivel, 100dvh) - 4.5rem);
+  overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch; scrollbar-width: thin;
 }
 /* expandida e fora da fase de ação, o dedo rola as fileiras na vertical */
@@ -890,6 +924,8 @@ body.arrastando { overflow: hidden; }
   display: grid; grid-template-columns: repeat(auto-fit, minmax(66px, 84px));
   justify-content: center; justify-items: center;
   gap: 0.55rem; max-height: 54vh; overflow-y: auto;
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   padding: 0.35rem 0.15rem 0.5rem; margin-top: 0.4rem;
 }
 .crab-grade .crab-carta { width: 100%; }
@@ -1447,7 +1483,12 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
 /* placar por rodada: linha tocável abre o resumo da rodada */
 /* placar por rodada escondido por padrão; botão no cabeçalho
    mostra/esconde */
-.placar-bloco { display: flex; flex-direction: column; gap: 0.8rem; }
+.placar-bloco { display: flex; flex-direction: column; gap: 0.8rem;
+  /* v159: placar aberto rola só por dentro dele, ocupando o
+     espaço que sobra entre mesa e mão — a tela não desce */
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  touch-action: pan-y; padding-bottom: 0.2rem; }
 /* v25: Convite também no cabeçalho, junto do Placar; o grupo
    de botões encosta à direita, na ordem Convite · Placar */
 #convite-botao, #placar-botao { margin-left: auto; }
@@ -1567,6 +1608,7 @@ button.cor-bolinha.tocavel:active { transform: scale(0.92); }
   display: block; margin: 0 auto; height: auto;
   width: min(78%, 320px);
   width: min(78%, 320px, 34svh);
+  width: min(78%, 320px, calc(var(--altura-visivel, 100dvh) * 0.34));
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
 }
 /* nome visível: as cartas encostam nele (respiro de 2px, como na
@@ -3295,4 +3337,164 @@ body.celular-paisagem .app {
 }
 @media (prefers-reduced-motion: reduce) {
   .modal-menu-logo .modal-caixa { animation: none; }
+}
+
+/* =====================================================================
+   v159/item 178: tela fixa em todas as telas (igual ao Pipoca v70).
+   A página tem exatamente a altura visível e não rola/quica; o
+   conteúdo de cada tela cabe nela ou rola só por dentro do painel
+   intencional. Arrastar cartas/duplas/pilhas e subir/descer a mão
+   continuam por pointer events, sem o navegador roubar o gesto.
+   ===================================================================== */
+/* nome oficial + cartas flutuantes: blocos da coluna, sem encolher
+   por cima dos botões (quem compacta é a altura/teclado abaixo) */
+.inicio-nome-oficial, .inicio-cartas { flex: none; width: 100%; }
+.inicio-cartas:not(.oculta) + .app {
+  padding-bottom: calc(0.6rem + env(safe-area-inset-bottom));
+}
+/* mesa: resultado e tubarão cedem altura e rolam por dentro se a
+   tela for baixa; topo, mesa e espaço da mão nunca somem */
+.app-jogo > .resultado-cartao,
+.app-jogo > .tubarao-cartao {
+  flex: 0 1 auto; min-height: 0; overflow-y: auto;
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+.app-jogo > .mao-espaco { flex: none; }
+/* janelinha dos jogadores: teto na área visível, rola por dentro */
+.jogadores-popup {
+  max-height: calc(var(--altura-visivel, 100dvh) - 7rem);
+  overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch; touch-action: pan-y;
+}
+/* convite (modal): quem já entrou rola por dentro da janelinha */
+.modal .chips-entrou {
+  max-height: 28dvh; max-height: calc(var(--altura-visivel, 100dvh) * 0.28);
+  overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch; touch-action: pan-y;
+  padding: 0.15rem;
+}
+/* sala de espera: o cartão ocupa o que sobra; código/QR/botão
+   Começar ficam sempre visíveis e quem já entrou rola por dentro
+   da lista se faltar altura */
+body.na-sala .app > .inicio-cartao {
+  flex: 1 1 auto; min-height: 0;
+  display: flex; flex-direction: column;
+}
+body.na-sala .inicio-cartao > * { flex: none; }
+body.na-sala .inicio-cartao > .jogadores {
+  flex: 0 1 auto; min-height: 0; overflow-y: auto;
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  touch-action: pan-y; padding-right: 0.15rem;
+}
+body.na-sala .qr {
+  width: min(72vw, 340px, calc(var(--altura-visivel, 100dvh) * 0.32));
+}
+/* iPad/tablet deitado: grade da mesa com altura contida — a linha
+   da mesa absorve a sobra e o placar lateral rola por dentro */
+@media (min-width: 1000px) and (min-height: 600px) and (orientation: landscape) {
+  .app-jogo {
+    grid-template-rows: auto auto minmax(0, 1fr) auto minmax(0, auto);
+    min-height: 0;
+  }
+  .app-jogo > .placar-bloco { min-height: 0; max-height: 100%; }
+  .app-jogo > .resultado-cartao {
+    max-height: calc(var(--altura-visivel, 100dvh) * 0.42);
+  }
+}
+/* telas baixas: a inicial compacta (nome/cartas menores, respiros
+   menores) pra continuar cabendo sem rolar, mesmo com um painel
+   expandido; sala compacta igual */
+@media (max-height: 760px) {
+  .inicio-cartas { height: 138px; }
+  .inicio-maozinha { transform: scale(0.86); }
+  body.na-inicio .app, body.na-sala .app { gap: 0.45rem; }
+  body.na-inicio .inicio-opcoes { margin-top: 0.65rem; }
+  body.na-inicio .botao.grande { padding: 0.8rem 1rem; }
+  .regras-atalho { min-height: 3.4rem; padding: 0.25rem 0.5rem; }
+  .regras-atalho-icone { width: 28px; height: 28px; }
+  body.na-sala .codigo-sala-destaque strong { font-size: 2.2rem; }
+  body.na-sala .jogadores li { padding: 0.45rem 0.7rem; }
+}
+@media (max-height: 640px) {
+  .inicio-nome-oficial { margin-top: 6px; }
+  .inicio-nome-oficial img {
+    width: min(58%, 220px, calc(var(--altura-visivel, 100dvh) * 0.26));
+  }
+  .inicio-cartas { height: 108px; }
+  .inicio-maozinha { transform: scale(0.68); }
+  body.na-inicio .inicio-cartao { padding: 0.75rem 0.85rem; }
+  body.na-inicio .botao.grande { padding: 0.68rem 1rem; }
+  body.na-inicio .inicio-opcoes .inicio-opcao + .inicio-opcao,
+  body.na-inicio .inicio-opcoes .inicio-painel + .inicio-opcao,
+  body.na-inicio .inicio-opcoes .inicio-opcao + .criar-unidade,
+  body.na-inicio .inicio-opcoes .inicio-painel + .criar-unidade,
+  body.na-inicio .inicio-opcoes .criar-unidade + .inicio-opcao {
+    margin-top: 0.45rem;
+  }
+  body.na-inicio .inicio-painel-caixa { padding: 0.65rem; }
+  .regras-atalhos { gap: 1.6rem; }
+  .regras-atalho { min-height: 3rem; font-size: 0.78rem; }
+  .regras-atalho-icone { width: 24px; height: 24px; }
+  body.na-sala .codigo-sala-destaque { padding: 0.4rem 0.7rem 0.5rem; }
+  body.na-sala .codigo-sala-destaque strong { font-size: 1.9rem; }
+  body.na-sala .qr {
+    width: min(62vw, 280px, calc(var(--altura-visivel, 100dvh) * 0.28));
+  }
+}
+/* teclado aberto (digitar nome/código): a área visível encolhe e a
+   inicial/convite compactam — nome oficial pequeno, cartas
+   flutuantes e atalhos/rodapé escondidos — sem cortar campo nem
+   botão e sem fechar o teclado (o redesenho não substitui o campo
+   focado: só a classe e a altura visível mudam) */
+body.teclado-aberto .inicio-nome-oficial { margin-top: 4px; }
+body.teclado-aberto .inicio-nome-oficial img {
+  width: min(42%, 168px, calc(var(--altura-visivel, 100dvh) * 0.30));
+}
+body.teclado-aberto .inicio-cartas { display: none; }
+body.teclado-aberto .regras-atalhos,
+body.teclado-aberto .app > .versao { display: none; }
+body.teclado-aberto.na-inicio .app,
+body.teclado-aberto.na-convite .app { gap: 0.4rem; padding-top: 0.45rem; }
+body.teclado-aberto.na-inicio .inicio-cartao,
+body.teclado-aberto.na-convite .cartao { padding: 0.7rem 0.85rem; }
+body.teclado-aberto.na-inicio .inicio-opcoes { margin-top: 0.55rem; }
+body.teclado-aberto.na-inicio .botao.grande { padding: 0.62rem 1rem; }
+body.teclado-aberto.na-inicio .inicio-painel-caixa { padding: 0.6rem; }
+body.teclado-aberto.na-inicio .inicio-opcoes .inicio-opcao + .inicio-opcao,
+body.teclado-aberto.na-inicio .inicio-opcoes .inicio-painel + .inicio-opcao,
+body.teclado-aberto.na-inicio .inicio-opcoes .inicio-opcao + .criar-unidade,
+body.teclado-aberto.na-inicio .inicio-opcoes .inicio-painel + .criar-unidade,
+body.teclado-aberto.na-inicio .inicio-opcoes .criar-unidade + .inicio-opcao {
+  margin-top: 0.4rem;
+}
+body.teclado-aberto.na-convite .legenda { margin-bottom: 0.45rem; }
+body.teclado-aberto.na-convite .chips { margin: 0.4rem 0 0.2rem; }
+
+/* painel expandido na inicial (Continuar/Criar/Entrar/cores):
+   nome oficial e cartas cedem altura, botões e atalhos apertam um
+   pouco — tudo continua cabendo sem rolar e sem cortar botão */
+.inicio-nome-oficial img { transition: width 0.38s ease; }
+.inicio-cartas { transition: height 0.38s ease; }
+body.inicio-expandido .inicio-nome-oficial { margin-top: 6px; }
+body.inicio-expandido .inicio-nome-oficial img {
+  width: min(52%, 220px, calc(var(--altura-visivel, 100dvh) * 0.21));
+}
+body.inicio-expandido .inicio-cartas { height: 96px; }
+body.inicio-expandido .inicio-maozinha { transform: scale(0.60); }
+body.inicio-expandido.na-inicio .app { gap: 0.45rem; }
+body.inicio-expandido.na-inicio .botao.grande { padding: 0.72rem 1rem; }
+body.inicio-expandido .regras-atalho { min-height: 3rem; }
+body.inicio-expandido .regras-atalho-icone { width: 24px; height: 24px; }
+body.teclado-aberto.inicio-expandido .inicio-nome-oficial img {
+  width: min(36%, 140px, calc(var(--altura-visivel, 100dvh) * 0.24));
+}
+@media (prefers-reduced-motion: reduce) {
+  .inicio-nome-oficial img, .inicio-cartas { transition: none; }
+}
+
+body.sala-qr-aberto .regras-atalhos,
+body.sala-qr-aberto .app > .versao { display: none; }
+body.sala-qr-aberto.na-sala .qr {
+  width: min(68vw, 320px, calc(var(--altura-visivel, 100dvh) * 0.30));
 }

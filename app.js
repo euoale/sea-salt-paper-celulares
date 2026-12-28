@@ -2350,7 +2350,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 158;
+  var VERSAO_ATUAL = 159;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -2766,6 +2766,23 @@
      Tablet não entra em nada disso: deitado continua jogando.
      Só interface: nada replicado, contagem/vez seguem correndo. */
   var $avisoRetrato = document.getElementById('aviso-retrato');
+  /* v159/item 178: tela fixa em todas as telas, igual ao Pipoca
+     v70 — a página ocupa exatamente a área visível do aparelho
+     (visualViewport; 100dvh é o reserva no CSS) e nunca rola nem
+     quica ao arrastar pra cima/baixo, na inicial, no convite, na
+     sala ou na mesa. Só rolam por dentro os painéis/listas
+     intencionais, com overscroll contido. Redimensionar (barra do
+     Safari, girar, teclado abrindo) só regrava a altura visível e
+     o aviso de retrato: NÃO redesenha a tela, então o campo de
+     nome/código focado nunca é substituído e o teclado não fecha
+     ao focar (bug já corrigido no Nanatoridori v28). */
+  function medidaTelaAtual() {
+    var vv = window.visualViewport;
+    return {
+      largura: vv ? vv.width : window.innerWidth,
+      altura: vv ? vv.height : window.innerHeight
+    };
+  }
   function ehCelularAtual() {
     var tela = window.screen || {};
     var larguraTela = tela.width || window.innerWidth;
@@ -2788,11 +2805,8 @@
     } catch (e) { /* idem */ }
   }
   var celularDeitadoAnterior = false;
-  function atualizarAvisoRetrato() {
-    var vv = window.visualViewport;
-    var largura = vv ? vv.width : window.innerWidth;
-    var altura = vv ? vv.height : window.innerHeight;
-    var deitado = ehCelularAtual() && largura > altura;
+  function atualizarAvisoRetrato(medida) {
+    var deitado = ehCelularAtual() && medida.largura > medida.altura;
     document.body.classList.toggle('celular-paisagem', deitado);
     if ($avisoRetrato) {
       $avisoRetrato.classList.toggle('oculta', !deitado);
@@ -2805,45 +2819,203 @@
     celularDeitadoAnterior = deitado;
     return deitado;
   }
-  /* girar dispara antes de o Safari assentar as medidas novas:
-     reconfere no quadro seguinte e depois de assentar */
-  var avisoRetratoTimers = [];
-  function agendarAvisoRetrato() {
-    atualizarAvisoRetrato();
-    avisoRetratoTimers.forEach(clearTimeout);
-    avisoRetratoTimers = [];
+  function ajustarTelaVisivel() {
+    var medida = medidaTelaAtual();
+    document.documentElement.style.setProperty(
+      '--altura-visivel', medida.altura + 'px');
+    document.documentElement.style.setProperty(
+      '--largura-visivel', medida.largura + 'px');
+    atualizarAvisoRetrato(medida);
+    return medida;
+  }
+  function conferirTelaVisivel() {
+    ajustarTelaVisivel();
+    /* nenhuma tela guarda scroll da página; só painéis rolam.
+       Com o teclado aberto não zera: o navegador pode estar
+       segurando o campo focado na área visível. */
+    var focado = document.activeElement;
+    if (focado && focado.matches &&
+        focado.matches('input, textarea')) return;
+    if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+    if (document.documentElement.scrollTop) {
+      document.documentElement.scrollTop = 0;
+    }
+    if (document.body && document.body.scrollTop) {
+      document.body.scrollTop = 0;
+    }
+  }
+  /* girar/redimensionar dispara antes de o Safari assentar as
+     medidas novas: reconfere no quadro seguinte e depois */
+  var ajusteTelaTimers = [];
+  var ajusteTelaRaf = 0;
+  function agendarConferenciaTela() {
+    ajustarTelaVisivel();
+    ajusteTelaTimers.forEach(clearTimeout);
+    ajusteTelaTimers = [];
+    if (ajusteTelaRaf) cancelAnimationFrame(ajusteTelaRaf);
     if (window.requestAnimationFrame) {
-      requestAnimationFrame(atualizarAvisoRetrato);
+      ajusteTelaRaf = requestAnimationFrame(function () {
+        ajusteTelaRaf = 0;
+        conferirTelaVisivel();
+      });
     }
     [60, 180, 400, 800].forEach(function (ms) {
-      avisoRetratoTimers.push(setTimeout(atualizarAvisoRetrato, ms));
+      ajusteTelaTimers.push(setTimeout(conferirTelaVisivel, ms));
     });
   }
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize',
-      agendarAvisoRetrato);
+      agendarConferenciaTela);
+    window.visualViewport.addEventListener('scroll',
+      ajustarTelaVisivel);
   }
-  window.addEventListener('orientationchange', agendarAvisoRetrato);
-  window.addEventListener('resize', agendarAvisoRetrato);
+  window.addEventListener('orientationchange',
+    agendarConferenciaTela);
+  window.addEventListener('resize', agendarConferenciaTela);
   if (window.screen && window.screen.orientation &&
       window.screen.orientation.addEventListener) {
     window.screen.orientation.addEventListener('change',
-      agendarAvisoRetrato);
+      agendarConferenciaTela);
   }
   if (window.matchMedia) {
     var retratoMq = window.matchMedia('(orientation: portrait)');
     if (retratoMq.addEventListener) {
-      retratoMq.addEventListener('change', agendarAvisoRetrato);
+      retratoMq.addEventListener('change', agendarConferenciaTela);
     } else if (retratoMq.addListener) {
-      retratoMq.addListener(agendarAvisoRetrato);
+      retratoMq.addListener(agendarConferenciaTela);
     }
   }
-  atualizarAvisoRetrato();
+  ajustarTelaVisivel();
   tentarTravarRetratoCelular();
   document.addEventListener('pointerdown',
     tentarTravarRetratoCelular, { passive: true });
   document.addEventListener('fullscreenchange',
     tentarTravarRetratoCelular);
+  /* v159: arrastar pra cima/baixo não move a tela em nenhum
+     aparelho (sem rolagem nem quique da página). O gesto só passa
+     onde a rolagem é intencional e ainda há conteúdo naquela
+     direção: Como jogar/janelas (modal), placar, resultado,
+     tubarão, lista de quem já entrou, chips do convite, janelinha
+     dos jogadores, grade do caranguejo, balão de pontos, mão
+     expandida e registro; de lado, tabela do placar e fileira da
+     mão. Arrastar cartas/duplas/pilhas e subir/descer a mão usam
+     pointer events e não são afetados. Campo de texto fica livre
+     (cursor/seleção dentro dele). */
+  var PAINEIS_ROLAVEIS_Y = '.modal, .modal-caixa, .placar-bloco, ' +
+    '.resultado-cartao, .tubarao-cartao, .jogadores, .chips-entrou, ' +
+    '.jogadores-popup, .crab-grade, .pontos-balao, .registro, ' +
+    '.mao-fixa.expandida .mao-rolavel';
+  var PAINEIS_ROLAVEIS_X = '.tabela-wrap, .mao-rolavel';
+  function rolagemInternaPermitida(ev, deltaY, deltaX) {
+    var alvo = ev.target;
+    if (alvo && alvo.closest &&
+        alvo.closest('input, textarea, select')) return true;
+    if (deltaX && Math.abs(deltaX) > Math.abs(deltaY || 0)) {
+      var elX = alvo && alvo.closest
+        ? alvo.closest(PAINEIS_ROLAVEIS_X) : null;
+      while (elX) {
+        if (elX.scrollWidth > elX.clientWidth + 1) {
+          if (deltaX > 0) return elX.scrollLeft > 0;
+          return elX.scrollLeft + elX.clientWidth <
+            elX.scrollWidth - 1;
+        }
+        elX = elX.parentElement && elX.parentElement.closest
+          ? elX.parentElement.closest(PAINEIS_ROLAVEIS_X) : null;
+      }
+      return false;
+    }
+    var el = alvo && alvo.closest
+      ? alvo.closest(PAINEIS_ROLAVEIS_Y) : null;
+    while (el) {
+      if (el.scrollHeight > el.clientHeight + 1) {
+        if (deltaY > 0) return el.scrollTop > 0;
+        if (deltaY < 0) {
+          return el.scrollTop + el.clientHeight <
+            el.scrollHeight - 1;
+        }
+        return false;
+      }
+      el = el.parentElement && el.parentElement.closest
+        ? el.parentElement.closest(PAINEIS_ROLAVEIS_Y) : null;
+    }
+    return false;
+  }
+  var toqueRolagemX = null;
+  var toqueRolagemY = null;
+  document.addEventListener('touchstart', function (ev) {
+    toqueRolagemX = ev.touches && ev.touches[0]
+      ? ev.touches[0].clientX : null;
+    toqueRolagemY = ev.touches && ev.touches[0]
+      ? ev.touches[0].clientY : null;
+  }, { passive: true });
+  document.addEventListener('touchmove', function (ev) {
+    if (!ev.touches || !ev.touches[0] ||
+        toqueRolagemY == null) return;
+    var deltaY = ev.touches[0].clientY - toqueRolagemY;
+    var deltaX = toqueRolagemX == null
+      ? 0 : ev.touches[0].clientX - toqueRolagemX;
+    if (!rolagemInternaPermitida(ev, deltaY, deltaX)) {
+      ev.preventDefault();
+    }
+  }, { passive: false });
+  document.addEventListener('touchend', function () {
+    toqueRolagemX = null;
+    toqueRolagemY = null;
+  }, { passive: true });
+  document.addEventListener('touchcancel', function () {
+    toqueRolagemX = null;
+    toqueRolagemY = null;
+  }, { passive: true });
+  document.addEventListener('wheel', function (ev) {
+    if (!rolagemInternaPermitida(ev, -ev.deltaY, -ev.deltaX)) {
+      ev.preventDefault();
+    }
+  }, { passive: false });
+  document.addEventListener('gesturestart', function (ev) {
+    ev.preventDefault();
+  }, { passive: false });
+  /* teclado aberto encolhe a área visível: inicial/convite
+     compactam (nome menor, cartas e atalhos escondidos) pra
+     continuar cabendo sem cortar campo/botão. Só a classe muda —
+     nenhum redesenho substitui o campo focado. */
+  var tecladoFechaTimer = null;
+  document.addEventListener('focusin', function (ev) {
+    if (ev.target && ev.target.matches &&
+        ev.target.matches('input, textarea')) {
+      if (tecladoFechaTimer) clearTimeout(tecladoFechaTimer);
+      tecladoFechaTimer = null;
+      document.body.classList.add('teclado-aberto');
+    }
+  });
+  document.addEventListener('focusout', function (ev) {
+    if (ev.target && ev.target.matches &&
+        ev.target.matches('input, textarea')) {
+      if (tecladoFechaTimer) clearTimeout(tecladoFechaTimer);
+      tecladoFechaTimer = setTimeout(function () {
+        tecladoFechaTimer = null;
+        var focado = document.activeElement;
+        if (!focado || !focado.matches ||
+            !focado.matches('input, textarea')) {
+          document.body.classList.remove('teclado-aberto');
+        }
+      }, 60);
+    }
+  });
+  /* v159: classe da tela atual no body (inicial/convite/sala/mesa)
+     para o CSS da tela fixa compactar cada uma sem vazar pras
+     outras; só interface. */
+  function marcarTelaAtual(classe) {
+    ['na-inicio', 'na-convite', 'na-sala', 'na-mesa'].forEach(
+      function (c) {
+        document.body.classList.toggle(c, c === classe);
+      });
+    if (classe !== 'na-inicio') {
+      document.body.classList.remove('inicio-expandido');
+    }
+    if (classe !== 'na-sala') {
+      document.body.classList.remove('sala-qr-aberto');
+    }
+  }
 
   var ui = {
     role: null,          // 'peer' quando está numa sala
@@ -3602,7 +3774,14 @@
       (aberto ? 'false' : 'true') + '"><div class="inicio-painel-dentro">' +
       conteudo + '</div></div>';
   }
+  /* v159: painel expandido na inicial compacta nome/cartas (CSS
+     body.inicio-expandido) pra tudo continuar cabendo sem rolar */
+  function atualizarInicioExpandido() {
+    document.body.classList.toggle('inicio-expandido',
+      !!ui.inicioAberto);
+  }
   function aplicarInicioAberto() {
+    atualizarInicioExpandido();
     document.querySelectorAll('[data-inicio-painel]').forEach(
       function (painel) {
         var aberto = painel.getAttribute('data-inicio-painel') ===
@@ -6097,6 +6276,7 @@
   /* Quem lê o QR Code de convite cai direto aqui: só colocar o nome e
      entrar. Nada de "Entrar numa sala" nem ler QR Code de novo. */
   function renderInviteLanding() {
+    marcarTelaAtual('na-convite');
     esconderCartasInicio();
     $app.className = 'app';
     var nomeSalvo = localStorage.getItem('ssp-nome') || '';
@@ -6137,6 +6317,8 @@
     atualizarBotaoConvite();
     atualizarBotaoPlacar();
     if (ui.pendingInvite) return renderInviteLanding();
+    marcarTelaAtual('na-inicio');
+    atualizarInicioExpandido();
     mostrarCartasInicio();
     $app.className = 'app';
     var savedV18 = savedGameV18();
@@ -7487,6 +7669,10 @@
   }
 
   function renderLobby() {
+    marcarTelaAtual('na-sala');
+    /* QR aberto na sala: atalhos/rodapé cedem lugar (CSS) pra
+       código, QR, quem já entrou e Começar caberem sem rolar */
+    document.body.classList.toggle('sala-qr-aberto', !!ui.qrAberto);
     esconderCartasInicio();
     $app.className = 'app';
     var view = ui.view;
@@ -9236,6 +9422,7 @@
        se sobrepõe a ele. Na vez dele a expansão para antes de cobrir
        baralho/pilhas (teto abaixo), então pegar cartas continua
        funcionando sem encolher a mesa. */
+    marcarTelaAtual('na-mesa');
     esconderCartasInicio();
     $app.className = 'app app-jogo';
     var view = ui.view;
@@ -14408,6 +14595,7 @@
           '<span class="tela-selo-botao tela-selo-topo">Jogadores</span>',
         'Placar e jogadores', [
         'Toque em <strong>Placar</strong> pra ver os pontos de todos.',
+        'O placar aberto rola <strong>só por dentro</strong> dele.',
         'Toque em <strong>Jogadores</strong> pra ver quantas cartas ' +
           'cada um tem.']) +
       telaPassoHtml(codigoQr, 'Convite', [
@@ -14435,7 +14623,8 @@
         '<span class="tela-selo-botao">Vire o celular de volta</span>',
         'Tela em pé', [
         'No <strong>celular</strong>, jogue com a tela <strong>em pé</strong>.',
-        'No <strong>iPad ou tablet</strong>, deitado pode.']);
+        'No <strong>iPad ou tablet</strong>, deitado pode.',
+        'Arrastar pra cima ou pra baixo <strong>não move a tela</strong>.']);
   }
 
   /* ---------- v88: vídeo "como jogar" dentro do jogo ----------
