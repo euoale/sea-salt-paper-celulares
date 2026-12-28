@@ -2350,7 +2350,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 159;
+  var VERSAO_ATUAL = 160;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -3921,7 +3921,8 @@
     if (document.visibilityState === 'visible' && ui.role) requestWakeLock();
   });
 
-  /* Menu do logo (v157, igual ao Pipoca, prévia aprovada):
+  /* Menu do logo (v157; janela semitransparente na v160, igual
+     ao Pipoca e ao Nanatoridori, prévia aprovada):
      tocar em "Sea Salt & Paper" no cabeçalho abre a janela do
      jogo — título, selo do Bônus extra quando ligado na sala,
      Como jogar, Ver o vídeo, Sair da sala (só dentro de uma
