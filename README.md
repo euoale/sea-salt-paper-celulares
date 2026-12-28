@@ -101,7 +101,7 @@ cifrado. Precisa de **internet nos dispositivos**.
    jogar em seguida — encerrando na hora, o jogador seguinte a quem
    encerrou; no “mais uma vez de cada”, quem pediu, porque depois que
    todos jogam a última vez a vez voltaria para ele. A versão atual
-   é a **154**; quem estiver numa versão antiga
+   é a **156**; quem estiver numa versão antiga
    incompatível não entra na mesma partida (o jogo avisa para recarregar
    a página).
 
@@ -500,10 +500,12 @@ cifrado. Precisa de **internet nos dispositivos**.
   decisão sem prazo. Ao resolver, com 7+ as pílulas sobem em cascata
   e o ciclo de espera começa daí; sobrando outra dupla depois do
   efeito, espera a nova ação do mesmo jeito.
-- **Segure numa carta da pilha ou da sua mão** (também vale nas compradas
-  em evidência e nas duplas baixadas) para ver ela grande na frente da
-  tela, com
-  o nome (tipo e cor) e o que a dupla dela faz. **Não pode olhar as
+- **Toque numa carta da pilha ou da sua mão** (versão 156; também vale nas
+  compradas em evidência, na tracejada e nas duplas baixadas; segurar
+  continua valendo) para ver ela grande na frente da tela, com o nome
+  (tipo e cor) e o que ela faz. A ação que o toque tinha vira o botão
+  dentro da carta ampliada — **Pegar esta carta**, **Escolher esta
+  carta**, **Selecionar** — e arrastar continua fazendo direto. **Não pode olhar as
   pilhas de descarte: só a carta do topo é visível.** A exceção é a dupla
   de caranguejos: **toque numa pilha** (versão 112; segurar também
   abre) e ela já abre mostrando **todas as

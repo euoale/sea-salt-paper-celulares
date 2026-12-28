@@ -2350,7 +2350,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 155;
+  var VERSAO_ATUAL = 156;
   var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -7208,6 +7208,8 @@
         '<div class="dupla-ampliada">' +
         cardImg(parAberto[0], 'dupla-ampliada-carta') +
         cardImg(parAberto[1], 'dupla-ampliada-carta') +
+        '<p class="carta-ampliada-acao dupla-ampliada-acao">' +
+        esc(cardActionText(parAberto[0])) + '</p>' +
         '</div></div>';
     }
     return html;
@@ -9201,7 +9203,11 @@
               ? ' (toque para escolher sua carta nesta pilha)'
               : topoTroca
               ? ' (toque para trocar a escolha; segure para ampliar)'
-              : ' (segure para ampliar)') + '">' +
+              : esperando
+              ? ' (toque para colocar o descarte aqui; segure para ampliar)'
+              : mirar
+              ? ' (toque para mirar o descarte aqui; segure para ampliar)'
+              : ' (toque para ampliar e ver o que ela faz)') + '">' +
             cardImg(top, 'pilha-carta') + '</button>'
           : topoTroca
             ? '<button class="carta-botao trocar-escolha" ' +
@@ -9257,7 +9263,8 @@
             (mirandoDescarte ? ' esperando descartar-direto' : '') +
             '" data-action="escolher-fica" data-id="' + id +
             '" data-drag="comprada" data-drag-ok="1" data-longpress-card="' +
-            id + '">' +
+            id + '" aria-label="' + esc(cardLabel(id)) +
+            ' (toque para ampliar e ver o que ela faz)">' +
             cardImg(id, 'grande-carta') +
             (mirandoDescarte
               ? '<span class="esperando-selo">Toque para descartar aqui</span>'
@@ -9453,9 +9460,10 @@
             /* v37: anel dourado na última carta juntada à mão */
             (view.yourLastJoinedId === id ? ' recem-juntada' : '') +
             '" data-action="selecionar-carta" data-id="' + id +
+            '" aria-label="' + esc(cardLabel(id)) +
             (view.yourLastJoinedId === id
-              ? '" aria-label="' + esc(cardLabel(id)) +
-                ' (última carta juntada à sua mão)' : '') +
+              ? ' (última carta juntada à sua mão; toque para ampliar)'
+              : ' (toque para ampliar e ver o que ela faz)') +
             '" data-drop="carta" data-carta="' + id +
             '" data-longpress-card="' + id + '"' +
             (podeArrastarMao
@@ -9481,11 +9489,12 @@
             : Math.max(0, Math.min(itensMao.length, ui.keepChoicePos));
           itensMao.splice(posTracejada, 0,
             '<button class="carta-botao tracejada-botao" ' +
-            'data-action="desfazer-escolha-fica" ' +
+            'data-action="desfazer-escolha-fica" data-id="' +
+            tracejadaId + '" ' +
             'data-longpress-card="' + tracejadaId + '" ' +
             'aria-label="' + esc(cardLabel(tracejadaId)) +
             ' (escolhida, ainda não decidida de vez; ' +
-            'toque para escolher de novo)">' +
+            'toque para ampliar e ver o que ela faz)">' +
             cardImg(tracejadaId, 'mao-carta tracejada-carta') +
             '</button>');
         }
@@ -9496,8 +9505,10 @@
           return '<button class="carta-botao baixada-botao' +
             (idx === 0 && (view.yourHand.length || tracejadaId != null)
               ? ' primeira-baixada' : '') +
+            '" data-action="ampliar-carta" data-id="' + id +
             '" data-longpress-card="' + id + '" aria-label="' +
-            esc(cardLabel(id)) + ' (baixada; segure para ampliar)">' +
+            esc(cardLabel(id)) +
+            ' (baixada; toque para ampliar e ver o que ela faz)">' +
             cardImg(id, 'mini') + '</button>';
         }).join('') +
         '</div>';
@@ -13780,12 +13791,24 @@
     }
   }
 
-  /* Segurar numa carta da mão/comprada/baixada: ampliada no meio da tela. */
-  function openCardZoom(cardId) {
+  /* v156/item 175: tocar numa carta amplia e mostra o que ela faz
+     (segurar continua valendo). Quando o toque tinha uma ação de
+     jogo — pegar do descarte, escolher a comprada, selecionar na
+     mão — a ação não se perde: ela vira o botão dentro da carta
+     ampliada, e tocar fora só fecha. */
+  function botaoAmpliadaHtml(action, id, pile, rotulo) {
+    return '<button class="botao grande carta-ampliada-botao" ' +
+      'data-action="' + action + '"' +
+      (id != null ? ' data-id="' + id + '"' : '') +
+      (pile != null ? ' data-pile="' + pile + '"' : '') +
+      '>' + esc(rotulo) + '</button>';
+  }
+  function openCardZoom(cardId, botaoHtml) {
     openModal('<div class="carta-ampliada" data-action="fechar-modal">' +
       cardImg(cardId, 'ampliada-carta') +
       '<p class="carta-ampliada-nome">' + esc(cardLabel(cardId)) + '</p>' +
       '<p class="carta-ampliada-acao">' + esc(cardActionText(cardId)) + '</p>' +
+      (botaoHtml || '') +
       '</div>');
   }
 
@@ -13861,7 +13884,7 @@
     }, 3000);
     openPileZoom(pile);
   }
-  function openPileZoom(pile, cardId) {
+  function openPileZoom(pile, cardId, botaoHtml) {
     var view = ui.view;
     if (!view) return;
     var cards = view.discards[pile];
@@ -13913,7 +13936,7 @@
       cardImg(top, 'ampliada-carta') +
       '<p class="carta-ampliada-nome">' + esc(cardLabel(top)) + '</p>' +
       '<p class="carta-ampliada-acao">' + esc(cardActionText(top)) + '</p>' +
-      acao +
+      acao + (botaoHtml || '') +
       '</div>');
   }
 
@@ -14035,7 +14058,7 @@
           cardImg(36, 'tela-carta') + '</span>',
         'Escolher a carta', [
         'Arraste a que você quer pra <strong>sua mão</strong>, embaixo.',
-        'Ou só toque nela.']) +
+        'Ou toque nela e em <strong>Escolher esta carta</strong>.']) +
       telaPassoHtml(
         cardImg(10, 'tela-carta') + telaArrastoHtml() +
           '<span class="tela-duas">' + versoCartaHtml('tela-verso') +
@@ -14049,7 +14072,7 @@
         'Pegar do descarte', [
         'Em vez de comprar: arraste a carta de cima da pilha pra ' +
           'sua mão.',
-        'Ou só toque nela.']) +
+        'Ou toque nela e em <strong>Pegar esta carta</strong>.']) +
       telaPassoHtml(
         '<span class="tela-dupla">' + cardImg(3, 'tela-carta') +
           '<span class="tela-dupla-sobre">' + cardImg(4, 'tela-carta') +
@@ -14129,7 +14152,7 @@
         'Sua mão', [
         'Arraste a mão <strong>pra cima</strong> pra ver todas as cartas.',
         'Arraste uma carta <strong>pro lado</strong> pra mudar a ordem.',
-        '<strong>Segure</strong> numa carta pra ver ela grande.']) +
+        '<strong>Toque</strong> numa carta pra ver ela grande e o que ela faz.']) +
       telaPassoHtml(
         '<span class="tela-selo-botao">Vire o celular de volta</span>',
         'Tela em pé', [
@@ -16147,13 +16170,30 @@
         lerQrCodeConvite();
         break;
       case 'pegar-descarte':
-        /* o botão da pilha nunca fica disabled (segurar amplia sempre);
-           o toque só pega na fase de compra da própria vez */
+        /* v156: tocar no topo da pilha amplia e mostra o efeito;
+           na fase de compra da própria vez, o botão dentro da
+           ampliada é que pega a carta (arrastar pra mão continua
+           pegando direto). Fora da vez, só amplia. */
+        if (ui.view && ui.view.phase === 'playing' &&
+            ui.view.currentId === ui.view.youId &&
+            ui.view.turnPhase === 'draw' && !ui.view.pendingEffect) {
+          openPileZoom(Number(pile), null,
+            botaoAmpliadaHtml('pegar-descarte-confirmar', null,
+              Number(pile), 'Pegar esta carta'));
+        } else {
+          openPileZoom(Number(pile), null);
+        }
+        break;
+      case 'pegar-descarte-confirmar':
+        closeModal();
         if (ui.view && ui.view.phase === 'playing' &&
             ui.view.currentId === ui.view.youId &&
             ui.view.turnPhase === 'draw' && !ui.view.pendingEffect) {
           doAction({ type: 'takeDiscard', pile: Number(pile) });
         }
+        break;
+      case 'ampliar-carta':
+        openCardZoom(Number(id));
         break;
       case 'comprar-duas': {
         /* v87: guarda onde o baralho está para as 2 cartas saírem de
@@ -16251,6 +16291,19 @@
       }
       case 'escolher-fica': {
         if (compraAnimando()) break; // v95: efeito primeiro
+        /* v156: tocar na comprada amplia e mostra o efeito; a
+           escolha é o botão dentro da ampliada (arrastar continua
+           escolhendo direto) */
+        openCardZoom(Number(id),
+          botaoAmpliadaHtml('escolher-fica-confirmar', Number(id), null,
+            ui.descartarPilha != null && ui.view &&
+              ui.view.pendingDraw.length > 1
+              ? 'Descartar esta carta aqui' : 'Escolher esta carta'));
+        break;
+      }
+      case 'escolher-fica-confirmar': {
+        if (compraAnimando()) break;
+        closeModal();
         var tocadaId = Number(id);
         if (ui.descartarPilha != null && ui.view &&
             ui.view.pendingDraw.length > 1 &&
@@ -16268,7 +16321,22 @@
         break;
       }
       case 'desfazer-escolha-fica':
-        /* tocou no lugar vazio: as duas cartas voltam para escolher */
+        /* v156: tocou na tracejada (tem id) amplia e mostra o
+           efeito, com o botão de escolher de novo dentro; tocou
+           no lugar vazio (sem id), as duas voltam direto */
+        if (id != null) {
+          openCardZoom(Number(id),
+            botaoAmpliadaHtml('desfazer-escolha-confirmar', null, null,
+              'Escolher de novo'));
+          break;
+        }
+        ui.keepChoice = null;
+        ui.keepChoicePos = null;
+        ui.descartarPilha = null;
+        render();
+        break;
+      case 'desfazer-escolha-confirmar':
+        closeModal();
         ui.keepChoice = null;
         ui.keepChoicePos = null;
         ui.descartarPilha = null;
@@ -16306,21 +16374,47 @@
           }
           break;
         }
+        /* v156: tocar na carta da mão amplia e mostra o efeito;
+           selecionar pra dupla (ou trocar a escolha) é o botão
+           dentro da ampliada. Fora da fase de ação, só amplia.
+           Embaralhando no roubo, o toque continua trocando as
+           posições direto (acima), como sempre. */
+        var cardId = Number(id);
+        var podeSelecionar = ui.view && ui.view.phase === 'playing' &&
+          ui.view.currentId === ui.view.youId &&
+          ui.view.turnPhase === 'action' && !ui.view.pendingEffect;
+        if (!podeSelecionar) {
+          openCardZoom(cardId);
+          break;
+        }
+        if (ui.view.canRedoKeep &&
+            cardId === ui.view.canRedoKeep.keptId) {
+          openCardZoom(cardId,
+            botaoAmpliadaHtml('selecionar-carta-confirmar', cardId, null,
+              'Trocar a escolha'));
+          break;
+        }
+        openCardZoom(cardId,
+          botaoAmpliadaHtml('selecionar-carta-confirmar', cardId, null,
+            ui.selected.indexOf(cardId) !== -1
+              ? 'Desselecionar' : 'Selecionar'));
+        break;
+      }
+      case 'selecionar-carta-confirmar': {
+        closeModal();
         if (!ui.view || ui.view.phase !== 'playing' ||
             ui.view.currentId !== ui.view.youId ||
             ui.view.turnPhase !== 'action' || ui.view.pendingEffect) break;
-        var cardId = Number(id);
-        /* toque na carta comprada reabre a escolha (arrastar continua
-           servindo para baixar dupla com ela) */
-        if (ui.view && ui.view.canRedoKeep &&
-            cardId === ui.view.canRedoKeep.keptId) {
+        var cardIdConf = Number(id);
+        if (ui.view.canRedoKeep &&
+            cardIdConf === ui.view.canRedoKeep.keptId) {
           doAction({ type: 'redoKeep' });
           break;
         }
-        var idx = ui.selected.indexOf(cardId);
-        if (idx !== -1) ui.selected.splice(idx, 1);
+        var idxConf = ui.selected.indexOf(cardIdConf);
+        if (idxConf !== -1) ui.selected.splice(idxConf, 1);
         else {
-          ui.selected.push(cardId);
+          ui.selected.push(cardIdConf);
           if (ui.selected.length > 2) ui.selected.shift();
         }
         render();

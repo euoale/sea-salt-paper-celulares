@@ -887,6 +887,8 @@ body.arrastando { overflow: hidden; }
   margin: 0.7rem 0 0.15rem;
 }
 .carta-ampliada-acao { font-size: 1.05rem; line-height: 1.45; margin: 0 0 0.6rem; }
+.carta-ampliada-botao { margin-top: 0.4rem; }
+.dupla-ampliada-acao { text-align: center; margin-top: 0.7rem; }
 /* v112/item 129: arrastando a carta do painel até a mão, o véu do
    modal clareia e o painel fica translúcido — a mão, o destaque do
    alvo e a barrinha de encaixe aparecem embaixo; o fantasma da
