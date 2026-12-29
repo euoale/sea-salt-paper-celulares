@@ -3600,3 +3600,51 @@ body.sala-qr-aberto.na-sala .qr {
 @media (prefers-reduced-motion: reduce) {
   .modal-entrar-popup .modal-caixa { animation: none; }
 }
+
+/* --- v167: sala de teste secreta — botãozinho do topo repartido
+   nas cores dos jogadores (só visível dentro do teste), janela de
+   configuração (2/3/4 + nomes) e popup de trocar de jogador.
+   Fora do teste, nada disto aparece. --- */
+.teste-botao {
+  margin-left: auto; flex: none; align-self: center;
+  width: 2.6rem; height: 1.9rem; padding: 0; cursor: pointer;
+  border: 1.5px solid rgba(255, 255, 255, 0.65); border-radius: 999px;
+  -webkit-tap-highlight-color: transparent;
+}
+.teste-botao:active { transform: scale(0.94); }
+.teste-botao.oculta { display: none; }
+/* com o botãozinho no topo, o Placar encosta nele em vez de
+   disputar a margem automática do cabeçalho */
+body.teste-ativo .cabecalho-botao { margin-left: 0.5rem; }
+.teste-config .teste-quantidade {
+  display: flex; gap: 0.5rem; justify-content: center;
+  margin: 0 0 0.9rem;
+}
+.teste-quantidade-opcao {
+  flex: 1; max-width: 5.5rem; padding: 0.65rem 0; cursor: pointer;
+  font: inherit; font-size: 1.1rem; font-weight: 700;
+  color: var(--texto); background: var(--superficie);
+  border: 2px solid var(--borda); border-radius: 12px;
+  -webkit-tap-highlight-color: transparent;
+}
+.teste-quantidade-opcao.atual {
+  border-color: var(--dourado); background: var(--dourado-fundo);
+  color: var(--dourado-texto);
+}
+.teste-nomes { display: flex; flex-direction: column; gap: 0.55rem; }
+.teste-nomes .teste-nome { text-align: center; }
+.teste-troca-opcao {
+  display: flex; align-items: center; gap: 0.65rem;
+  width: 100%; margin-top: 0.55rem; padding: 0.8rem 0.9rem;
+  font: inherit; font-size: 1.05rem; font-weight: 600;
+  color: var(--texto); background: var(--superficie);
+  border: 2px solid var(--borda); border-radius: 14px;
+  cursor: pointer; text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.teste-troca-opcao:active { transform: scale(0.98); }
+.teste-troca-opcao.atual {
+  border-color: var(--dourado); background: var(--dourado-fundo);
+}
+.teste-troca-nome { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.teste-troca-marca { color: var(--dourado-texto); font-weight: 800; }
