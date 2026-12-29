@@ -3533,15 +3533,34 @@ body.sala-qr-aberto.na-sala .qr {
 
 /* --- v165: popup "Entrar numa sala" (prévia aprovada) — janela na
    frente, fundo apagado e borrado; código/Entrar/Ler QR/Cancelar.
-   Centralizado na área visível (teclado não cobre: a altura
-   visível encolhe e a caixa rola por dentro se precisar). --- */
-.modal.modal-entrar-popup {
+   v166: alinhado no topo (prévia aprovada), não centralizado —
+   respiro de 14px mais a safe-area, teto na área visível com
+   rolagem dentro da caixa se a tela ficar curta. O topo não
+   depende da altura visível, então abrir/fechar o teclado só
+   encolhe/estica o teto: o popup não pula de lugar. O véu não
+   rola (overflow hidden) para o navegador não deslocar o popup
+   ao focar o código; quem rola é só a caixa. --- */
+.modal.aberto.modal-entrar-popup {
+  display: flex; align-items: flex-start; justify-content: center;
+  overflow: hidden;
+  padding: calc(14px + env(safe-area-inset-top))
+    calc(0.8rem + env(safe-area-inset-right))
+    calc(14px + env(safe-area-inset-bottom))
+    calc(0.8rem + env(safe-area-inset-left));
   background: rgba(2, 14, 26, 0.62);
   -webkit-backdrop-filter: blur(5px) brightness(0.7);
   backdrop-filter: blur(5px) brightness(0.7);
 }
 .modal-entrar-popup .modal-caixa {
-  width: 100%; max-width: 380px; border-radius: 22px;
+  width: 100%; max-width: 380px; margin: 0; border-radius: 22px;
+  max-height: calc(100vh - 28px
+    - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-height: calc(100dvh - 28px
+    - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-height: calc(var(--altura-visivel, 100dvh) - 28px
+    - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch; touch-action: pan-y;
   padding: 22px 18px 14px; text-align: center;
   background: linear-gradient(180deg,
     rgba(24, 72, 116, 0.96), rgba(10, 44, 74, 0.96));

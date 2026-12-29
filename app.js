@@ -2359,7 +2359,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 165;
+  var VERSAO_ATUAL = 166;
   var PROTO = 26; // 26: opção semUltimaChance na criação da sala (aparelho antigo não pode declarar a ação retirada); 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -5529,7 +5529,12 @@
      inicial. O código digitado fica guardado em ui.inicioCodigo:
      cancelar a câmera, cancelar a busca ou "Tentar de novo"
      reabre o mesmo popup com o código preservado, sem empilhar
-     dois véus (é sempre o mesmo modal trocando de conteúdo). */
+     dois véus (é sempre o mesmo modal trocando de conteúdo).
+     v166: popup alinhado no topo (prévia aprovada), não mais
+     centralizado — por isso centralizado=false aqui; o CSS do
+     popup ancora no topo com respiro/safe-area e mantém o teto
+     de altura com rolagem interna, então abrir/fechar o teclado
+     só muda o teto, sem o popup pular de lugar. */
   function abrirPopupEntrar(focarCodigo) {
     if (!nomePreenchido()) {
       avisarFaltaNome();
@@ -5547,7 +5552,7 @@
       '>Ler QR Code</button>' +
       '<button class="botao fantasma entrar-popup-cancelar" ' +
       'data-action="fechar-modal">Cancelar</button></div>',
-      false, true, 'modal-entrar-popup');
+      false, false, 'modal-entrar-popup');
     bindCodeEntryEnter();
     atualizarBotoesNome();
     if (focarCodigo !== false) {
