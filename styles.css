@@ -3613,8 +3613,9 @@ body.sala-qr-aberto.na-sala .qr {
 }
 
 /* --- v167: sala de teste secreta — botãozinho do topo repartido
-   nas cores dos jogadores (só visível dentro do teste), janela de
-   configuração (2/3/4 + nomes) e popup de trocar de jogador.
+   nas cores dos jogadores (só visível dentro do teste; v170: cada
+   toque troca direto para o próximo jogador, em ciclo, sem popup)
+   e janela de configuração (2/3/4 + nomes).
    Fora do teste, nada disto aparece. --- */
 .teste-botao {
   margin-left: auto; flex: none; align-self: center;
@@ -3644,21 +3645,6 @@ body.teste-ativo .cabecalho-botao { margin-left: 0.5rem; }
 }
 .teste-nomes { display: flex; flex-direction: column; gap: 0.55rem; }
 .teste-nomes .teste-nome { text-align: center; }
-.teste-troca-opcao {
-  display: flex; align-items: center; gap: 0.65rem;
-  width: 100%; margin-top: 0.55rem; padding: 0.8rem 0.9rem;
-  font: inherit; font-size: 1.05rem; font-weight: 600;
-  color: var(--texto); background: var(--superficie);
-  border: 2px solid var(--borda); border-radius: 14px;
-  cursor: pointer; text-align: left;
-  -webkit-tap-highlight-color: transparent;
-}
-.teste-troca-opcao:active { transform: scale(0.98); }
-.teste-troca-opcao.atual {
-  border-color: var(--dourado); background: var(--dourado-fundo);
-}
-.teste-troca-nome { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.teste-troca-marca { color: var(--dourado-texto); font-weight: 800; }
 
 /* --- v169: reprodução ao trocar de tela na sala de teste — véu
    transparente sobre a mesa (trava a interação, só o Pular

@@ -1527,6 +1527,19 @@
     return { ok: true, state: state };
   }
 
+  /* v170: próximo jogador da sala de teste ao tocar no
+     botãozinho do topo — ciclo na ordem da mesa (a mesma das
+     faixas de cor): com 2 alterna, com 3/4 avança um por toque
+     até voltar ao primeiro. Pura: quem chama troca a perspectiva
+     pelo caminho de sempre (com a reprodução v169). */
+  function proximoJogadorTeste(players, atualId) {
+    if (!Array.isArray(players) || players.length < 2) return null;
+    var i = -1;
+    players.forEach(function (p, j) { if (p && p.id === atualId) i = j; });
+    var proximo = players[(i + 1) % players.length];
+    return proximo ? proximo.id : null;
+  }
+
   function sharkTargets(state, playerId) {
     return state.players.filter(function (p) {
       if (p.id === playerId || p.hand.length === 0) return false;
@@ -2469,7 +2482,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 169;
+  var VERSAO_ATUAL = 170;
   var PROTO = 26; // 26: opção semUltimaChance na criação da sala (aparelho antigo não pode declarar a ação retirada); 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -2935,6 +2948,7 @@
     randomRoomCode: randomRoomCode,
     CODIGO_TESTE: CODIGO_TESTE, codigoDeTeste: codigoDeTeste,
     criarEstadoTeste: criarEstadoTeste,
+    proximoJogadorTeste: proximoJogadorTeste,
     passosReplayTeste: passosReplayTeste,
     chooseCodeCandidates: chooseCodeCandidates,
     PLAYER_COLORS: PLAYER_COLORS, DEFAULT_PLAYER_COLORS: DEFAULT_PLAYER_COLORS,
@@ -5798,8 +5812,10 @@
      as opções Bônus extra/Sem mais uma vez de cada já ticadas
      na inicial, para poder testar os dois recursos). Na mesa,
      o botãozinho repartido nas cores dos jogadores no topo
-     troca de quem é a tela: identidade, mão, vez e perspectiva
-     passam a ser daquele jogador, e as ações de sempre
+     troca de quem é a tela (v170: cada toque já passa direto
+     para o próximo jogador, em ciclo, sem popup de escolha):
+     identidade, mão, vez e perspectiva passam a ser daquele
+     jogador, e as ações de sempre
      (comprar, descartar, duplas, efeitos, encerrar…) agem por
      ele. Sair volta à inicial sem resíduo e sem tocar na
      partida salva real. Fora do teste, nada disto aparece. */
@@ -5915,8 +5931,7 @@
       btn.id = 'teste-botao';
       btn.type = 'button';
       btn.className = 'teste-botao oculta';
-      btn.setAttribute('data-action', 'teste-abrir-troca');
-      btn.setAttribute('aria-haspopup', 'dialog');
+      btn.setAttribute('data-action', 'teste-trocar-proximo');
       btn.setAttribute('aria-label', 'Trocar de jogador');
       btn.title = 'Trocar de jogador';
       var convite = document.getElementById('convite-botao');
@@ -5936,28 +5951,18 @@
           ((i + 1) * passo) + '%';
       }).join(', ') + ')';
   }
-  function abrirTrocaTeste() {
-    if (!ui.teste || !ui.view) return;
-    var view = ui.view;
-    var linhas = view.players.map(function (p) {
-      var atual = p.id === view.youId;
-      var vez = view.phase === 'playing' && view.currentId === p.id;
-      return '<button type="button" class="teste-troca-opcao' +
-        (atual ? ' atual' : '') + '" data-action="teste-trocar" ' +
-        'data-id="' + esc(p.id) + '"' +
-        (atual ? ' aria-current="true"' : '') + '>' +
-        '<span class="cor-bolinha" style="background-color:' +
-        playerColorInfo(p.color).hex + '"></span>' +
-        '<span class="teste-troca-nome">' + nomeDeHtml(p) + '</span>' +
-        (vez ? '<span class="selo vez">vez</span>' : '') +
-        (atual ? '<span class="teste-troca-marca" ' +
-          'aria-hidden="true">✓</span>' : '') +
-        '</button>';
-    }).join('');
-    openModal('<div class="teste-troca">' +
-      '<h2>Trocar de jogador</h2>' + linhas +
-      '<button class="botao fantasma" data-action="fechar-modal">' +
-      'Fechar</button></div>', false, true);
+  /* v170: tocar no botãozinho já troca direto para o próximo
+     jogador, em ciclo na ordem da mesa (2: alterna; 3/4: avança
+     um por toque até voltar ao primeiro) — sem popup de escolha
+     e sem frase nova na tela. A troca em si é exatamente a de
+     sempre (trocarPerspectivaTeste, com a reprodução v169 quando
+     há ação não vista, segredos escondidos e aviso de vez só no
+     fim); durante a reprodução o véu cobre o topo e o toque nem
+     chega aqui — a guarda abaixo só reforça a trava. */
+  function trocarProximoTeste() {
+    if (!ui.teste || !ui.peer || !ui.peer.state || ui.testeReplay) return;
+    var proximo = proximoJogadorTeste(ui.peer.state.players, ui.myId);
+    if (proximo) trocarPerspectivaTeste(proximo);
   }
   function trocarPerspectivaTeste(id) {
     if (!ui.teste || !ui.peer || !ui.peer.state) return;
@@ -17456,11 +17461,8 @@
         ui.testeConfig = null;
         abrirPopupEntrar(false);
         break;
-      case 'teste-abrir-troca':
-        abrirTrocaTeste();
-        break;
-      case 'teste-trocar':
-        trocarPerspectivaTeste(id);
+      case 'teste-trocar-proximo':
+        trocarProximoTeste();
         break;
       case 'teste-replay-pular':
         finalizarReplayTeste();
