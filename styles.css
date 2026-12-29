@@ -3511,13 +3511,19 @@ body.sala-qr-aberto.na-sala .qr {
 }
 
 /* v162/item 181: segunda opção grudada sob Criar uma sala, ao
-   lado do Bônus extra sem aumentar a altura da inicial */
+   lado do Bônus extra sem aumentar a altura da inicial.
+   v163/item 182: terceiro tom de verde (opção D da prévia),
+   entre o Criar uma sala e o Bônus extra; ligada, texto claro
+   e chave verde-menta. */
 .sem-ultima-opcao {
-  background: #35245e; border-radius: 0 0 12px 0;
+  background: #0f5132; border-radius: 0 0 12px 0;
 }
-.sem-ultima-opcao.ligada { color: #d9c7ff; }
+.sem-ultima-opcao.ligada { color: #eafff3; }
 .sem-ultima-opcao.ligada .bonus-extra-interruptor {
-  background: #8e44ec;
+  background: #34d399;
+}
+.sem-ultima-opcao:focus-visible {
+  outline-color: #34d399;
 }
 .criar-unidade:has(.opcao-criar[aria-disabled="true"])
   .sem-ultima-opcao { background: #2e4557; }
