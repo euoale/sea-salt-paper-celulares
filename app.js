@@ -363,7 +363,7 @@
 
   /* ------------- Estado e motor (roda igual em todos os celulares) ------------- */
   function createGame(creatorName, seed, creatorId, creatorColor,
-      bonusExtra) {
+      bonusExtra, semUltimaChance) {
     /* semente: 4 palavras (16 bytes de crypto na criação da sala),
        um número (testes/salva antiga, expandido) ou nada (crypto
        aqui mesmo — nunca mais relógio, que é previsível) */
@@ -404,6 +404,9 @@
       /* v150/item 169: opção da sala e contadores escondidos do
          bônus extra (só contam com a opção ligada) */
       bonusExtra: !!bonusExtra, bonusStats: {}, bonusResult: null,
+      /* v162/item 181: opção da sala que retira a ação “Mais uma
+         vez de cada” e todos os efeitos dela da partida */
+      semUltimaChance: !!semUltimaChance,
       rngState: palavras[0], rngExtra: [palavras[1], palavras[2], palavras[3]]
     };
   }
@@ -579,6 +582,7 @@
     var preWinnerId = state.winnerId, preTie = state.tie;
     var ordem = BONUS_EXTRA_CRITERIOS.map(function (c) { return c.id; })
       .filter(function (id) {
+        if (state.semUltimaChance && id === 'apostaGanha') return false;
         return state.players.some(function (p) {
           return (bonusStatsDe(state, p.id)[id] || 0) > 0;
         });
@@ -1431,6 +1435,10 @@
           return err('Depois do “mais uma vez de cada” ninguém mais pode ' +
             'encerrar a rodada.');
         }
+        if (action.type === 'declareUltimaChance' &&
+            state.semUltimaChance) {
+          return err('Nesta partida não tem “mais uma vez de cada”.');
+        }
         var pts = playerPoints(player);
         if (pts < 7) return err('Precisa de pelo menos 7 pontos (você tem ' + pts + ').');
         state.lastDraw = null;
@@ -2008,6 +2016,7 @@
          contadores ficam escondidos até o fim — só o resultado
          sorteado (bonusResult) vai para a tela, no matchEnd */
       bonusExtra: !!state.bonusExtra,
+      semUltimaChance: !!state.semUltimaChance,
       bonusResult: state.phase === 'matchEnd'
         ? (state.bonusResult || null) : null
     };
@@ -2350,8 +2359,8 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 161;
-  var PROTO = 25; // 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
+  var VERSAO_ATUAL = 162;
+  var PROTO = 26; // 26: opção semUltimaChance na criação da sala (aparelho antigo não pode declarar a ação retirada); 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
     var copy = cloneJson(state);
@@ -2412,6 +2421,7 @@
     /* v150/item 169: salva/snapshot antigo sem bônus extra nasce
        desligado; contadores e resultado só valem bem formados */
     copy.bonusExtra = !!copy.bonusExtra;
+    copy.semUltimaChance = !!copy.semUltimaChance;
     if (!copy.bonusStats || typeof copy.bonusStats !== 'object' ||
         Array.isArray(copy.bonusStats)) {
       copy.bonusStats = {};
@@ -3094,6 +3104,13 @@
     bonusExtraCriar: (function () {
       try { return localStorage.getItem('ssp-bonus-extra') === '1'; }
       catch (e) { return false; }
+    })(),
+    /* v162/item 181: opção “Sem mais uma vez de cada” ao criar a
+       sala (só interface até criar; escolha guardada no aparelho) */
+    semUltimaChanceCriar: (function () {
+      try {
+        return localStorage.getItem('ssp-sem-ultima-chance') === '1';
+      } catch (e) { return false; }
     })(),
     /* pilha escolhida para consultar no efeito caranguejo (só interface,
        não replicado): só ela abre inteira; a outra continua só com o
@@ -3959,8 +3976,11 @@
   }
   function abrirMenuLogo() {
     var naSala = !!(ui.role && ui.view);
-    var selo = naSala && ui.view.bonusExtra
-      ? '<div class="menu-logo-selo">★ Bônus extra ligado</div>' : '';
+    var selo = (naSala && ui.view.bonusExtra
+      ? '<div class="menu-logo-selo">★ Bônus extra ligado</div>' : '') +
+      (naSala && ui.view.semUltimaChance
+        ? '<div class="menu-logo-selo">Sem mais uma vez de cada</div>'
+        : '');
     openModal('<div class="menu-logo">' +
       '<h2>Sea Salt &amp; Paper</h2>' + selo +
       '<button class="menu-logo-botao" data-action="regras">' +
@@ -4845,7 +4865,8 @@
           seedBytes[si * 4 + 3]) >>> 0);
       }
       ui.peer.setGenesis(createGame(name, seed, relay.peerId,
-        corParaEntrar(), ui.bonusExtraCriar));
+        corParaEntrar(), ui.bonusExtraCriar,
+        ui.semUltimaChanceCriar));
       connectRelay(relay);
       conferirCodigoLivre(relay, 0);
       persistGame();
@@ -5130,6 +5151,9 @@
       (opts.enxuto ? '' : joinedPlayersHtml()) +
       (ui.view && ui.view.bonusExtra
         ? '<p class="bonus-extra-selo">★ Bônus extra ligado</p>' : '') +
+      (ui.view && ui.view.semUltimaChance
+        ? '<p class="bonus-extra-selo sem-ultima-selo">' +
+          'Sem mais uma vez de cada</p>' : '') +
       '<div class="convite-acoes">' +
       '<button class="botao secundario mostrar-qr" ' +
       'data-action="alternar-qr" ' +
@@ -6406,6 +6430,7 @@
       'data-action="criar-sala"' +
       attrsExigeNome('aviso-nome-inicio', nomeSalvo) +
       '>Criar uma sala</button>' +
+      '<div class="criar-opcoes">' +
       '<button type="button" class="bonus-extra-opcao' +
       (ui.bonusExtraCriar ? ' ligada' : '') +
       '" data-action="alternar-bonus-extra" role="switch" ' +
@@ -6413,7 +6438,17 @@
       '" aria-label="Bônus extra">' +
       '<span>Bônus extra</span>' +
       '<span class="bonus-extra-interruptor" aria-hidden="true">' +
-      '</span></button></div>' +
+      '</span></button>' +
+      '<button type="button" class="bonus-extra-opcao ' +
+      'sem-ultima-opcao' +
+      (ui.semUltimaChanceCriar ? ' ligada' : '') +
+      '" data-action="alternar-sem-ultima-chance" role="switch" ' +
+      'aria-checked="' +
+      (ui.semUltimaChanceCriar ? 'true' : 'false') +
+      '" aria-label="Sem mais uma vez de cada">' +
+      '<span>Sem mais uma vez de cada</span>' +
+      '<span class="bonus-extra-interruptor" aria-hidden="true">' +
+      '</span></button></div></div>' +
       '<button class="botao grande inicio-opcao opcao-entrar" ' +
       'data-action="alternar-inicio" data-id="entrar" ' +
       'data-inicio-botao="entrar" aria-expanded="' +
@@ -8535,24 +8570,28 @@
     return '<div class="decisao-meio' +
       (aguardando || animando ? ' apresentando' : '') +
       '" role="group" ' +
-      'aria-label="Encerrar a rodada, pedir mais uma vez de ' +
-      'cada ou continuar a rodada">' +
+      'aria-label="' + (view.semUltimaChance
+        ? 'Encerrar a rodada ou continuar a rodada'
+        : 'Encerrar a rodada, pedir mais uma vez de cada ou ' +
+          'continuar a rodada') + '">' +
       '<div class="decisao-grupo' +
       (aguardando ? ' aguardando-quadro' : '') +
       (animando ? ' animando' : '') +
       '">' +
       '<button class="decisao-pilula parar" data-action="stop"' +
       atraso(0) + '>Encerrar a rodada</button>' +
-      '<button class="decisao-pilula rodar" ' +
-      'data-action="ultima-chance"' + atraso(1) +
-      '>Mais uma vez de cada</button>' +
+      (view.semUltimaChance ? ''
+        : '<button class="decisao-pilula rodar" ' +
+          'data-action="ultima-chance"' + atraso(1) +
+          '>Mais uma vez de cada</button>') +
       (continuar
         ? '<button class="decisao-pilula continuar' +
           (piscando ? ' piscando' : '') + '" ' +
           'data-action="finalizar-jogada"' +
           /* piscando: sem o atraso da cascata, senão o pisco
              nasceria já passado */
-          (piscando ? ' style="animation-delay:0ms"' : atraso(2)) +
+          (piscando ? ' style="animation-delay:0ms"' :
+            atraso(view.semUltimaChance ? 1 : 2)) +
           '>Continuar a rodada</button>'
         : '') +
       '</div></div>';
@@ -14462,7 +14501,7 @@
       gestos.map(function (g) { return '<li>' + g + '</li>'; }).join('') +
       '</ul></div></div>';
   }
-  function regrasJogoHtml() {
+  function regrasJogoHtml(semUltimaChance) {
     return '<p><strong>Objetivo:</strong> ser o primeiro a atingir a meta ' +
       '(40 pontos com 2 jogadores, 35 com 3, 30 com 4) ao fim de uma ' +
       'rodada. Juntar as <strong>4 sereias</strong> vence a partida na ' +
@@ -14489,19 +14528,26 @@
       'multiplicam; cada sereia vale 1 ponto por carta da sua cor mais ' +
       'numerosa (cor diferente para cada sereia; a sereia é branca ' +
       'e o branco conta como cor).</p>' +
-      '<p><strong>Encerrar:</strong> com 7+ pontos, toque em ' +
-      '<strong>Encerrar a rodada</strong> (o STOP do jogo físico: a ' +
-      'rodada termina na hora e todos pontuam as próprias cartas) ou ' +
-      'em <strong>Mais uma vez de cada</strong> (a ÚLTIMA CHANCE: ' +
-      'aparece um aviso rápido de quem decidiu, que some sozinho, ' +
-      'e fica só a borda em volta da tela; ' +
-      'cada outro joga uma última vez e ' +
-      'a sua mão fica protegida, ninguém rouba de você; ' +
-      'se ninguém passar você — empate também ganha — você soma as ' +
-      'cartas e o bônus de cor, 1 ponto por carta da sua cor mais ' +
-      'numerosa, e os outros ficam só com o bônus de cor deles; se ' +
-      'alguém passar, você fica só com o seu bônus e os outros pontuam ' +
-      'as cartas).</p>' +
+      (semUltimaChance
+        ? '<p><strong>Encerrar:</strong> com 7+ pontos, toque em ' +
+          '<strong>Encerrar a rodada</strong> — a rodada termina ' +
+          'na hora e todos pontuam as próprias cartas. Nesta ' +
+          'partida não tem <strong>Mais uma vez de cada</strong>.</p>'
+        : '<p><strong>Encerrar:</strong> com 7+ pontos, toque em ' +
+          '<strong>Encerrar a rodada</strong> (o STOP do jogo ' +
+          'físico: a rodada termina na hora e todos pontuam as ' +
+          'próprias cartas) ou em <strong>Mais uma vez de ' +
+          'cada</strong> (a ÚLTIMA CHANCE: aparece um aviso ' +
+          'rápido de quem decidiu, que some sozinho, e fica só a ' +
+          'borda em volta da tela; cada outro joga uma última ' +
+          'vez e a sua mão fica protegida, ninguém rouba de ' +
+          'você; se ninguém passar você — empate também ganha — ' +
+          'você soma as cartas e o bônus de cor, 1 ponto por ' +
+          'carta da sua cor mais numerosa, e os outros ficam só ' +
+          'com o bônus de cor deles; se alguém passar, você fica ' +
+          'só com o seu bônus e os outros pontuam as cartas). ' +
+          'Ao criar a sala, <strong>Sem mais uma vez de ' +
+          'cada</strong> retira essa ação da partida.</p>') +
       '<p>Se o baralho acabar no fim de uma vez sem ninguém encerrar, a ' +
       'rodada termina e ninguém pontua.</p>' +
       '<p><strong>Bônus extra</strong> (opção ao criar a sala): no fim ' +
@@ -14509,16 +14555,18 @@
       'sorteados — quem comprou mais sereia, quem roubou mais, quem ' +
       'usou mais o caranguejo e outros. Quem ganhou cada critério ' +
       'soma <strong>+1 ponto</strong>; empate, todos os empatados ' +
-      'somam. Critério zerado pra todo mundo fica fora do sorteio. ' +
-      'Só depois dos bônus o vencedor é declarado.</p>' +
-      '<p><strong>Próxima rodada:</strong> continua a ordem da mesa — ' +
-      'começa quem iria jogar em seguida. Encerrando na hora, é o ' +
-      'jogador seguinte a quem encerrou; no <strong>mais uma vez de ' +
-      'cada</strong>, é quem pediu, porque depois que todos jogam a ' +
-      'última vez a vez ' +
-      'voltaria para ele.</p>';
+      'somam.</p>' +
+      (semUltimaChance
+        ? '<p><strong>Próxima rodada:</strong> continua a ordem ' +
+          'da mesa — começa o jogador seguinte a quem encerrou.</p>'
+        : '<p><strong>Próxima rodada:</strong> continua a ordem ' +
+          'da mesa — começa quem iria jogar em seguida. ' +
+          'Encerrando na hora, é o jogador seguinte a quem ' +
+          'encerrou; no <strong>mais uma vez de cada</strong>, é ' +
+          'quem pediu, porque depois que todos jogam a última ' +
+          'vez a vez voltaria para ele.</p>');
   }
-  function regrasTelaHtml() {
+  function regrasTelaHtml(semUltimaChance) {
     var mao3 = '<span class="tela-mao">' + cardImg(1, 'tela-carta') +
       cardImg(10, 'tela-carta') + cardImg(36, 'tela-carta') + '</span>';
     var codigoQr = '<span class="tela-codigo">KXP</span>' +
@@ -14597,11 +14645,14 @@
       telaPassoHtml(
         '<span class="tela-encerrar">' +
           '<span class="tela-botao-stop">Encerrar a rodada</span>' +
-          '<span class="tela-botao-uc">Mais uma vez de cada</span>' +
+          (semUltimaChance ? ''
+            : '<span class="tela-botao-uc">Mais uma vez de cada</span>') +
           '<span class="tela-botao-continuar">Continuar a rodada</span>' +
           '</span>',
         'Encerrar a rodada', [
-        'Com <strong>7+ pontos</strong>, três botões sobem no meio ' +
+        (semUltimaChance
+          ? 'Com <strong>7+ pontos</strong>, dois botões sobem no meio '
+          : 'Com <strong>7+ pontos</strong>, três botões sobem no meio ') +
           'da tela.',
         'Toque no que você quer.']) +
       telaPassoHtml(
@@ -15008,6 +15059,8 @@
 
   function openRules() {
     var aba = ui.regrasAba === 'tela' ? 'tela' : 'regras';
+    var semUltimaChance = ui.view
+      ? !!ui.view.semUltimaChance : ui.semUltimaChanceCriar;
     openModal('<h2>Como jogar</h2>' +
       '<div class="regras-abas" role="tablist">' +
       '<button class="regras-aba' + (aba === 'regras' ? ' ativa' : '') +
@@ -15017,7 +15070,8 @@
       '" role="tab" aria-selected="' + (aba === 'tela') +
       '" data-action="regras-aba" data-aba="tela">Como mexer na tela</button>' +
       '</div><div class="regras">' +
-      (aba === 'tela' ? regrasTelaHtml() : regrasJogoHtml()) +
+      (aba === 'tela' ? regrasTelaHtml(semUltimaChance)
+        : regrasJogoHtml(semUltimaChance)) +
       '</div><button class="botao" data-action="fechar-modal">Fechar</button>',
       false, false, 'modal-regras');
   }
@@ -16489,6 +16543,22 @@
         }
         /* v153/item 172: espiadas/caracol só com o bônus ligado */
         atualizarEspiadasBonus();
+        break;
+      }
+      case 'alternar-sem-ultima-chance': {
+        ui.semUltimaChanceCriar = !ui.semUltimaChanceCriar;
+        try {
+          localStorage.setItem('ssp-sem-ultima-chance',
+            ui.semUltimaChanceCriar ? '1' : '0');
+        } catch (e) { /* sem guardar: vale só nesta abertura */ }
+        var opcaoSem = ev.target.closest(
+          '[data-action="alternar-sem-ultima-chance"]');
+        if (opcaoSem) {
+          opcaoSem.classList.toggle('ligada',
+            ui.semUltimaChanceCriar);
+          opcaoSem.setAttribute('aria-checked',
+            ui.semUltimaChanceCriar ? 'true' : 'false');
+        }
         break;
       }
       case 'nome-preset-entrar': {

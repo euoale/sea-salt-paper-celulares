@@ -3046,13 +3046,14 @@ button.dupla-descida:focus-visible {
 .inicio-opcoes .criar-unidade .opcao-criar {
   margin-top: 0; border-radius: 12px 12px 0 0;
 }
+.criar-opcoes { display: flex; }
 .bonus-extra-opcao {
   display: flex; align-items: center; justify-content: center;
-  gap: 0.55rem; width: 100%; margin: 0;
-  padding: 0.22rem 0.9rem 0.28rem; cursor: pointer;
-  background: #14402c; border: none; border-radius: 0 0 12px 12px;
+  gap: 0.4rem; flex: 1 1 0; min-width: 0; margin: 0;
+  padding: 0.22rem 0.35rem 0.28rem; cursor: pointer;
+  background: #14402c; border: none; border-radius: 0 0 0 12px;
   color: rgba(255, 255, 255, 0.62); font-family: inherit;
-  font-size: 0.78rem; font-weight: 600; line-height: 1.2;
+  font-size: 0.72rem; font-weight: 600; line-height: 1.15;
   -webkit-tap-highlight-color: transparent;
   transition: color 0.25s, background 0.25s;
 }
@@ -3508,3 +3509,16 @@ body.sala-qr-aberto .app > .versao { display: none; }
 body.sala-qr-aberto.na-sala .qr {
   width: min(68vw, 320px, calc(var(--altura-visivel, 100dvh) * 0.30));
 }
+
+/* v162/item 181: segunda opção grudada sob Criar uma sala, ao
+   lado do Bônus extra sem aumentar a altura da inicial */
+.sem-ultima-opcao {
+  background: #35245e; border-radius: 0 0 12px 0;
+}
+.sem-ultima-opcao.ligada { color: #d9c7ff; }
+.sem-ultima-opcao.ligada .bonus-extra-interruptor {
+  background: #8e44ec;
+}
+.criar-unidade:has(.opcao-criar[aria-disabled="true"])
+  .sem-ultima-opcao { background: #2e4557; }
+.sem-ultima-selo { color: #c094f2; }
