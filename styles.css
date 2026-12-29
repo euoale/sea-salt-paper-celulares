@@ -3659,3 +3659,45 @@ body.teste-ativo .cabecalho-botao { margin-left: 0.5rem; }
 }
 .teste-troca-nome { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .teste-troca-marca { color: var(--dourado-texto); font-weight: 800; }
+
+/* --- v169: reprodução ao trocar de tela na sala de teste — véu
+   transparente sobre a mesa (trava a interação, só o Pular
+   funciona; abaixo do modal do roubo e do pódio) e faixa no topo
+   dizendo quem fez o quê em cada passo. Fora do teste, nada. --- */
+.teste-replay {
+  position: fixed; inset: 0; z-index: 19;
+  touch-action: none; overscroll-behavior: contain;
+  -webkit-tap-highlight-color: transparent;
+}
+.teste-replay-faixa {
+  position: absolute; left: 50%;
+  top: calc(3.7rem + env(safe-area-inset-top));
+  transform: translateX(-50%);
+  display: flex; align-items: center; gap: 0.6rem;
+  max-width: calc(100vw - 1.6rem); width: max-content;
+  padding: 0.5rem 0.55rem 0.5rem 0.95rem;
+  background: rgba(10, 26, 44, 0.92); color: #f4f8fc;
+  border: 1.5px solid rgba(242, 194, 48, 0.75); border-radius: 999px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  font-size: 0.95rem; font-weight: 600;
+}
+.teste-replay-faixa.entrando { animation: teste-replay-entra 0.35s ease; }
+@keyframes teste-replay-entra {
+  from { opacity: 0; transform: translateX(-50%) translateY(-8px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+.teste-replay-texto { min-width: 0; overflow-wrap: anywhere; }
+.teste-replay-progresso {
+  flex: none; color: rgba(244, 248, 252, 0.65);
+  font-size: 0.8rem; font-weight: 700;
+}
+.teste-replay-pular {
+  flex: none; font: inherit; font-size: 0.88rem; font-weight: 700;
+  color: #0a1a2c; background: #f2c230; border: none;
+  border-radius: 999px; padding: 0.38rem 0.85rem; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.teste-replay-pular:active { transform: scale(0.95); }
+@media (prefers-reduced-motion: reduce) {
+  .teste-replay-faixa.entrando { animation: none; }
+}

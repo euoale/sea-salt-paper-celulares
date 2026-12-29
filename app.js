@@ -1590,6 +1590,60 @@
       victimName: vitima.name, victimColor: vitima.color };
   }
 
+  /* v169: reprodução ao trocar de perspectiva na sala de teste.
+     O diário local guarda uma cópia do estado depois de cada ação
+     ({seq, actor, tipo, state}); vistoSeq é a última sequência que
+     aquela tela já viu ao vivo. Os passos são os estados
+     intermediários na perspectiva de quem entra (viewFor: mão
+     alheia, compra pendente e descarte ainda não finalizado
+     continuam escondidos, como na tela real dele), pulando ação
+     que nada muda nessa perspectiva (reordenar a própria mão,
+     embaralhar para o roubo). O primeiro passo é a base: a mesa
+     como aquela tela a deixou. Roubo contra quem entra carrega o
+     aviso da vítima (stolenFromMe entre estados vizinhos do
+     diário), para o pop-up aparecer no passo certo. Pura, sem
+     interface: a tela só agenda os passos um a um. */
+  function assinaturaVisivelTeste(view) {
+    var copia = {};
+    Object.keys(view).forEach(function (k) {
+      if (k !== 'log') copia[k] = view[k];
+    });
+    return JSON.stringify(copia);
+  }
+  function passosReplayTeste(diario, vistoSeq, viewerId) {
+    if (!Array.isArray(diario) || !diario.length || !viewerId ||
+        typeof vistoSeq !== 'number') return [];
+    var base = null;
+    diario.forEach(function (e) {
+      if (e && e.state && e.seq <= vistoSeq) base = e;
+    });
+    if (!base) base = diario[0];
+    var viewBase = viewFor(base.state, viewerId, null);
+    var assinatura = assinaturaVisivelTeste(viewBase);
+    var passos = [];
+    var anterior = base.state;
+    diario.forEach(function (e) {
+      if (!e || !e.state || e.seq <= vistoSeq || e.seq <= base.seq) {
+        if (e && e.state && e.seq > base.seq) anterior = e.state;
+        return;
+      }
+      var view = viewFor(e.state, viewerId, null);
+      var roubo = stolenFromMe(anterior, e.state, viewerId,
+        { kind: 'action', actor: e.actor,
+          action: { type: e.tipo } });
+      var nova = assinaturaVisivelTeste(view);
+      if (nova !== assinatura || roubo) {
+        passos.push({ seq: e.seq, actor: e.actor, tipo: e.tipo,
+          state: e.state, view: view, roubo: roubo || null });
+        assinatura = nova;
+      }
+      anterior = e.state;
+    });
+    if (!passos.length) return [];
+    return [{ base: true, seq: base.seq, actor: null, tipo: 'base',
+      state: base.state, view: viewBase, roubo: null }].concat(passos);
+  }
+
   function markConnected(state, playerId, connected) {
     var p = findPlayer(state, playerId);
     if (p) p.connected = connected;
@@ -2415,7 +2469,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 168;
+  var VERSAO_ATUAL = 169;
   var PROTO = 26; // 26: opção semUltimaChance na criação da sala (aparelho antigo não pode declarar a ação retirada); 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -2881,6 +2935,7 @@
     randomRoomCode: randomRoomCode,
     CODIGO_TESTE: CODIGO_TESTE, codigoDeTeste: codigoDeTeste,
     criarEstadoTeste: criarEstadoTeste,
+    passosReplayTeste: passosReplayTeste,
     chooseCodeCandidates: chooseCodeCandidates,
     PLAYER_COLORS: PLAYER_COLORS, DEFAULT_PLAYER_COLORS: DEFAULT_PLAYER_COLORS,
     playerColorInfo: playerColorInfo, corEquivalente: corEquivalente,
@@ -3420,7 +3475,15 @@
        desligados) e testeConfig guarda a configuração enquanto
        ela está aberta (quantidade + nomes digitados) */
     teste: false,
-    testeConfig: null
+    testeConfig: null,
+    /* v169: diário local das ações do teste + última sequência
+       vista ao vivo por cada perspectiva, para reproduzir o que
+       aconteceu enquanto aquela tela não era a da vez ao trocar
+       de jogador (passosReplayTeste); testeReplay é a reprodução
+       em andamento (véu travando a interação até ela acabar) */
+    testeDiario: [],
+    testeVisto: {},
+    testeReplay: null
   };
   try {
     /* cor guardada da paleta antiga (azul claro/cinza) migra para a
@@ -4250,6 +4313,12 @@
     /* v69: fechou o aviso da carta adquirida, a contagem de finalizar
        que estava segurada atrás dele pode começar (redesenho) */
     if (eraPeguei) setTimeout(function () { if (ui.view) render(); }, 0);
+    /* v169: fechou o aviso de roubo no meio da reprodução do
+       teste (Entendi, toque fora ou Esc): ela continua daí */
+    if (ui.testeReplay && ui.testeReplay.pausadoRoubo) {
+      ui.testeReplay.pausadoRoubo = false;
+      agendarPassoReplayTeste();
+    }
   }
   /* v69: aviso da carta adquirida aberto ou enfileirado segura a
      contagem de finalizar — a vez não passa atrás do pop-up */
@@ -4452,6 +4521,34 @@
     } catch (e) { /* ok */ }
   }
   function onPeerChange(state, cause) {
+    /* v169: diário da sala de teste — cópia do estado depois de
+       cada ação, só neste aparelho e só no teste (jogo real não
+       grava diário nenhum); a perspectiva atual viu ao vivo */
+    if (ui.teste && state) {
+      if (cause.kind === 'genesis') {
+        ui.testeDiario = [{ seq: state.seq, actor: null,
+          tipo: 'genesis', state: cloneJson(state) }];
+        ui.testeVisto = {};
+        state.players.forEach(function (pl) {
+          ui.testeVisto[pl.id] = state.seq;
+        });
+      } else if (cause.kind === 'action' && cause.action) {
+        ui.testeDiario.push({ seq: state.seq, actor: cause.actor,
+          tipo: cause.action.type, state: cloneJson(state) });
+        if (ui.myId) ui.testeVisto[ui.myId] = state.seq;
+        /* poda: entrada que todas as perspectivas já viram só
+           precisa da última como base da próxima reprodução */
+        var minVisto = Math.min.apply(null, state.players.map(
+          function (pl) {
+            return typeof ui.testeVisto[pl.id] === 'number'
+              ? ui.testeVisto[pl.id] : state.seq;
+          }));
+        while (ui.testeDiario.length > 1 &&
+            ui.testeDiario[1].seq <= minVisto) {
+          ui.testeDiario.shift();
+        }
+      }
+    }
     /* v77: quem causou a mudança decide se o aviso de vez pode tocar.
        Ação minha de jogar (comprar, pegar, baixar dupla que não é de
        barcos, efeito de caranguejo/tubarão) marca que já estou
@@ -4559,6 +4656,9 @@
       '</div></div>', false, true, 'modal-confirmar-encerrar');
   }
   function doAction(action) {
+    /* v169: durante a reprodução do teste nenhuma ação sai —
+       nem toque (o véu cobre a tela) nem timer/automação */
+    if (ui.testeReplay) return;
     if (!ui.peer || !ui.peer.state || !ui.peer.joined) {
       toast('Ainda sincronizando com a sala…');
       return;
@@ -5773,6 +5873,8 @@
     cancelCodeLookup();
     ui.teste = true;
     ui.testeConfig = null;
+    ui.testeDiario = []; ui.testeVisto = {};
+    pararReplayTeste();
     ui.pendingInvite = null;
     ui.inicioAberto = null;
     ui.inicioCodigo = '';
@@ -5877,13 +5979,190 @@
     ui.sharkSwapSel = null; ui.finalizarCancelado = null;
     ui.jogadoresAberto = false; ui.pontosAberto = false;
     ui.rouboAvisos = []; ui.rouboAtual = null;
+    var visto = typeof ui.testeVisto[jogador.id] === 'number'
+      ? ui.testeVisto[jogador.id] : ui.peer.state.seq;
+    var passos = passosReplayTeste(ui.testeDiario, visto, jogador.id);
     ui.myId = jogador.id;
     ui.peer.myId = jogador.id;
     ui.peer.name = jogador.name;
     closeModal();
     ui.rouboAvisos = []; ui.rouboAtual = null;
+    if (passos.length) {
+      /* v169: antes da vez/interação, reproduz o que os outros
+         fizeram enquanto esta tela não era a vista */
+      iniciarReplayTeste(jogador.id, passos);
+      return;
+    }
+    ui.testeVisto[jogador.id] = ui.peer.state.seq;
     refreshView();
     render();
+  }
+
+  /* ---------- reprodução ao trocar de tela no teste (v169) ----
+     Trocar de jogador não cai direto na mesa atual: primeiro a
+     tela de quem entra volta à mesa como ele a deixou e avança
+     ação por ação (estados intermediários do diário, na
+     perspectiva dele — segredos de sempre escondidos), com as
+     animações que a tela real dele teria mostrado ao vivo:
+     faixinha da última ação e topo expandindo, pilha/dupla
+     mudando, aviso e borda do "mais uma vez de cada", alerta de
+     embaralhar e pop-up de roubo da vítima, fim de rodada
+     (borda/som) e revelação/pódio. Um véu transparente trava a
+     interação (só o "Pular" funciona) e a faixa no topo diz
+     quem fez o quê, sem revelar carta escondida. Só no fim (ou
+     ao pular) a vez/interação aparece, com o aviso de vez
+     tocando então. Fora do teste nada disto existe. */
+  function textoPassoReplayTeste(passo) {
+    if (passo.base) return 'Enquanto você não estava vendo…';
+    var view = passo.view;
+    var ator = view.players.filter(function (pl) {
+      return pl.id === passo.actor;
+    })[0];
+    var nome = ator ? nomeDeHtml(ator) : '';
+    /* ação já fechada: a faixinha pública diz exatamente o que
+       foi (com a miniatura na mesa); em andamento, frase genérica
+       sem carta escondida nem pilha do descarte não finalizado */
+    var ra = view.recentActions;
+    if (ra && ra.playerId === passo.actor &&
+        (['endTurn', 'declareStop', 'declareUltimaChance', 'endMatch']
+          .indexOf(passo.tipo) !== -1 ||
+         (passo.tipo === 'playDuo' &&
+          ra.lines[ra.lines.length - 1].indexOf('barcos') !== -1))) {
+      return nome + ' ' + esc(ra.lines[ra.lines.length - 1]);
+    }
+    var frases = {
+      drawTwo: 'comprou do baralho',
+      keepCard: 'ficou com uma carta',
+      takeDiscard: 'pegou a carta do descarte',
+      undoDraw: 'devolveu a carta à pilha',
+      redoKeep: 'está trocando a escolha da compra',
+      playDuo: 'baixou uma dupla',
+      crabPick: 'pegou uma carta do descarte',
+      sharkTarget: 'vai roubar uma carta',
+      sharkReady: 'embaralhou a mão — pode pegar',
+      sharkSteal: 'roubou uma carta',
+      sharkCancel: 'desistiu de roubar',
+      setColor: 'trocou de cor',
+      nextRound: 'começou a próxima rodada',
+      startMatch: 'começou a partida',
+      newMatch: 'voltou todos para a sala'
+    };
+    return nome + ' ' + (frases[passo.tipo] || 'jogou');
+  }
+  function duracaoPassoReplayTeste(passo) {
+    if (passo.base) return 900;
+    if (passo.view.phase === 'roundEnd' ||
+        passo.view.phase === 'matchEnd') return 2600;
+    if (passo.tipo === 'declareUltimaChance') return 2400;
+    return movimentoReduzido() ? 900 : 1400;
+  }
+  function iniciarReplayTeste(paraId, passos) {
+    pararReplayTeste();
+    /* anúncios que já tocaram na tela anterior tocam de novo
+       aqui: fim de rodada/partida, pódio, aviso do "mais uma vez
+       de cada" e alerta de embaralhar são da tela que entra */
+    ui.fimRodadaFaseAnterior = null; ui.fimRodadaAnunciada = null;
+    ui.podioAnimado = null; removerRevelacao(); ui.podioTela = null;
+    if (ui.ultimaChanceAviso && ui.ultimaChanceAviso.timer) {
+      clearTimeout(ui.ultimaChanceAviso.timer);
+    }
+    ui.ultimaChanceAviso = null;
+    ui.sharkAlertKey = null;
+    var veu = document.createElement('div');
+    veu.id = 'teste-replay';
+    veu.className = 'teste-replay';
+    veu.innerHTML = '<div class="teste-replay-faixa" role="alert">' +
+      '<span class="teste-replay-texto"></span>' +
+      '<span class="teste-replay-progresso"></span>' +
+      '<button type="button" class="teste-replay-pular" ' +
+      'data-action="teste-replay-pular">Pular</button></div>';
+    document.body.appendChild(veu);
+    ui.testeReplay = { paraId: paraId, passos: passos, indice: -1,
+      timer: null, pausadoRoubo: false, pausadoOculto: false,
+      veu: veu };
+    mostrarPassoReplayTeste(0);
+  }
+  function mostrarPassoReplayTeste(indice) {
+    var rep_ = ui.testeReplay;
+    if (!rep_) return;
+    if (indice >= rep_.passos.length) { finalizarReplayTeste(); return; }
+    rep_.indice = indice;
+    var passo = rep_.passos[indice];
+    ui.state = passo.state;
+    ui.view = passo.view;
+    render();
+    var faixa = rep_.veu.querySelector('.teste-replay-faixa');
+    rep_.veu.querySelector('.teste-replay-texto').innerHTML =
+      textoPassoReplayTeste(passo);
+    rep_.veu.querySelector('.teste-replay-progresso').textContent =
+      passo.base ? '' : indice + ' de ' + (rep_.passos.length - 1);
+    faixa.classList.remove('entrando');
+    void faixa.offsetWidth; // reinicia a entrada da faixa
+    faixa.classList.add('entrando');
+    if (passo.roubo) {
+      /* vítima vê qual carta perdeu, no passo do roubo; a
+         reprodução espera ela fechar o aviso */
+      ui.rouboAvisos.push(passo.roubo);
+      rep_.pausadoRoubo = true;
+      maybeOpenRoubo();
+      if (!ui.rouboAtual) rep_.pausadoRoubo = false;
+    }
+    agendarPassoReplayTeste();
+  }
+  function agendarPassoReplayTeste() {
+    var rep_ = ui.testeReplay;
+    if (!rep_ || rep_.pausadoRoubo || rep_.pausadoOculto) return;
+    if (rep_.timer) clearTimeout(rep_.timer);
+    var passo = rep_.passos[rep_.indice];
+    rep_.timer = setTimeout(function () {
+      rep_.timer = null;
+      if (ui.testeReplay === rep_) {
+        mostrarPassoReplayTeste(rep_.indice + 1);
+      }
+    }, duracaoPassoReplayTeste(passo));
+  }
+  function pararReplayTeste() {
+    var rep_ = ui.testeReplay;
+    if (!rep_) return;
+    if (rep_.timer) clearTimeout(rep_.timer);
+    if (rep_.veu && rep_.veu.parentNode) {
+      rep_.veu.parentNode.removeChild(rep_.veu);
+    }
+    ui.testeReplay = null;
+  }
+  function finalizarReplayTeste() {
+    var rep_ = ui.testeReplay;
+    if (!rep_) return;
+    var paraId = rep_.paraId;
+    /* pular não apaga o aviso de roubo que ainda viria */
+    for (var i = rep_.indice + 1; i < rep_.passos.length; i++) {
+      if (rep_.passos[i].roubo) ui.rouboAvisos.push(rep_.passos[i].roubo);
+    }
+    pararReplayTeste();
+    if (!ui.teste || !ui.peer || !ui.peer.state) return;
+    ui.testeVisto[paraId] = ui.peer.state.seq;
+    /* a vez só aparece agora: aviso de vez (brilho/som) neste
+       desenho, contagem/decisão começando daqui */
+    ui.wasMyTurn = false; ui.wasMyBoats = null;
+    ui.jaAgiuNestaVez = false;
+    refreshView();
+    render();
+    maybeOpenRoubo();
+  }
+  /* aba oculta no meio: pausa e retoma o passo ao voltar, para
+     ele não perder a reprodução de costas */
+  function pausarReplayTesteOculto() {
+    var rep_ = ui.testeReplay;
+    if (!rep_) return;
+    rep_.pausadoOculto = true;
+    if (rep_.timer) clearTimeout(rep_.timer);
+    rep_.timer = null;
+  }
+  function retomarReplayTesteOculto() {
+    var rep_ = ui.testeReplay;
+    if (!rep_ || !rep_.pausadoOculto) return;
+    rep_.pausadoOculto = false;
+    agendarPassoReplayTeste();
   }
 
   /* ---------- telas ---------- */
@@ -9909,7 +10188,8 @@
     if (vezExtraBarcos) ui.jaAgiuNestaVez = false;
     var novaVez = myTurn && (!ui.wasMyTurn ||
       ui.wasRound !== view.round || vezExtraBarcos);
-    if (novaVez && !ui.jaAgiuNestaVez) {
+    /* v169: na reprodução do teste o aviso de vez espera o fim */
+    if (novaVez && !ui.jaAgiuNestaVez && !ui.testeReplay) {
       ui.turnSeq++;
       glowTurnBorder();
       playTurnChime();
@@ -9922,10 +10202,15 @@
        piscando para todos, uma vez por rodada */
     anunciarFimRodadaSeNovo(view);
     atualizarPodioTela(view);
-    atualizarFinalizacao(view, myTurn);
-    atualizarApresentacaoDecisao(view, myTurn);
-    posicionarLegendaPeixe();
-    atualizarLegendaCaranguejo(view, myTurn);
+    /* v169: passo da reprodução é só para olhar — contagem que
+       finaliza, espera de decisão e legendas do ator não nascem
+       de um estado intermediário (começam no desenho final) */
+    if (!ui.testeReplay) {
+      atualizarFinalizacao(view, myTurn);
+      atualizarApresentacaoDecisao(view, myTurn);
+      posicionarLegendaPeixe();
+      atualizarLegendaCaranguejo(view, myTurn);
+    }
 
     /* fora do meu efeito caranguejo, nenhuma pilha fica "consultável" */
     if (!(myTurn && view.pendingEffect &&
@@ -9962,7 +10247,7 @@
       peAuto.phase === 'target' && peAuto.playerId === view.youId &&
       view.phase === 'playing' && peAuto.targets &&
       peAuto.targets.length === 1);
-    if (alvoUnico) {
+    if (alvoUnico && !ui.testeReplay) { // v169: sem automação no replay
       var alvoAuto = peAuto.targets[0];
       var chaveAuto = peAuto.playerId + '|' + alvoAuto + '|' + view.round;
       if (ui.sharkAutoKey !== chaveAuto) {
@@ -10613,8 +10898,10 @@
        têm carta, sem passar do cabeçalho e sem linha vazia. A
        descida após 8s (v60) continua valendo para o resto. */
     /* v87: animação da compra (só a própria, recém-comprada) */
-    animarCompraSeRecente(view);
-    animarCartaFicaSeRecente(view);
+    if (!ui.testeReplay) { // v169: voo da compra é só do ator, ao vivo
+      animarCompraSeRecente(view);
+      animarCartaFicaSeRecente(view);
+    }
     if (ui.maoExpandida) ajustarMaoAoTeto();
     /* v60: mão expandida sem espera correndo (ex.: voltou à mesa com
        ela aberta) ganha a espera de 8s; redesenho com espera já
@@ -16624,6 +16911,8 @@
     cancelCodeLookup();
     stopRelay();
     ui.teste = false; ui.testeConfig = null;
+    pararReplayTeste();
+    ui.testeDiario = []; ui.testeVisto = {};
     ui.role = null; ui.view = null; ui.myId = null; ui.state = null;
     ui.peer = null;
     ui.pendingInvite = null; ui.disconnected = false;
@@ -16746,12 +17035,18 @@
     /* restaura a interface como está agora (incl. v82: voltou
        depois dos 2 minutos esperando decidir, a contagem final
        de 3s começa neste redesenho) */
-    if (ui.role && ui.view) { refreshView(); render(); }
+    if (ui.testeReplay) {
+      /* v169: voltar no meio da reprodução retoma o passo, sem
+         pular para o estado atual */
+      retomarReplayTesteOculto();
+      render();
+    } else if (ui.role && ui.view) { refreshView(); render(); }
   }
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
       /* v121: congela voo da compra e cascata das pílulas */
       aoOcultarAnimacoes();
+      pausarReplayTesteOculto(); // v169: reprodução espera ele voltar
       persistGame(); // cópia salva fresca antes de congelar/matar a página
       return;
     }
@@ -17166,6 +17461,9 @@
         break;
       case 'teste-trocar':
         trocarPerspectivaTeste(id);
+        break;
+      case 'teste-replay-pular':
+        finalizarReplayTeste();
         break;
       case 'cancelar-busca-codigo':
         if (ui.buscaCodigo) ui.buscaCodigo.cancelada = true;
