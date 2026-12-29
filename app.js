@@ -2359,7 +2359,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 163;
+  var VERSAO_ATUAL = 164;
   var PROTO = 26; // 26: opção semUltimaChance na criação da sala (aparelho antigo não pode declarar a ação retirada); 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -2501,6 +2501,28 @@
     }).catch(function () { return false; });
   }
 
+  /* v164: impressão digital do estado (sobre a cópia sanitizada,
+     para representação local não fingir divergência). Viaja como
+     campo opcional na presença/snapshot — aparelho antigo ignora,
+     PROTO 26 inalterado. Serve para detectar o buraco que a
+     sequência sozinha não vê: duas cópias na MESMA sequência com
+     conteúdo diferente (ex.: jogada perdida numa conexão zumbi ao
+     minimizar/bloquear a tela e o outro jogando na mesma seq).
+     Quem tem a impressão maior pede snapshot e adota a menor:
+     regra igual dos dois lados, converge sem vai-e-volta. */
+  function fingerprintState(state) {
+    if (!state) return null;
+    var texto = JSON.stringify(sanitizeState(state));
+    var h1 = 5381, h2 = 52711;
+    for (var i = 0; i < texto.length; i++) {
+      var c = texto.charCodeAt(i);
+      h1 = ((h1 * 33) ^ c) >>> 0;
+      h2 = ((h2 * 31) + c) >>> 0;
+    }
+    return ('0000000' + h1.toString(16)).slice(-8) +
+      ('0000000' + h2.toString(16)).slice(-8);
+  }
+
   function makePeer(opts) {
     var peer = {
       peerId: opts.peerId,
@@ -2520,6 +2542,17 @@
     var buffer = {}; // seq -> mensagem de ação esperando o buraco fechar
     var lastApplied = null; // {seq, actor, action, prev} p/ resolver empate
     var syncWanted = false;
+    var syncRequestedAt = 0; // v164: retry do pedido de snapshot
+    var fpCache = null; // {state, fp} impressão da cópia atual
+    function myFingerprint() {
+      if (!peer.state) return null;
+      if (!fpCache || fpCache.state !== peer.state) {
+        fpCache = { state: peer.state, fp: fingerprintState(peer.state) };
+      }
+      return fpCache.fp;
+    }
+    peer.fingerprint = myFingerprint;
+    peer.syncPending = function () { return syncWanted; };
 
     function emit(to, msg) {
       msg.proto = PROTO;
@@ -2548,15 +2581,23 @@
       return c && c.code ? { roomCode: c.code, roomCodeTs: c.ts || 0 } : {};
     }
     peer.requestSync = function (force) {
-      if (syncWanted && !force) return;
+      /* v164: pedido perdido (snapshot que não chegou, par também
+         reconectando) não trava para sempre: sem resposta, um novo
+         pedido sai depois de 2,5s — presença, buraco de sequência
+         e o ping de 5s chamam de novo até convergir. Antes,
+         syncWanted ficava ligado e todo pedido seguinte era
+         engolido até a próxima reconexão. */
+      if (syncWanted && !force && now() - syncRequestedAt < 2500) return;
       syncWanted = true;
+      syncRequestedAt = now();
       emit('todos', Object.assign({ type: 'sync-request',
         playerId: peer.myId, name: peer.name, haveSeq: peer.seq() },
         codigoAtual()));
     };
     peer.announcePresence = function (to) {
       emit(to || 'todos', Object.assign({ type: 'presenca',
-        playerId: peer.myId, name: peer.name, seq: peer.seq() },
+        playerId: peer.myId, name: peer.name, seq: peer.seq(),
+        fp: myFingerprint() },
         codigoAtual()));
     };
     /* código trocado pela setinha ↻: avisa todos na sala, sem mexer no
@@ -2567,7 +2608,7 @@
     };
     peer.askPresence = function () {
       emit('todos', { type: 'quem-esta-ai', playerId: peer.myId,
-        name: peer.name });
+        name: peer.name, seq: peer.seq(), fp: myFingerprint() });
     };
     peer.announceLeave = function () {
       emit('todos', { type: 'sair', playerId: peer.myId, name: peer.name });
@@ -2673,18 +2714,43 @@
           if (peer.state && from !== peer.peerId) {
             emit(from, Object.assign({ type: 'snapshot',
               playerId: peer.myId, name: peer.name, seq: peer.state.seq,
+              fp: myFingerprint(),
               state: sanitizeState(peer.state) }, codigoAtual()));
           }
           break;
         case 'snapshot':
           if (msg.state && (!peer.state || msg.seq > peer.state.seq)) {
             peer.adoptSnapshot(msg.state);
+          } else if (msg.state && peer.state &&
+              msg.seq === peer.state.seq && msg.fp &&
+              msg.fp < myFingerprint()) {
+            /* v164: mesma sequência, conteúdo diferente — vale a
+               menor impressão (regra igual dos dois lados) */
+            peer.adoptSnapshot(msg.state);
+          } else if (msg.state && peer.state &&
+              msg.seq <= peer.state.seq) {
+            /* responderam e não estou atrás desta cópia: encerra o
+               retry; se outro par estiver na frente, a presença
+               dele (seq maior) pede de novo */
+            syncWanted = false;
           }
           break;
         case 'quem-esta-ai':
           if (peer.state && peer.joined) peer.announcePresence(from);
           break;
         case 'presenca':
+          /* v164: presença anuncia seq+impressão da cópia do par.
+             Se ele está na frente (perdi jogadas fora/minimizado)
+             ou na mesma seq com a menor impressão (divergência),
+             peço o snapshot oficial sem esperar reconexão nem a
+             próxima jogada criar buraco. */
+          if (peer.state && peer.joined && msg.playerId !== peer.myId &&
+              typeof msg.seq === 'number' &&
+              (msg.seq > peer.state.seq ||
+               (msg.seq === peer.state.seq && msg.fp &&
+                msg.fp < myFingerprint()))) {
+            peer.requestSync();
+          }
           /* quem acabou de aparecer recebe minha presença de volta */
           if (!presenceWasKnown && peer.state && peer.joined &&
               msg.playerId !== peer.myId) {
@@ -2764,6 +2830,7 @@
     assignedPlayerColors: assignedPlayerColors,
     ensurePlayerColors: ensurePlayerColors,
     sanitizeState: sanitizeState, convertLegacyState: convertLegacyState,
+    fingerprintState: fingerprintState,
     aparelhoCelular: aparelhoCelular, celularDeitado: celularDeitado,
     VERSAO_ATUAL: VERSAO_ATUAL,
     rand: rand, shuffle: shuffle
@@ -4816,7 +4883,12 @@
       publishRoomCode(relay);
     }, 50000);
     relay.pingTimer = setInterval(function () {
-      if (ui.peer && ui.peer.joined) ui.peer.announcePresence();
+      if (ui.peer && ui.peer.joined) {
+        ui.peer.announcePresence();
+        /* v164: sincronização pendente (snapshot perdido/par
+           voltando) tenta de novo a cada ping até convergir */
+        if (ui.peer.syncPending()) ui.peer.requestSync();
+      }
     }, 5000);
     relay.checkTimer = setInterval(function () {
       var sig = JSON.stringify(presenceMap());
@@ -16284,20 +16356,74 @@
   }
 
   /* ---------- eventos ---------- */
-  document.addEventListener('visibilitychange', function () {
-    if (document.hidden) {
-      /* v121: congela voo da compra e cascata das pílulas */
-      aoOcultarAnimacoes();
-      return;
-    }
+  /* v164: retorno ao jogo (minimizou, bloqueou a tela, trocou de
+     aba/app, perdeu e recuperou a conexão, página restaurada do
+     cache de voltar/avançar). Antes, só a troca de visibilidade
+     fazia algo — e nada conferia a partida: se a conexão tinha
+     virado zumbi (morta sem o MQTT perceber, comum ao bloquear a
+     tela) ou jogadas tinham se perdido sem queda detectada, a
+     tela voltava com a cópia velha até a próxima jogada tropeçar
+     num buraco. Agora todo retorno, sem recarregar a página:
+     - desconectado de verdade: empurra a reconexão MQTT já (sem
+       esperar o ciclo de 3s; a primeira conexão/failover entre
+       servidores continua dona de si, sem empurrão);
+     - conectado (ou zumbi): anuncia presença, pergunta quem está
+       aí e pede o snapshot oficial — vale a maior sequência, ou
+       a menor impressão na mesma sequência; duplicadas e fora de
+       ordem seguem ignoradas/bufferizadas como sempre;
+     - redesenha a mesa (cartas, placar, vez e contagens
+       reavaliadas pelo relógio, incl. a espera de declarar v82).
+     A atualização automática continua como era: no meio da
+     partida nunca recarrega, só avisa (verificarAtualizacao).
+     Os eventos de retorno costumam vir em rajada (visibilidade +
+     foco + pageshow): 1s de respiro funde a rajada num retorno só. */
+  var ultimoRetornoEm = 0;
+  function aoVoltarParaJogo() {
+    if (document.hidden) return;
+    var agora = Date.now();
+    if (agora - ultimoRetornoEm < 1000) return;
+    ultimoRetornoEm = agora;
     republicarCodigoComFrequencia(ui.relay, 30000);
     verificarAtualizacao(false); // v131: voltou para a tela, confere versão
     /* v121: voltou no meio — reapresenta o que não foi visto */
     aoVoltarAnimacoes();
-    /* v82: voltou para a aba depois dos 2 minutos esperando
-       decidir: a contagem final de 3s começa agora */
-    if (ui.view && ui.declararEspera) render();
+    if (ui.role) requestWakeLock();
+    var relay = ui.relay;
+    if (relay && ui.peer) {
+      var mqtt = relay.mqtt;
+      if (mqtt && !mqtt.connected && mqtt.everConnected &&
+          mqtt.client && typeof mqtt.client.reconnect === 'function') {
+        setRelayStatus('reconectando');
+        try { mqtt.client.reconnect(); } catch (e) { /* ciclo de 3s segue */ }
+      } else if (mqtt && mqtt.connected && ui.peer.joined) {
+        ui.peer.announcePresence();
+        ui.peer.askPresence();
+        ui.peer.requestSync();
+      } else if (relay.joining) {
+        ui.peer.requestSync();
+      }
+    }
+    /* restaura a interface como está agora (incl. v82: voltou
+       depois dos 2 minutos esperando decidir, a contagem final
+       de 3s começa neste redesenho) */
+    if (ui.role && ui.view) { refreshView(); render(); }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      /* v121: congela voo da compra e cascata das pílulas */
+      aoOcultarAnimacoes();
+      persistGame(); // cópia salva fresca antes de congelar/matar a página
+      return;
+    }
+    aoVoltarParaJogo();
   });
+  /* v164: os outros jeitos de voltar — página restaurada do cache
+     (bfcache, sem recarregar), janela recuperando o foco e rede
+     voltando. Todos caem no mesmo retorno, sem duplicar. */
+  window.addEventListener('pageshow', aoVoltarParaJogo);
+  window.addEventListener('focus', aoVoltarParaJogo);
+  window.addEventListener('online', aoVoltarParaJogo);
+  window.addEventListener('pagehide', function () { persistGame(); });
   /* v121: tocar numa carta durante o voo da compra escolhe
      aquela na hora, sem esperar pousar (captura, antes do
      clique; o clique seguinte é suprimido para não decidir
