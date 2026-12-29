@@ -2359,7 +2359,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 164;
+  var VERSAO_ATUAL = 165;
   var PROTO = 26; // 26: opção semUltimaChance na criação da sala (aparelho antigo não pode declarar a ação retirada); 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -4141,6 +4141,9 @@
     /* v157: menu do logo (janela igual à do Pipoca) */
     $modal.classList.toggle('modal-menu-logo',
       classeExtra === 'modal-menu-logo');
+    /* v165: popup de entrar numa sala, fundo apagado/borrado */
+    $modal.classList.toggle('modal-entrar-popup',
+      classeExtra === 'modal-entrar-popup');
     ui.menuLogoAberto = false;
     if (classeExtra !== 'modal-confirmar-encerrar') {
       ui.confirmarEncerrarAberto = false;
@@ -4164,6 +4167,7 @@
     $modal.classList.remove('modal-video');
     $modal.classList.remove('modal-confirmar-encerrar');
     $modal.classList.remove('modal-menu-logo');
+    $modal.classList.remove('modal-entrar-popup');
     ui.menuLogoAberto = false;
     fecharPopupTitulo();
     ui.confirmarEncerrarAberto = false;
@@ -5519,19 +5523,45 @@
 
   /* ---------- entrar numa sala ---------- */
   /* v127/item 145: entrar é só pelo código de 3 letras ou lendo o
-     QR Code — sem opção de colar convite. "Tentar de novo" (código
-     trocado/não achado) volta à tela inicial com o Entrar expandido. */
-  function startJoin() {
+     QR Code — sem opção de colar convite.
+     v165: "Entrar numa sala" abre um popup na frente, com o fundo
+     apagado/borrado (prévia aprovada), em vez de expandir na tela
+     inicial. O código digitado fica guardado em ui.inicioCodigo:
+     cancelar a câmera, cancelar a busca ou "Tentar de novo"
+     reabre o mesmo popup com o código preservado, sem empilhar
+     dois véus (é sempre o mesmo modal trocando de conteúdo). */
+  function abrirPopupEntrar(focarCodigo) {
     if (!nomePreenchido()) {
       avisarFaltaNome();
       return;
     }
     saveName();
-    closeModal();
-    ui.inicioAberto = 'entrar';
-    renderHome();
-    var campoCodigo = document.querySelector('.codigo-sala-input');
-    if (campoCodigo) campoCodigo.focus();
+    ui.inicioAberto = null;
+    aplicarInicioAberto();
+    openModal('<div class="entrar-popup">' +
+      '<h2>Entrar numa sala</h2>' +
+      codeEntryHtml('aviso-nome-inicio', myName()) +
+      '<button class="botao grande roxo-entrar" ' +
+      'data-action="ler-convite"' +
+      attrsExigeNome('aviso-nome-inicio', myName()) +
+      '>Ler QR Code</button>' +
+      '<button class="botao fantasma entrar-popup-cancelar" ' +
+      'data-action="fechar-modal">Cancelar</button></div>',
+      false, true, 'modal-entrar-popup');
+    bindCodeEntryEnter();
+    atualizarBotoesNome();
+    if (focarCodigo !== false) {
+      var campoCodigo = $modal.querySelector('.codigo-sala-input');
+      if (campoCodigo) {
+        try { campoCodigo.focus({ preventScroll: true }); }
+        catch (e) { campoCodigo.focus(); }
+      }
+    }
+  }
+  function startJoin() {
+    /* "Tentar de novo" (código trocado/não achado): reabre o popup
+       com o código preservado */
+    abrirPopupEntrar(true);
   }
   function lerQrCodeConvite() {
     if (!nomePreenchido()) {
@@ -5541,9 +5571,9 @@
     saveName();
     openScanner(function (code) { acceptInvite(code); },
       function () {
-        closeModal();
-        ui.inicioAberto = 'entrar';
-        renderHome();
+        /* cancelar a câmera (ou sem permissão) volta ao popup,
+           código preservado, sem focar (não reabre o teclado) */
+        abrirPopupEntrar(false);
       });
   }
   function bindCodeEntryEnter() {
@@ -6521,23 +6551,16 @@
       '<span>Sem mais uma vez de cada</span>' +
       '<span class="bonus-extra-interruptor" aria-hidden="true">' +
       '</span></button></div></div>' +
+      /* v165: sem nome, o botão externo também fica cinza e
+         insistir faz a frase piscar/focar o nome (data-exige-nome);
+         com nome, abre o popup de entrar (fundo apagado/borrado) */
       '<button class="botao grande inicio-opcao opcao-entrar" ' +
-      'data-action="alternar-inicio" data-id="entrar" ' +
-      'data-inicio-botao="entrar" aria-expanded="' +
-      (ui.inicioAberto === 'entrar' ? 'true' : 'false') +
-      '">Entrar numa sala</button>' +
-      inicioPainelHtml('entrar',
-        '<div class="inicio-painel-caixa caixa-entrar">' +
-        codeEntryHtml('aviso-nome-inicio', nomeSalvo) +
-        '<button class="botao grande roxo-entrar" ' +
-        'data-action="ler-convite"' +
-        attrsExigeNome('aviso-nome-inicio', nomeSalvo) +
-        '>Ler QR Code</button>' +
-        '</div>') +
+      'data-action="abrir-entrar-popup" aria-haspopup="dialog"' +
+      attrsExigeNome('aviso-nome-inicio', nomeSalvo) +
+      '>Entrar numa sala</button>' +
       '</div></section>' + regrasAtalhosHtml() +
       '<p class="versao">Sea Salt &amp; Paper celulares · versão ' +
         VERSAO_ATUAL + '</p>';
-    bindCodeEntryEnter();
     bindNomeCorInicial();
   }
 
@@ -16809,7 +16832,8 @@
       case 'cancelar-busca-codigo':
         if (ui.buscaCodigo) ui.buscaCodigo.cancelada = true;
         cancelCodeLookup();
-        closeModal();
+        /* v165: volta ao popup com o código preservado */
+        abrirPopupEntrar(false);
         break;
       case 'tentar-servidor-de-novo':
         if (ui.relay) {
@@ -16820,6 +16844,9 @@
         break;
       case 'cancelar-entrada-servidor':
         voltarAoInicio();
+        break;
+      case 'abrir-entrar-popup':
+        abrirPopupEntrar(true);
         break;
       case 'entrar-sala':
         startJoin();
