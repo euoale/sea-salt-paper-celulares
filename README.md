@@ -817,3 +817,12 @@ criptografadas) e com mais nada.
 - **Troca por toque em ciclo na sala de teste** (versão 170, registro interno — não aparece no Como jogar): tocar no botãozinho do topo repartido nas cores dos jogadores já troca direto para o próximo jogador, em ciclo na ordem da mesa (2 jogadores: alterna; 3/4: avança um por toque até voltar ao primeiro), sem abrir popup de escolha e sem frase nova na tela. A troca é a mesma de sempre, com a reprodução da v169 ao trocar de tela (volta ao estado que aquele jogador deixou, ação por ação com faixa/Pular, segredos escondidos, interação travada até o fim e aviso de vez só depois); isolamento local, sem rede/MQTT, sem salvar partida e título "Sala teste" intactos. Só interface do teste, PROTO 26 inalterado.
 - **Como jogar revisado** (versão 171): Regras com
   valores das coleções, Como mexer em 9 passos. Sem push.
+
+## v174
+Continuidade visual das bordas (mesma análise do Nanatoridori
+v99): a meta theme-color e o fundo do html acompanham a cor
+composta visível no topo — cabeçalho #08263f mais o
+escurecimento de modal, dupla ampliada, pódio ou aviso de
+retrato — e restauram ao fechar. Status bar do app
+instalado iOS translúcida, conteúdo nas safe areas. Regras,
+animações e sincronização intactos. Assets ?v=174.

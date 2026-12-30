@@ -2482,7 +2482,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 173;
+  var VERSAO_ATUAL = 174;
   var PROTO = 26; // 26: opção semUltimaChance na criação da sala (aparelho antigo não pode declarar a ação retirada); 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -4257,6 +4257,49 @@
       ui.rouboTimer = null;
     }
   }
+  /* Continuidade visual das bordas (mesma análise do
+     Nanatoridori v99): a meta theme-color e o fundo do html
+     acompanham a cor composta visível no topo — cabeçalho/
+     fundo da tela mais o escurecimento de modal ou animação
+     aberto, na ordem das camadas — e restauram ao fechar.
+     No app instalado iOS, a status bar translúcida deixa o
+     fundo do jogo aparecer atrás do relógio; o conteúdo
+     segue protegido pelas safe areas. */
+  function corCompostaBorda() {
+    var base = ([8, 38, 63]);
+    var camadas = ['.modal.aberto', '.fora-frente.aberta',
+      '.estouro-animacao.show', '.dupla-ampliada-fundo',
+      '.podio-veu', '.aviso-retrato:not(.oculta)'];
+    camadas.forEach(function (sel) {
+      var el = document.querySelector(sel); if (!el) return;
+      var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/
+        .exec(getComputedStyle(el).backgroundColor || '');
+      if (!m) return;
+      var a = m[4] == null ? 1 : parseFloat(m[4]);
+      if (!(a > 0)) return;
+      base = base.map(function (v, i) {
+        return Math.round((+m[i + 1]) * a + v * (1 - a)); }); });
+    return '#' + base.map(function (v) {
+      return v.toString(16).padStart(2, '0'); }).join(''); }
+  var temaBordaAgendado = false;
+  function sincronizarTemaBordas() {
+    if (temaBordaAgendado) return; temaBordaAgendado = true;
+    requestAnimationFrame(function () {
+      temaBordaAgendado = false;
+      var cor = corCompostaBorda();
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta && meta.getAttribute('content') !== cor)
+        meta.setAttribute('content', cor);
+      document.documentElement.style.backgroundColor = cor; }); }
+  if (typeof MutationObserver === 'function')
+    new MutationObserver(sincronizarTemaBordas).observe(
+      document.body, { attributes: true,
+        attributeFilter: ['class'], subtree: true,
+        childList: true });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) sincronizarTemaBordas(); });
+  window.addEventListener('pageshow', sincronizarTemaBordas);
+  window.addEventListener('resize', sincronizarTemaBordas);
   function openModal(html, ehRoubo, centralizado, classeExtra) {
     pararTimerRoubo();
     if (ui.rouboAtual && !ehRoubo) {
