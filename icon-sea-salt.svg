@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="mar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#08263f"/>
+      <stop offset="1" stop-color="#0f5e96"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#mar)"/>
+  <circle cx="786" cy="216" r="98" fill="#f2c230"/>
+  <circle cx="786" cy="216" r="70" fill="#f7cd54"/>
+  <polygon points="512,180 512,560 330,560" fill="#dceef7"/>
+  <polygon points="512,180 512,560 760,560" fill="#fffdf6"/>
+  <polygon points="512,180 512,560 600,560" fill="#eef4f0"/>
+  <polygon points="250,600 790,600 690,760 360,760" fill="#fff8ea"/>
+  <polygon points="250,600 790,600 735,672 305,672" fill="#d99a16"/>
+  <polygon points="512,600 690,760 360,760" fill="#f6efe0"/>
+  <path d="M-40 800 Q 120 748 300 800 T 640 800 T 980 800 T 1100 800" fill="none" stroke="#8fd0f2" stroke-width="34" stroke-linecap="round"/>
+  <path d="M-40 872 Q 140 818 320 872 T 660 872 T 1000 872 T 1100 872" fill="none" stroke="#1f74b5" stroke-width="38" stroke-linecap="round"/>
+  <path d="M-40 946 Q 120 894 300 946 T 640 946 T 980 946 T 1100 946" fill="none" stroke="#08263f" stroke-width="42" stroke-linecap="round"/>
+</svg>
