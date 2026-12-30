@@ -826,3 +826,9 @@ escurecimento de modal, dupla ampliada, pódio ou aviso de
 retrato — e restauram ao fechar. Status bar do app
 instalado iOS translúcida, conteúdo nas safe areas. Regras,
 animações e sincronização intactos. Assets ?v=174.
+
+## v175
+Mesmo cuidado da correção do Nanatoridori v100: sem
+black-translucent (não existia antes); continuidade das
+bordas só pelo theme-color sincronizado, tela fixa como
+antes. Assets ?v=175.
