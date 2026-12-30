@@ -2482,7 +2482,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 170;
+  var VERSAO_ATUAL = 171;
   var PROTO = 26; // 26: opção semUltimaChance na criação da sala (aparelho antigo não pode declarar a ação retirada); 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -15190,110 +15190,90 @@
       gestos.map(function (g) { return '<li>' + g + '</li>'; }).join('') +
       '</ul></div></div>';
   }
+  /* v171: revisão aprovada — Regras sem narrar animação, com
+     os valores das coleções; Como mexer em 9 passos juntados,
+     desenho do menu com o logo */
   function regrasJogoHtml(semUltimaChance) {
-    return '<p><strong>Objetivo:</strong> ser o primeiro a atingir a meta ' +
-      '(40 pontos com 2 jogadores, 35 com 3, 30 com 4) ao fim de uma ' +
-      'rodada. Juntar as <strong>4 sereias</strong> vence a partida na ' +
-      'hora.</p>' +
-      '<p><strong>Na sua vez:</strong> pegue a carta de cima de um dos ' +
-      'dois descartes <em>ou</em> compre 2 do baralho, fique com 1 e ' +
-      'descarte a outra numa pilha — se uma pilha estiver vazia, o ' +
-      'descarte vai para ela. Depois, se quiser, baixe duplas para usar ' +
-      'o efeito e, com 7+ pontos, declare o fim da rodada.</p>' +
-      '<p><strong>As pilhas de descarte não podem ser olhadas:</strong> ' +
-      'só a carta do topo é visível. A única exceção é a dupla de ' +
-      'caranguejos: toque numa pilha e ela abre inteira só para ' +
-      'você, sem embaralhar; pegue qualquer carta, sem mostrar aos ' +
-      'outros — o resto volta na mesma ordem e a outra pilha ' +
-      'continua fechada.</p>' +
-      '<p><strong>Duplas</strong> valem 1 ponto cada, baixadas ou não: ' +
-      'caranguejos consultam um descarte (acima); barcos dão outra vez ' +
-      'na hora; peixes compram 1 carta; tubarão + nadador rouba uma ' +
-      'carta de outro jogador pela posição (veja “Como mexer na tela”). ' +
-      'Baixar a dupla é opcional — vale o ponto de qualquer jeito — e, ' +
-      'ao baixar, o efeito acontece na hora.</p>' +
-      '<p><strong>Pontos:</strong> coleções de conchas, polvos, pinguins ' +
-      'e marinheiros; farol, cardume, colônia de pinguins e capitão ' +
-      'multiplicam; cada sereia vale 1 ponto por carta da sua cor mais ' +
-      'numerosa (cor diferente para cada sereia; a sereia é branca ' +
-      'e o branco conta como cor).</p>' +
+    return '<p><strong>Objetivo:</strong> ser o primeiro a atingir a ' +
+      'meta ao fim de uma rodada — 40 pontos com 2 jogadores, 35 ' +
+      'com 3, 30 com 4. Juntar as <strong>4 sereias</strong> vence ' +
+      'a partida na hora.</p>' +
+      '<p><strong>Na sua vez:</strong> pegue a carta de cima de um ' +
+      'dos dois descartes <em>ou</em> compre 2 do baralho, fique ' +
+      'com 1 e descarte a outra numa pilha — pilha vazia recebe ' +
+      'o descarte. Depois, se quiser, baixe duplas pra usar o ' +
+      'efeito e, com 7+ pontos, declare o fim da rodada.</p>' +
+      '<p><strong>Descartes fechados:</strong> só a carta do topo ' +
+      'é visível. A única exceção é a dupla de caranguejos: ela ' +
+      'abre uma pilha inteira só pra você, sem embaralhar; pegue ' +
+      'qualquer carta sem mostrar aos outros, o resto volta na ' +
+      'mesma ordem.</p>' +
+      '<p><strong>Duplas</strong> valem 1 ponto cada, baixadas ou ' +
+      'não. Baixar é opcional e o efeito acontece na hora: ' +
+      'caranguejos consultam um descarte; barcos dão outra vez; ' +
+      'peixes compram 1 carta; tubarão + nadador rouba uma carta ' +
+      'de outro jogador pela posição.</p>' +
+      '<p><strong>Pontos:</strong> conchas 2/4/6/8/10, polvos ' +
+      '3/6/9/12, pinguins 1/3/5, marinheiros 0/5 — pelo tanto ' +
+      'de cartas. Farol +1 por barco, cardume +1 por peixe, ' +
+      'colônia +2 por pinguim, capitão +3 por marinheiro. Cada ' +
+      'sereia vale 1 ponto por carta da sua cor mais numerosa, ' +
+      'cor diferente pra cada sereia; o branco da sereia conta ' +
+      'como cor.</p>' +
       (semUltimaChance
-        ? '<p><strong>Encerrar:</strong> com 7+ pontos, toque em ' +
-          '<strong>Encerrar a rodada</strong> — a rodada termina ' +
-          'na hora e todos pontuam as próprias cartas. Nesta ' +
-          'partida não tem <strong>Mais uma vez de cada</strong>.</p>'
-        : '<p><strong>Encerrar:</strong> com 7+ pontos, toque em ' +
-          '<strong>Encerrar a rodada</strong> (o STOP do jogo ' +
-          'físico: a rodada termina na hora e todos pontuam as ' +
-          'próprias cartas) ou em <strong>Mais uma vez de ' +
-          'cada</strong> (a ÚLTIMA CHANCE: aparece um aviso ' +
-          'rápido de quem decidiu, que some sozinho, e fica só a ' +
-          'borda em volta da tela; cada outro joga uma última ' +
-          'vez e a sua mão fica protegida, ninguém rouba de ' +
-          'você; se ninguém passar você — empate também ganha — ' +
-          'você soma as cartas e o bônus de cor, 1 ponto por ' +
-          'carta da sua cor mais numerosa, e os outros ficam só ' +
-          'com o bônus de cor deles; se alguém passar, você fica ' +
-          'só com o seu bônus e os outros pontuam as cartas). ' +
-          'Ao criar a sala, <strong>Sem mais uma vez de ' +
-          'cada</strong> retira essa ação da partida.</p>') +
-      '<p>Se o baralho acabar no fim de uma vez sem ninguém encerrar, a ' +
-      'rodada termina e ninguém pontua.</p>' +
-      '<p><strong>Bônus extra</strong> (opção ao criar a sala): no fim ' +
-      'da partida, depois da contagem dos pontos, dois critérios são ' +
-      'sorteados — quem comprou mais sereia, quem roubou mais, quem ' +
-      'usou mais o caranguejo e outros. Quem ganhou cada critério ' +
-      'soma <strong>+1 ponto</strong>; empate, todos os empatados ' +
-      'somam.</p>' +
+        ? '<p><strong>Encerrar</strong> (7+ pontos): ' +
+          '<strong>Encerrar a rodada</strong> termina na hora e ' +
+          'todos pontuam as próprias cartas. Nesta partida não ' +
+          'tem <strong>Mais uma vez de cada</strong>.</p>'
+        : '<p><strong>Encerrar</strong> (7+ pontos): ' +
+          '<strong>Encerrar a rodada</strong> termina na hora e ' +
+          'todos pontuam as próprias cartas. <strong>Mais uma ' +
+          'vez de cada</strong>: cada outro joga uma última vez ' +
+          'e sua mão fica protegida de roubo. Se ninguém passar ' +
+          'você — empate ganha — você soma cartas + bônus de ' +
+          'cor (1 por carta da cor mais numerosa) e os outros ' +
+          'ficam só com o bônus deles; se alguém passar, você ' +
+          'fica só com seu bônus e os outros pontuam as cartas. ' +
+          'Na sala criada com <strong>Sem mais uma vez de ' +
+          'cada</strong>, essa ação não existe.</p>') +
+      '<p><strong>Baralho acabou</strong> no fim de uma vez sem ' +
+      'ninguém encerrar: a rodada termina e ninguém pontua.</p>' +
+      '<p><strong>Bônus extra</strong> (opção ao criar a sala): ' +
+      'no fim da partida, dois critérios são sorteados entre ' +
+      'os que alguém alcançou; quem ganhou cada um soma ' +
+      '<strong>+1 ponto</strong>, empate soma pra todos os ' +
+      'empatados.</p>' +
       (semUltimaChance
-        ? '<p><strong>Próxima rodada:</strong> continua a ordem ' +
-          'da mesa — começa o jogador seguinte a quem encerrou.</p>'
-        : '<p><strong>Próxima rodada:</strong> continua a ordem ' +
-          'da mesa — começa quem iria jogar em seguida. ' +
-          'Encerrando na hora, é o jogador seguinte a quem ' +
-          'encerrou; no <strong>mais uma vez de cada</strong>, é ' +
-          'quem pediu, porque depois que todos jogam a última ' +
-          'vez a vez voltaria para ele.</p>');
+        ? '<p><strong>Próxima rodada:</strong> quem encerrou ' +
+          'passa a vez pro seguinte; se o baralho acabou, ' +
+          'começa o seguinte a quem estava jogando.</p>'
+        : '<p><strong>Próxima rodada:</strong> quem encerrou na ' +
+          'hora passa a vez pro seguinte; no mais uma vez de ' +
+          'cada, quem pediu começa; se o baralho acabou, começa ' +
+          'o seguinte a quem estava jogando.</p>');
   }
   function regrasTelaHtml(semUltimaChance) {
     var mao3 = '<span class="tela-mao">' + cardImg(1, 'tela-carta') +
       cardImg(10, 'tela-carta') + cardImg(36, 'tela-carta') + '</span>';
     var codigoQr = '<span class="tela-codigo">KXP</span>' +
       '<span class="tela-qr"></span>';
-    return telaPassoHtml(codigoQr, 'Entrar na sala', [
-        'Toque em <strong>Entrar numa sala</strong> e digite o código ' +
-          'de 3 letras.',
-        'Ou toque em <strong>Ler QR Code</strong> e aponte a câmera.',
-        'Preencha seu nome antes — sem nome, não entra.']) +
+    return telaPassoHtml(codigoQr, 'Entrar, convite e menu', [
+        'Preencha seu nome, depois crie uma sala ou entre com o ' +
+          'código de 3 letras / QR Code.',
+        '<strong>Convite</strong> reabre código e QR; tocar no ' +
+          '<strong>logo</strong> abre Como jogar, Ver o vídeo e ' +
+          'Sair da sala.']) +
       telaPassoHtml(
         versoCartaHtml('tela-verso') + telaSetaHtml() +
           '<span class="tela-duas">' + cardImg(7, 'tela-carta') +
           cardImg(10, 'tela-carta') + '</span>',
-        'Comprar do baralho', [
-        'Na sua vez, toque no <strong>baralho</strong>.',
-        'Descem 2 cartas: uma fica com você, a outra vai pra pilha.']) +
-      telaPassoHtml(
-        '<span class="tela-duas">' + cardImg(7, 'tela-carta') +
-          cardImg(10, 'tela-carta') + '</span>' + telaArrastoHtml() +
-          '<span class="tela-mao">' + cardImg(1, 'tela-carta') +
-          cardImg(36, 'tela-carta') + '</span>',
-        'Escolher a carta', [
-        'Arraste a que você quer pra <strong>sua mão</strong>, embaixo.',
-        'Ou toque nela e em <strong>Escolher esta carta</strong>.']) +
-      telaPassoHtml(
-        cardImg(10, 'tela-carta') + telaArrastoHtml() +
-          '<span class="tela-duas">' + versoCartaHtml('tela-verso') +
-          cardImg(15, 'tela-carta') + '</span>',
-        'Descartar a outra', [
-        'Arraste a outra pra uma <strong>pilha</strong>.',
-        'Ou toque na pilha e depois na carta.',
-        'Pilha vazia? O descarte vai pra ela.']) +
-      telaPassoHtml(
-        cardImg(7, 'tela-carta') + telaArrastoHtml() + mao3,
-        'Pegar do descarte', [
-        'Em vez de comprar: arraste a carta de cima da pilha pra ' +
-          'sua mão.',
-        'Ou toque nela e em <strong>Pegar esta carta</strong>.']) +
+        'Comprar e descartar', [
+        'Toque no <strong>baralho</strong>: descem 2 cartas. ' +
+          'Arraste a que você quer pra <strong>sua mão</strong> e ' +
+          'a outra pra uma <strong>pilha</strong> — ou toque na ' +
+          'carta e no botão dela.',
+        'Em vez de comprar, arraste a carta de cima de uma pilha ' +
+          'pra sua mão.']) +
       telaPassoHtml(
         '<span class="tela-dupla">' + cardImg(3, 'tela-carta') +
           '<span class="tela-dupla-sobre">' + cardImg(4, 'tela-carta') +
@@ -15303,15 +15283,15 @@
           '</span>',
         'Usar uma dupla', [
         'Apareceu <strong>Usar / Agora não</strong>? Toque em ' +
-          '<strong>Usar</strong>.',
-        'Ou arraste uma carta sobre o par dela na mão.']) +
+          '<strong>Usar</strong> — ou arraste uma carta sobre o ' +
+          'par dela.']) +
       telaPassoHtml(
         '<span class="tela-crab">' + cardImg(24, 'tela-carta') +
           cardImg(18, 'tela-carta tela-crab-escolhida') +
           cardImg(43, 'tela-carta') + telaToqueHtml() + '</span>',
         'Caranguejos', [
-        'Toque numa pilha: ela abre <strong>todas as cartas</strong> dela.',
-        'Toque na que você quer — ou arraste pra mão.']) +
+        'Toque numa pilha: ela abre <strong>todas as cartas</strong>. ' +
+          'Toque na que você quer, ou arraste pra mão.']) +
       telaPassoHtml(
         '<span class="tela-roubo-tela"><span class="tela-versos">' +
           '<span class="tela-verso-num">' + versoCartaHtml('tela-verso') +
@@ -15321,16 +15301,16 @@
           '<span class="tela-verso-num">' + versoCartaHtml('tela-verso') +
           '<b>3</b></span></span></span>',
         'Roubar — tubarão + nadador', [
-        'Toque em <strong>quem</strong> você quer roubar.',
-        'Depois toque numa <strong>carta virada</strong> dele.']) +
+        'Toque em <strong>quem</strong> você quer roubar, depois ' +
+          'numa <strong>carta virada</strong> dele.']) +
       telaPassoHtml(
         '<span class="tela-mao">' + cardImg(7, 'tela-carta') +
           cardImg(15, 'tela-carta') + cardImg(24, 'tela-carta') +
           '</span><span class="tela-selo-botao">🔀 Embaralhar</span>',
         'Roubaram de você', [
         'Embaralhe sua mão arrastando as cartas — ou toque em ' +
-          '<strong>🔀</strong>.',
-        'Toque em <strong>Pronto, pode pegar</strong>.']) +
+          '<strong>🔀</strong>. Depois, ' +
+          '<strong>Pronto, pode pegar</strong>.']) +
       telaPassoHtml(
         '<span class="tela-encerrar">' +
           '<span class="tela-botao-stop">Encerrar a rodada</span>' +
@@ -15339,58 +15319,30 @@
           '<span class="tela-botao-continuar">Continuar a rodada</span>' +
           '</span>',
         'Encerrar a rodada', [
-        (semUltimaChance
-          ? 'Com <strong>7+ pontos</strong>, dois botões sobem no meio '
-          : 'Com <strong>7+ pontos</strong>, três botões sobem no meio ') +
-          'da tela.',
-        'Toque no que você quer.']) +
+        'Com <strong>7+ pontos</strong>, as pílulas sobem no meio ' +
+          'da tela. Toque na que você quer.']) +
       telaPassoHtml(
         '<span class="tela-contagem">3</span>' +
           telaToqueHtml().replace('tela-toque', 'tela-toque tela-toque-solto'),
         'Desfazer', [
-        'Jogou e se arrependeu? <strong>Toque na tela</strong> antes ' +
-          'da contagem acabar.',
-        'A carta volta e você joga de novo.']) +
-      telaPassoHtml(
-        '<span class="tela-pontos">7 pts ⓘ</span>' + telaSetaHtml() +
-          '<span class="tela-balao">Dupla +1<br>Pinguins +3</span>',
-        'Ver seus pontos', [
-        'Toque na <strong>pílula dourada</strong> embaixo da sua mão.']) +
-      telaPassoHtml(
-        '<span class="tela-selo-botao tela-selo-topo">Placar</span>' +
-          '<span class="tela-selo-botao tela-selo-topo">Jogadores</span>',
-        'Placar e jogadores', [
-        'Toque em <strong>Placar</strong> pra ver os pontos de todos.',
-        'O placar aberto rola <strong>só por dentro</strong> dele.',
-        'Toque em <strong>Jogadores</strong> pra ver quantas cartas ' +
-          'cada um tem.']) +
-      telaPassoHtml(codigoQr, 'Convite', [
-        'Toque em <strong>Convite</strong> pra ver o código da sala.',
-        'Toque em <strong>Mostrar QR Code</strong> pra exibir o QR.']) +
-      telaPassoHtml(
-        '<span class="tela-selo-botao tela-selo-topo">' +
-          'Sea Salt &amp; Paper</span>',
-        'Menu do jogo', [
-        'Toque no <strong>nome do jogo</strong>, lá em cima.',
-        'Abre <strong>Como jogar</strong>, <strong>Ver o vídeo</strong> ' +
-          'e <strong>Sair da sala</strong>.']) +
+        'Jogou e se arrependeu? <strong>Toque na tela</strong> ' +
+          'antes da contagem acabar: a carta volta.']) +
       telaPassoHtml(
         '<span class="tela-mao-aberta"><span class="tela-mao-alca">' +
           '</span><span class="tela-mao-fileiras">' +
           cardImg(7, 'tela-carta') + cardImg(15, 'tela-carta') +
           cardImg(24, 'tela-carta') + cardImg(43, 'tela-carta') +
           cardImg(50, 'tela-carta') + cardImg(52, 'tela-carta') +
-          '</span></span>',
-        'Sua mão', [
-        'Arraste a mão <strong>pra cima</strong> pra ver todas as cartas.',
-        'Arraste uma carta <strong>pro lado</strong> pra mudar a ordem.',
-        '<strong>Toque</strong> numa carta pra ver ela grande e o que ela faz.']) +
-      telaPassoHtml(
-        '<span class="tela-selo-botao">Vire o celular de volta</span>',
-        'Tela em pé', [
-        'No <strong>celular</strong>, jogue com a tela <strong>em pé</strong>.',
-        'No <strong>iPad ou tablet</strong>, deitado pode.',
-        'Arrastar pra cima ou pra baixo <strong>não move a tela</strong>.']);
+          '</span></span>' +
+          '<span class="tela-pontos">7 pts ⓘ</span>',
+        'Sua mão e seus pontos', [
+        'Arraste a mão <strong>pra cima</strong> pra ver todas; ' +
+          'arraste uma carta <strong>pro lado</strong> pra mudar ' +
+          'a ordem; <strong>toque</strong> numa carta pra ver ela ' +
+          'grande e o que ela faz.',
+        'Toque na <strong>pílula dourada</strong> embaixo da mão ' +
+          'pra ver seus pontos; <strong>Placar</strong> e ' +
+          '<strong>Jogadores</strong> ficam no topo.']);
   }
 
   /* ---------- v88: vídeo "como jogar" dentro do jogo ----------
