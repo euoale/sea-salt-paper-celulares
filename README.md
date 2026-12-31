@@ -832,3 +832,24 @@ Mesmo cuidado da correção do Nanatoridori v100: sem
 black-translucent (não existia antes); continuidade das
 bordas só pelo theme-color sincronizado, tela fixa como
 antes. Assets ?v=175.
+
+## v176
+Ambientação de ondas do mar (áudio aprovado por Alexandre:
+`Mar-calmo-ondas-espacadas.mp3`, embutido em base64 em
+`ondas-data.js`, pois o push é só texto): ondas reais com
+entrada gradual, recuo suave e longos intervalos de silêncio
+(112 s em loop, onda nova a cada ~36–39 s), sem botão nem
+controle algum. Toca automaticamente só nas telas fora da
+partida (inicial, criar/entrar, lobby, regras escritas fora
+do jogo), respeitando o autoplay (começa no primeiro toque
+se o navegador bloquear). Nunca durante a partida, nem em
+modal/pop-up/animação/resultado com a partida ao fundo, nem
+na tela do vídeo de Como jogar; ao voltar a uma tela
+permitida, retoma com fade suave, sem reiniciar entre telas
+permitidas. Pausa ao sair para segundo plano. Sons
+existentes (vez, roubo, vídeo), regras, layout, tela fixa e
+sincronização intactos. Crédito do áudio:
+"Gentle small waves lapping on shore.wav", Alex_hears_things,
+FreeSound, CC0 1.0
+(https://freesound.org/people/Alex_hears_things/sounds/352356/).
+Assets ?v=176.

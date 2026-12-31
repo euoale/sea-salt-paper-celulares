@@ -2482,7 +2482,7 @@
    * Presença (quem está conectado) é local, fora do estado replicado. */
   /* v131/item 149: versão desta página — rodapé, convite (?v=N) e a
      verificação automática de atualização leem daqui, um lugar só. */
-  var VERSAO_ATUAL = 175;
+  var VERSAO_ATUAL = 176;
   var PROTO = 26; // 26: opção semUltimaChance na criação da sala (aparelho antigo não pode declarar a ação retirada); 25: ação reorderHand (reordenar a própria mão, replicada p/ valer no roubo por posição); 24: descartar não passa a vez dentro da ação (contagem de 3s p/ desfazer na tela dele; endTurn só ao zerar)
   function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
   function sanitizeState(state) {
@@ -4300,6 +4300,91 @@
     if (!document.hidden) sincronizarTemaBordas(); });
   window.addEventListener('pageshow', sincronizarTemaBordas);
   window.addEventListener('resize', sincronizarTemaBordas);
+
+  /* v176: ambientação de ondas do mar (áudio aprovado por
+     Alexandre, em ondas-data.js) — automática, sem botão nem
+     controle algum, só nas telas fora da partida (inicial,
+     criar/entrar, espera/lobby, regras escritas fora do jogo).
+     Nunca durante a partida, nem em modal/pop-up/animação/
+     resultado com a partida ao fundo, nem na tela do vídeo de
+     Como jogar. A exclusão tem precedência: na dúvida sobre o
+     estado (ex.: reconectando sem view), fica em silêncio.
+     Um único elemento de áudio em loop; as pausas e os fades
+     já fazem parte do arquivo (112 s) e são preservados. */
+  var ONDAS_VOLUME = 0.4;
+  var ondasAudio = null;
+  var ondasFadeTimer = null;
+  var ondasGeracao = 0;
+  var ondasTentando = false;
+  function ondasPermitido() {
+    if (document.hidden) return false;
+    if (ui.videoAberto) return false;
+    if ($modal.classList.contains('modal-video')) return false;
+    if ($modal.querySelector('video.video-jogador-video')) return false;
+    if (ui.view) return ui.view.phase === 'lobby';
+    return !ui.role; /* sem view e com papel = reconectando: silêncio */
+  }
+  function ondasPararFade() {
+    if (ondasFadeTimer) { clearInterval(ondasFadeTimer); ondasFadeTimer = null; }
+  }
+  function ondasFadeIn() {
+    ondasPararFade();
+    var passo = ONDAS_VOLUME / 36; /* ~1,8 s de entrada suave */
+    ondasFadeTimer = setInterval(function () {
+      if (!ondasAudio) { ondasPararFade(); return; }
+      var v = Math.min(ONDAS_VOLUME, ondasAudio.volume + passo);
+      ondasAudio.volume = v;
+      if (v >= ONDAS_VOLUME) ondasPararFade();
+    }, 50);
+  }
+  function atualizarOndas() {
+    if (!ondasPermitido()) {
+      ondasGeracao++; /* cancela tentativa pendente de reprodução */
+      ondasPararFade();
+      if (ondasAudio && !ondasAudio.paused) ondasAudio.pause();
+      if (ondasAudio) ondasAudio.volume = 0;
+      return;
+    }
+    if (!ondasAudio) {
+      if (!window.SEA_SALT_ONDAS) return;
+      ondasAudio = document.createElement('audio');
+      ondasAudio.className = 'ondas-ambiente';
+      ondasAudio.src = window.SEA_SALT_ONDAS;
+      ondasAudio.loop = true;
+      ondasAudio.preload = 'auto';
+      ondasAudio.volume = 0;
+      ondasAudio.setAttribute('aria-hidden', 'true');
+      ondasAudio.style.display = 'none';
+      document.body.appendChild(ondasAudio);
+    }
+    if (!ondasAudio.paused || ondasTentando) return;
+    var geracao = ++ondasGeracao;
+    ondasTentando = true;
+    var promessa = ondasAudio.play();
+    if (promessa && promessa.then) {
+      promessa.then(function () {
+        ondasTentando = false;
+        if (geracao !== ondasGeracao || !ondasPermitido()) {
+          ondasAudio.pause(); ondasAudio.volume = 0; return;
+        }
+        ondasFadeIn();
+      }).catch(function () {
+        ondasTentando = false; /* autoplay bloqueado: espera o 1º toque */
+      });
+    } else {
+      ondasTentando = false;
+      ondasFadeIn();
+    }
+  }
+  /* primeiro gesto libera o autoplay (política dos navegadores);
+     voltar do background só retoma se a tela permitir */
+  document.addEventListener('pointerdown', atualizarOndas);
+  document.addEventListener('touchend', atualizarOndas);
+  document.addEventListener('click', atualizarOndas);
+  document.addEventListener('keydown', atualizarOndas);
+  document.addEventListener('visibilitychange', atualizarOndas);
+  window.addEventListener('pageshow', atualizarOndas);
+
   function openModal(html, ehRoubo, centralizado, classeExtra) {
     pararTimerRoubo();
     if (ui.rouboAtual && !ehRoubo) {
@@ -4336,6 +4421,7 @@
       ui.confirmarEncerrarAberto = false;
     }
     $modal.classList.add('aberto');
+    atualizarOndas();
   }
   function closeModal() {
     var videoAberto = $modal.querySelector('video.video-jogador-video');
@@ -4363,6 +4449,7 @@
     clearTimeout(ui.videoToqueTimer);
     ui.videoToqueLado = null;
     $modal.innerHTML = '';
+    atualizarOndas();
     /* aviso de roubo enfileirado aparece assim que o pop-up atual fecha
        (no próximo instante, para não atropelar outro pop-up que o mesmo
        toque esteja abrindo) */
@@ -6253,6 +6340,7 @@
   });
 
   function render() {
+    atualizarOndas();
     /* v147/item 166: partida acabou por outro caminho com a
        confirmação aberta — ela sai de cena (o pódio assume) */
     if (ui.confirmarEncerrarAberto &&
@@ -17877,5 +17965,6 @@
   } catch (e) { ui.pendingInvite = null; }
 
   renderHome();
+  atualizarOndas();
   verificarAtualizacao(true); // v131: ícone da tela de início atualiza sozinho
 })(typeof window !== 'undefined' ? window : globalThis);
